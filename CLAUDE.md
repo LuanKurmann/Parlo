@@ -16,6 +16,7 @@
 - Flutter-App `parlo`, Bundle-ID `dev.kurmann.parlo`
 - Plattformen: iOS und Android
 - Einstiegspunkt: `lib/main.dart`
+- Das Git-Repo nutzt **SHA-256** (bewusste Entscheidung). Deshalb in der CI kein `actions/checkout` verwenden, sondern den eigenen Checkout-Schritt in `ci.yml`.
 
 ## Befehle
 

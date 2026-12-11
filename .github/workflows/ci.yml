@@ -9,8 +9,18 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Code auschecken
-        uses: actions/checkout@v5
+      # Eigener Checkout statt actions/checkout, weil das Repo SHA-256 nutzt.
+      # actions/checkout legt immer ein SHA-1-Repo an und kann den Commit dann nicht finden.
+      - name: Code auschecken (SHA-256)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
 
       - name: Flutter installieren
         uses: subosito/flutter-action@v2

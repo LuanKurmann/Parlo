@@ -9,6 +9,8 @@
    - welche Probleme aufgetreten sind oder auftreten können,
    - was schwierig oder ungewöhnlich ist und worauf ich achten sollte.
 
+3. **CI aktuell halten.** Die GitHub-Actions-CI (`.github/workflows/ci.yml`) ergänzen, sobald es sinnvoll ist, z. B. `flutter test` sobald es Tests gibt, oder Builds sobald die App wächst. Vorher kurz nachfragen.
+
 ## Projekt
 
 - Flutter-App `parlo`, Bundle-ID `dev.kurmann.parlo`

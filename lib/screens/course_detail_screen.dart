@@ -28,6 +28,7 @@ class CourseDetailScreen extends StatefulWidget {
     required this.summary,
     required this.load,
     required this.onSave,
+    this.reload,
     this.onStartRound,
     this.distanceUnit = DistanceUnit.meters,
     this.initialSelection = HoleSelection.all,
@@ -35,6 +36,10 @@ class CourseDetailScreen extends StatefulWidget {
 
   final CourseSummary summary;
   final Future<CourseDetails> Function() load;
+
+  /// "Platzdaten neu laden": frisch aus OSM, eigene Ergänzungen bleiben.
+  /// null = kein Knopf.
+  final Future<CourseDetails> Function()? reload;
 
   /// Wird nach dem Ergänzen eines Lochs mit dem neuen Stand aufgerufen.
   final ValueChanged<CourseDetails> onSave;
@@ -67,6 +72,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
 
   late HoleSelection _selection = widget.initialSelection;
 
+  /// Läuft gerade "Neu laden"? Dann dreht sich ein Kreis im Knopf.
+  bool _reloading = false;
+
   @override
   void initState() {
     super.initState();
@@ -85,6 +93,33 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       if (!mounted) return;
       setState(() => _error = e.message);
     }
+  }
+
+  Future<void> _reload(Future<CourseDetails> Function() reload) async {
+    setState(() => _reloading = true);
+    // Vor dem await holen: Nach einer Pause darf man `context` nur noch
+    // nach einer mounted-Prüfung benutzen.
+    final messenger = ScaffoldMessenger.of(context);
+    String message;
+    try {
+      final course = await reload();
+      if (!mounted) return;
+      setState(() {
+        _course = course;
+        // Hat OSM jetzt weniger Plätze, nicht ins Leere zeigen.
+        if (_layoutIndex >= course.layouts.length) _layoutIndex = 0;
+      });
+      message = 'Platzdaten aktualisiert.';
+    } on OverpassException catch (e) {
+      message = '${e.message} Die gespeicherten Daten bleiben.';
+    }
+    if (!mounted) return;
+    setState(() => _reloading = false);
+    // Eine ältere Meldung sofort weg, sonst stünde die neue in der
+    // Warteschlange (Snackbars kommen nacheinander).
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _editHole(CourseLayout layout, int number) async {
@@ -137,6 +172,19 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: AppColors.textSubtle),
             ),
+            if (widget.reload case final reload? when course != null)
+              Center(
+                child: TextButton.icon(
+                  onPressed: _reloading ? null : () => _reload(reload),
+                  icon: _reloading
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(_reloading ? 'Lädt …' : 'Platzdaten neu laden'),
+                ),
+              ),
           ],
         ),
       ),

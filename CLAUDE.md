@@ -32,9 +32,9 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 
 **Platzdaten:** aus OpenStreetMap (Overpass API). Lizenz ODbL, Quellenangabe „© OpenStreetMap-Mitwirkende“ in der App nötig. Datenqualität je Platz unterschiedlich.
 
-**Reihenfolge (erledigt):** 1. Theme, 2. Datenmodell + Tests, 3. Runde erfassen (Scorecard), 4. Zusammenfassung, 5. Home + Tab-Navigation, 6. lokales Speichern, 7. Runden/Statistik/Profil/XP/Abzeichen, 8. Onboarding + Pfiff, 9. GPS-Karte mit OSM-Daten (Distanz zum Grün, Lochkarte, Schläge, Bag, Schlägerdistanzen und -tipp, Fairway-Erkennung), 10. swisstopo-Luftbild, 11. Strafschläge mit Art und Drop, 12. Einstellungen (Profil, Start mit, Löcher, Animationen, Einführung).
+**Reihenfolge (erledigt):** 1. Theme, 2. Datenmodell + Tests, 3. Runde erfassen (Scorecard), 4. Zusammenfassung, 5. Home + Tab-Navigation, 6. lokales Speichern, 7. Runden/Statistik/Profil/XP/Abzeichen, 8. Onboarding + Pfiff, 9. GPS-Karte mit OSM-Daten (Distanz zum Grün, Lochkarte, Schläge, Bag, Schlägerdistanzen und -tipp, Fairway-Erkennung), 10. swisstopo-Luftbild, 11. Strafschläge mit Art und Drop, 12. Einstellungen (Profil, Start mit, Löcher, Animationen, Einführung), 13. Platzdaten neu laden.
 
-**Offen:** Platzdaten „Neu laden“.
+**Offen:** nichts Grösseres. Ideen: Luftbild-Kacheln offline speichern.
 
 ## Befehle
 
@@ -59,6 +59,7 @@ Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaV
 ## Platzdaten und Karte
 
 - Platzliste: gebündelt in `assets/courses_ch.json` (`CourseCatalog`). Details eines Platzes kommen beim Öffnen live von der Overpass API (`lib/data/osm/`) und werden in der Tabelle `courses` als JSON zwischengespeichert (offline nutzbar).
+- „Platzdaten neu laden“ (`CourseRepository.reload`) holt den Platz neu aus OSM und behält eigene Ergänzungen (`CourseDetails.keepingEditsFrom`): OSM-Par gilt, sonst das eigene; eigene Längen und in OSM fehlende Löcher bleiben.
 - Testdaten: `test/fixtures/moossee_overpass.json` (Golfpark Moossee, unser Testplatz).
 - Die Karte zeichnen wir selbst mit `CustomPainter` (`lib/widgets/map_painting.dart`, `hole_map.dart`), mit allen OSM-Details (Wald, Bäche, Gebäude, Bäume …). `HoleProjection` rechnet Koordinaten in Bildschirmpunkte um (Abschlag unten, Grün oben).
 - Luftbild: SWISSIMAGE-Kacheln von swisstopo (`lib/services/aerial_tiles.dart`, Web-Mercator, frei mit Quellenangabe „© swisstopo“, nur Schweiz/Liechtenstein). Jede Kachel wird per Transformation an ihre Ecken auf die gedrehte Karte gelegt. Kacheln nur im Speicher (kein Offline-Cache). In Tests eine eigene `TileSource`, nie echtes Netz.

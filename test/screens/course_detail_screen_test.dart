@@ -56,6 +56,7 @@ void main() {
     WidgetTester tester,
     Future<CourseDetails> Function() load, {
     DistanceUnit unit = DistanceUnit.meters,
+    Future<CourseDetails> Function()? reload,
   }) async {
     final saved = <CourseDetails>[];
     await tester.pumpWidget(
@@ -66,6 +67,7 @@ void main() {
           load: load,
           onSave: saved.add,
           distanceUnit: unit,
+          reload: reload,
         ),
       ),
     );
@@ -85,6 +87,56 @@ void main() {
     expect(find.textContaining('Bei 2 Löchern fehlen Angaben'), findsOneWidget);
     // Par ist unbekannt, solange Löcher fehlen.
     expect(find.text('–'), findsNWidgets(2));
+  });
+
+  testWidgets('Platzdaten neu laden: neuer Stand oder Fehlermeldung', (
+    tester,
+  ) async {
+    final reload = Completer<CourseDetails>();
+    var fail = false;
+    await pump(
+      tester,
+      () async => course(),
+      reload: () async {
+        if (fail) throw const OverpassException('Server ausgelastet.');
+        return reload.future;
+      },
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bei 2 Löchern fehlen Angaben'), findsOneWidget);
+
+    final button = find.text('Platzdaten neu laden');
+    // Die Liste baut nur, was nahe am sichtbaren Bereich liegt: scrollen,
+    // bis der Knopf unten gebaut und sichtbar ist.
+    await tester.scrollUntilVisible(button, 300);
+    await tester.tap(button);
+    await tester.pump();
+    expect(find.text('Lädt …'), findsOneWidget);
+
+    // OSM hat jetzt alle Löcher mit Par.
+    final complete = course();
+    reload.complete(
+      complete.withLayout(
+        0,
+        complete.layouts.single
+            .withHole(const CourseHole(number: 2, par: 3))
+            .withHole(const CourseHole(number: 3, par: 5)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Platzdaten aktualisiert.'), findsOneWidget);
+    expect(find.textContaining('Bei 2 Löchern fehlen Angaben'), findsNothing);
+
+    fail = true;
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.text('Server ausgelastet. Die gespeicherten Daten bleiben.'),
+      findsOneWidget,
+    );
+    expect(find.text('Platzdaten neu laden'), findsOneWidget);
   });
 
   testWidgets('Yards-Einstellung gilt auch hier', (tester) async {

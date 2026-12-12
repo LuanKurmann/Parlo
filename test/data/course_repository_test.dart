@@ -86,6 +86,48 @@ void main() {
     expect(loaded.par, 72);
   });
 
+  test('Neu laden: frische OSM-Daten, ergänztes Loch bleibt', () async {
+    var course = await repo.details(name: 'Golfpark Moossee', osmIds: ids);
+    // Gespeicherter Stand: Loch 5 fehlte und wurde von Hand ergänzt.
+    final layout = course.layouts.first;
+    course = course.withLayout(
+      0,
+      CourseLayout(
+        name: layout.name,
+        boundary: layout.boundary,
+        holes: [
+          ...layout.holes.where((h) => h.number != 5),
+          const CourseHole(number: 5, par: 5, manualLengthMeters: 450),
+        ]..sort((a, b) => a.number.compareTo(b.number)),
+      ),
+    );
+    await repo.save(ids, course);
+
+    final reloaded = await repo.reload(name: 'Golfpark Moossee', osmIds: ids);
+    expect(requests, 2);
+    // OSM hat Loch 5 jetzt (mit Linie); die eigene Länge bleibt.
+    final hole5 = reloaded.layouts.first.hole(5)!;
+    expect(hole5.hasLine, isTrue);
+    expect(hole5.lengthMeters, 450);
+    expect((await repo.loadSaved(ids))!.layouts.first.hole(5)!.hasLine, isTrue);
+  });
+
+  test('Neu laden fehlgeschlagen: gespeicherter Stand bleibt', () async {
+    await repo.details(name: 'Golfpark Moossee', osmIds: ids);
+    final failing = CourseRepository(
+      db,
+      overpass: OverpassClient(
+        client: MockClient((_) async => http.Response('busy', 504)),
+        wait: (_) async {},
+      ),
+    );
+    await expectLater(
+      failing.reload(name: 'Golfpark Moossee', osmIds: ids),
+      throwsA(isA<OverpassException>()),
+    );
+    expect((await repo.loadSaved(ids))!.layouts.first.holes, hasLength(18));
+  });
+
   test('Server überlastet: Fehler, nichts gespeichert', () async {
     final failing = CourseRepository(
       db,

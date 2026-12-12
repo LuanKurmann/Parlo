@@ -430,6 +430,7 @@ class _AppShellState extends State<AppShell> {
           distanceUnit: _settings.distanceUnit,
           initialSelection: _holeSelection,
           load: () => repo.details(name: summary.name, osmIds: summary.osmIds),
+          reload: () => repo.reload(name: summary.name, osmIds: summary.osmIds),
           onSave: (course) => unawaited(repo.save(summary.osmIds, course)),
           onStartRound: (course, layout, selection) =>
               _startOnCourse(summary, course, layout, selection),

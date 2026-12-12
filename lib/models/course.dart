@@ -202,6 +202,26 @@ class CourseLayout {
   CourseHole? hole(int number) =>
       holes.where((h) => h.number == number).firstOrNull;
 
+  /// Siehe [CourseDetails.keepingEditsFrom].
+  CourseLayout _keepingEditsFrom(CourseLayout old) {
+    var merged = this;
+    for (final before in old.holes) {
+      final fresh = hole(before.number);
+      if (fresh == null) {
+        merged = merged.withHole(before);
+        continue;
+      }
+      final par = fresh.par ?? before.par;
+      if (par == null) continue;
+      if (par != fresh.par || before.manualLengthMeters != null) {
+        merged = merged.withHole(
+          fresh.withPar(par, lengthMeters: before.manualLengthMeters),
+        );
+      }
+    }
+    return merged;
+  }
+
   /// Kopie, in der [hole] ersetzt oder neu eingefügt ist.
   CourseLayout withHole(CourseHole hole) => CourseLayout(
     name: name,
@@ -242,6 +262,23 @@ class CourseDetails {
     name: name,
     layouts: [for (final (i, l) in layouts.indexed) i == index ? layout : l],
     features: features,
+  );
+
+  /// Frisch aus OSM geladen ("Neu laden"): Behält, was man selbst ergänzt
+  /// hat ([old] ist der gespeicherte Stand). Pro Platz (gleicher Name):
+  /// - OSM hat ein Par: OSM gilt. Sonst bleibt das eigene Par.
+  /// - Eine eigene Länge bleibt (die gibt es nur von Hand).
+  /// - Ein Loch, das OSM weiterhin fehlt, bleibt so, wie man es ergänzt hat.
+  CourseDetails keepingEditsFrom(CourseDetails old) => CourseDetails(
+    name: name,
+    features: features,
+    layouts: [
+      for (final layout in layouts)
+        switch (old.layouts.where((l) => l.name == layout.name).firstOrNull) {
+          null => layout,
+          final before => layout._keepingEditsFrom(before),
+        },
+    ],
   );
 
   final String name;

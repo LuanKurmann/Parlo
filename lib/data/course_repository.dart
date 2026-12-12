@@ -46,6 +46,22 @@ class CourseRepository {
     return course;
   }
 
+  /// "Neu laden": holt den Platz nochmals aus OSM, behält eigene
+  /// Ergänzungen (siehe [CourseDetails.keepingEditsFrom]) und speichert.
+  /// Wirft [OverpassException], wenn das Laden nicht klappt; dann bleibt
+  /// der gespeicherte Stand, wie er war.
+  Future<CourseDetails> reload({
+    required String name,
+    required List<String> osmIds,
+  }) async {
+    final json = await _overpass.query(courseDetailsQuery(osmIds));
+    final fresh = parseCourse(json, name: name, osmIds: osmIds);
+    final saved = await loadSaved(osmIds);
+    final course = saved == null ? fresh : fresh.keepingEditsFrom(saved);
+    await save(osmIds, course);
+    return course;
+  }
+
   /// Speichert (oder ersetzt) einen Platz, z. B. nach dem Ergänzen von
   /// fehlenden Löchern.
   Future<void> save(List<String> osmIds, CourseDetails course) => _db

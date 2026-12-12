@@ -1,0 +1,1079 @@
+{
+ "source": "© OpenStreetMap-Mitwirkende, ODbL",
+ "generated": "2026-12-12",
+ "courses": [
+  {
+   "name": "Andermatt",
+   "place": "Hospental",
+   "lat": 46.62978,
+   "lon": 8.57672,
+   "osm": [
+    "way/266508991"
+   ]
+  },
+  {
+   "name": "BIRS-Golf Zwingen",
+   "place": "Zwingen",
+   "lat": 47.43697,
+   "lon": 7.53983,
+   "osm": [
+    "way/687277631"
+   ]
+  },
+  {
+   "name": "Buna Vista Golf Sagogn",
+   "place": "Sagogn",
+   "lat": 46.78655,
+   "lon": 9.24555,
+   "osm": [
+    "relation/11544398"
+   ]
+  },
+  {
+   "name": "Bürgenstock Golf Course",
+   "place": "Stansstad",
+   "lat": 46.99613,
+   "lon": 8.39594,
+   "osm": [
+    "way/299222281"
+   ]
+  },
+  {
+   "name": "Dolder Golfclub Zürich",
+   "place": "Zürich",
+   "lat": 47.37059,
+   "lon": 8.57269,
+   "osm": [
+    "way/15459593"
+   ]
+  },
+  {
+   "name": "Golf & Country Club Blumisberg",
+   "place": "Wünnewil-Flamatt",
+   "lat": 46.87159,
+   "lon": 7.29126,
+   "osm": [
+    "way/160932844"
+   ]
+  },
+  {
+   "name": "Golf & Country Club Hittnau",
+   "place": "Hittnau",
+   "lat": 47.35887,
+   "lon": 8.84408,
+   "osm": [
+    "relation/3330892"
+   ]
+  },
+  {
+   "name": "Golf & Country Club Schönenberg",
+   "place": "Schönenberg (ZH)",
+   "lat": 47.20566,
+   "lon": 8.62927,
+   "osm": [
+    "way/31827916"
+   ]
+  },
+  {
+   "name": "Golf & Country Club Wallenried",
+   "place": "Wallenried",
+   "lat": 46.87077,
+   "lon": 7.11192,
+   "osm": [
+    "way/1546910871"
+   ]
+  },
+  {
+   "name": "Golf & Country Club Zürich Zumikon",
+   "place": "Zumikon",
+   "lat": 47.33983,
+   "lon": 8.62389,
+   "osm": [
+    "way/11284096"
+   ]
+  },
+  {
+   "name": "Golf & Country Club de Neuchâtel",
+   "place": "Saint-Blaise",
+   "lat": 47.03403,
+   "lon": 6.99398,
+   "osm": [
+    "relation/1671504"
+   ]
+  },
+  {
+   "name": "Golf Academy Hotel Margna",
+   "place": "Sils im Engadin",
+   "lat": 46.43426,
+   "lon": 9.75914,
+   "osm": [
+    "way/56123288"
+   ]
+  },
+  {
+   "name": "Golf Augwil",
+   "place": "Lufingen",
+   "lat": 47.47321,
+   "lon": 8.60295,
+   "osm": [
+    "relation/15986166"
+   ]
+  },
+  {
+   "name": "Golf CST",
+   "place": "Tenero",
+   "lat": 46.17089,
+   "lon": 8.84901,
+   "osm": [
+    "way/1126224519"
+   ]
+  },
+  {
+   "name": "Golf Campus Wädenswil",
+   "place": "Wädenswil",
+   "lat": 47.20739,
+   "lon": 8.6704,
+   "osm": [
+    "way/235728297"
+   ]
+  },
+  {
+   "name": "Golf Club Aaretal",
+   "place": "Kiesen",
+   "lat": 46.81253,
+   "lon": 7.58076,
+   "osm": [
+    "relation/3333570"
+   ]
+  },
+  {
+   "name": "Golf Club Alvaneu Bad",
+   "place": "Alvaneu Bad",
+   "lat": 46.66924,
+   "lon": 9.65482,
+   "osm": [
+    "relation/8306995"
+   ]
+  },
+  {
+   "name": "Golf Club Arosa",
+   "place": "Arosa",
+   "lat": 46.79189,
+   "lon": 9.6837,
+   "osm": [
+    "way/669520727"
+   ]
+  },
+  {
+   "name": "Golf Club Axenstein",
+   "place": "Morschach",
+   "lat": 46.98828,
+   "lon": 8.62066,
+   "osm": [
+    "relation/13156251"
+   ]
+  },
+  {
+   "name": "Golf Club Bad Ragaz",
+   "place": "Bad Ragaz",
+   "lat": 47.00087,
+   "lon": 9.51099,
+   "osm": [
+    "relation/3297615"
+   ]
+  },
+  {
+   "name": "Golf Club Breitenloo",
+   "place": "Oberwil b. Nürensdorf",
+   "lat": 47.46936,
+   "lon": 8.63301,
+   "osm": [
+    "relation/12340942"
+   ]
+  },
+  {
+   "name": "Golf Club Brigels",
+   "place": "Breil/Brigels",
+   "lat": 46.76831,
+   "lon": 9.07866,
+   "osm": [
+    "relation/5434444"
+   ]
+  },
+  {
+   "name": "Golf Club Crans-sur-Sierre",
+   "place": "Lens",
+   "lat": 46.30379,
+   "lon": 7.46795,
+   "osm": [
+    "relation/3330885"
+   ]
+  },
+  {
+   "name": "Golf Club Davos",
+   "place": "Davos Platz",
+   "lat": 46.79787,
+   "lon": 9.83836,
+   "osm": [
+    "relation/3333230"
+   ]
+  },
+  {
+   "name": "Golf Club Domat/Ems",
+   "place": "Domat/Ems",
+   "lat": 46.8262,
+   "lon": 9.43784,
+   "osm": [
+    "way/318772956"
+   ]
+  },
+  {
+   "name": "Golf Club Heidiland",
+   "place": "Bad Ragaz",
+   "lat": 46.99724,
+   "lon": 9.51597,
+   "osm": [
+    "relation/3297611"
+   ]
+  },
+  {
+   "name": "Golf Club Les Bois",
+   "place": "Les Bois",
+   "lat": 47.16427,
+   "lon": 6.9002,
+   "osm": [
+    "relation/3333215"
+   ]
+  },
+  {
+   "name": "Golf Club Leuk",
+   "place": "Susten",
+   "lat": 46.30148,
+   "lon": 7.66732,
+   "osm": [
+    "way/148264972"
+   ]
+  },
+  {
+   "name": "Golf Club Lipperswil",
+   "place": "Lipperswil",
+   "lat": 47.61627,
+   "lon": 9.05251,
+   "osm": [
+    "relation/3330916"
+   ]
+  },
+  {
+   "name": "Golf Club Lugano",
+   "place": "Magliaso",
+   "lat": 45.97826,
+   "lon": 8.88547,
+   "osm": [
+    "relation/14489551"
+   ]
+  },
+  {
+   "name": "Golf Club Matterhorn",
+   "place": "Zermatt",
+   "lat": 46.08437,
+   "lon": 7.77724,
+   "osm": [
+    "relation/3334748"
+   ]
+  },
+  {
+   "name": "Golf Club Montreux",
+   "place": "Aigle",
+   "lat": 46.31914,
+   "lon": 6.94655,
+   "osm": [
+    "relation/15414392"
+   ]
+  },
+  {
+   "name": "Golf Club Patriziale Ascona",
+   "place": "Ascona",
+   "lat": 46.14964,
+   "lon": 8.78676,
+   "osm": [
+    "way/33508483"
+   ]
+  },
+  {
+   "name": "Golf Club Sempachersee",
+   "place": "Hildisrieden",
+   "lat": 47.15818,
+   "lon": 8.21258,
+   "osm": [
+    "way/116533426"
+   ]
+  },
+  {
+   "name": "Golf Club Thunersee",
+   "place": "Thun",
+   "lat": 46.74789,
+   "lon": 7.5989,
+   "osm": [
+    "relation/3579549"
+   ]
+  },
+  {
+   "name": "Golf Club Vuissens",
+   "place": "Vuissens",
+   "lat": 46.73811,
+   "lon": 6.77321,
+   "osm": [
+    "way/190727677"
+   ]
+  },
+  {
+   "name": "Golf Club Vulpera",
+   "place": "Tarasp",
+   "lat": 46.7862,
+   "lon": 10.27812,
+   "osm": [
+    "way/827266834"
+   ]
+  },
+  {
+   "name": "Golf Club Ybrig",
+   "place": "Studen",
+   "lat": 47.05883,
+   "lon": 8.85487,
+   "osm": [
+    "way/197210802"
+   ]
+  },
+  {
+   "name": "Golf Club de Genève",
+   "place": "Vandoeuvres",
+   "lat": 46.22366,
+   "lon": 6.1946,
+   "osm": [
+    "way/46121768"
+   ]
+  },
+  {
+   "name": "Golf Club de Lausanne",
+   "place": "Lausanne 25",
+   "lat": 46.56227,
+   "lon": 6.67199,
+   "osm": [
+    "relation/1709223"
+   ]
+  },
+  {
+   "name": "Golf Club de Payerne",
+   "place": "Payerne",
+   "lat": 46.8172,
+   "lon": 6.95234,
+   "osm": [
+    "relation/11982799"
+   ]
+  },
+  {
+   "name": "Golf Club de Sierre",
+   "place": "Granges",
+   "lat": 46.25525,
+   "lon": 7.45001,
+   "osm": [
+    "way/148366749"
+   ]
+  },
+  {
+   "name": "Golf Club de Sion",
+   "place": "Bramois",
+   "lat": 46.23957,
+   "lon": 7.3812,
+   "osm": [
+    "way/148383055"
+   ]
+  },
+  {
+   "name": "Golf Club de Verbier",
+   "place": "Verbier",
+   "lat": 46.10232,
+   "lon": 7.23428,
+   "osm": [
+    "relation/3334739"
+   ]
+  },
+  {
+   "name": "Golf Club du Domaine Impérial",
+   "place": "Gland",
+   "lat": 46.40163,
+   "lon": 6.27556,
+   "osm": [
+    "relation/3333477"
+   ]
+  },
+  {
+   "name": "Golf Club les Coullaux",
+   "place": "Chessel",
+   "lat": 46.35369,
+   "lon": 6.88455,
+   "osm": [
+    "relation/17496405"
+   ]
+  },
+  {
+   "name": "Golf Driving Range Pieterlen",
+   "place": "Pieterlen",
+   "lat": 47.17209,
+   "lon": 7.32677,
+   "osm": [
+    "relation/4461352"
+   ]
+  },
+  {
+   "name": "Golf Emmental",
+   "place": "Oberburg",
+   "lat": 47.02519,
+   "lon": 7.63245,
+   "osm": [
+    "relation/11198186"
+   ]
+  },
+  {
+   "name": "Golf Engadin St.Moritz - Course Zuoz-Madulain",
+   "place": "Madulain",
+   "lat": 46.58858,
+   "lon": 9.95377,
+   "osm": [
+    "way/132077814"
+   ]
+  },
+  {
+   "name": "Golf Engi",
+   "place": "Engi",
+   "lat": 46.98571,
+   "lon": 9.14101,
+   "osm": [
+    "way/441968476"
+   ]
+  },
+  {
+   "name": "Golf Fricktal",
+   "place": "Frick",
+   "lat": 47.50587,
+   "lon": 8.04638,
+   "osm": [
+    "relation/2544049"
+   ]
+  },
+  {
+   "name": "Golf Gams-Werdenberg",
+   "place": "Gams",
+   "lat": 47.20692,
+   "lon": 9.47621,
+   "osm": [
+    "way/116650936",
+    "way/116650946"
+   ]
+  },
+  {
+   "name": "Golf Gerre Losone",
+   "place": "Losone",
+   "lat": 46.17809,
+   "lon": 8.74809,
+   "osm": [
+    "relation/1673209"
+   ]
+  },
+  {
+   "name": "Golf Goms",
+   "place": "Obergesteln",
+   "lat": 46.51916,
+   "lon": 8.33565,
+   "osm": [
+    "relation/9104260"
+   ]
+  },
+  {
+   "name": "Golf Grindelwald Aspi",
+   "place": "Grindelwald",
+   "lat": 46.61685,
+   "lon": 8.04098,
+   "osm": [
+    "way/498329246"
+   ]
+  },
+  {
+   "name": "Golf Klub Klosters Selfranga",
+   "place": "Klosters Dorf",
+   "lat": 46.85881,
+   "lon": 9.88671,
+   "osm": [
+    "relation/1652330"
+   ]
+  },
+  {
+   "name": "Golf Kyburg",
+   "place": "Winterthur",
+   "lat": 47.45999,
+   "lon": 8.7131,
+   "osm": [
+    "relation/1837550"
+   ]
+  },
+  {
+   "name": "Golf Limpachtal",
+   "place": "Aetingen",
+   "lat": 47.13149,
+   "lon": 7.51392,
+   "osm": [
+    "relation/3351944"
+   ]
+  },
+  {
+   "name": "Golf Meggen",
+   "place": "Meggen",
+   "lat": 47.04758,
+   "lon": 8.35623,
+   "osm": [
+    "way/558981398"
+   ]
+  },
+  {
+   "name": "Golf Parc du Signal de Bougy",
+   "place": "Bougy-Villars",
+   "lat": 46.48769,
+   "lon": 6.34128,
+   "osm": [
+    "relation/13905861"
+   ]
+  },
+  {
+   "name": "Golf Rastenmoos",
+   "place": "Neuenkirch",
+   "lat": 47.10434,
+   "lon": 8.22902,
+   "osm": [
+    "way/198366847"
+   ]
+  },
+  {
+   "name": "Golf Resort la Gruyère",
+   "place": "Pont-la-Ville",
+   "lat": 46.70198,
+   "lon": 7.10528,
+   "osm": [
+    "way/330335264"
+   ]
+  },
+  {
+   "name": "Golf Sarneraatal",
+   "place": "Kerns",
+   "lat": 46.89556,
+   "lon": 8.27678,
+   "osm": [
+    "way/435827444"
+   ]
+  },
+  {
+   "name": "Golf Schinznach Bad",
+   "place": "Schinznach Bad",
+   "lat": 47.45822,
+   "lon": 8.16756,
+   "osm": [
+    "relation/3333166"
+   ]
+  },
+  {
+   "name": "Golf Target Locarno",
+   "place": "Locarno",
+   "lat": 46.15769,
+   "lon": 8.80052,
+   "osm": [
+    "way/354075450"
+   ]
+  },
+  {
+   "name": "Golf Weid Hauenstein",
+   "place": "Hauenstein-Ifenthal",
+   "lat": 47.38091,
+   "lon": 7.87083,
+   "osm": [
+    "way/35221033"
+   ]
+  },
+  {
+   "name": "Golf Wiggertal",
+   "place": "Langnau b. Reiden",
+   "lat": 47.24273,
+   "lon": 7.95279,
+   "osm": [
+    "way/170026889"
+   ]
+  },
+  {
+   "name": "Golf de Bonmont",
+   "place": "Chéserex",
+   "lat": 46.4025,
+   "lon": 6.15424,
+   "osm": [
+    "relation/12372537"
+   ]
+  },
+  {
+   "name": "Golf de Lavaux",
+   "place": "Puidoux-Chexbres",
+   "lat": 46.51009,
+   "lon": 6.77881,
+   "osm": [
+    "relation/4208411"
+   ]
+  },
+  {
+   "name": "Golf de Noas",
+   "place": "Chermignon-d'en-Bas",
+   "lat": 46.27992,
+   "lon": 7.48225,
+   "osm": [
+    "relation/8589667"
+   ]
+  },
+  {
+   "name": "Golf de Pra Roman",
+   "place": "Vers-chez-les-Blanc",
+   "lat": 46.56609,
+   "lon": 6.70045,
+   "osm": [
+    "way/660613138"
+   ]
+  },
+  {
+   "name": "Golf de Supercrans",
+   "place": "Crans-Montana",
+   "lat": 46.31963,
+   "lon": 7.49025,
+   "osm": [
+    "relation/3391636"
+   ]
+  },
+  {
+   "name": "Golf de Villars",
+   "place": "Villars-sur-Ollon",
+   "lat": 46.31008,
+   "lon": 7.08156,
+   "osm": [
+    "relation/3330929"
+   ]
+  },
+  {
+   "name": "Golf de la Caquerelle",
+   "place": "Asuel",
+   "lat": 47.37522,
+   "lon": 7.21101,
+   "osm": [
+    "way/1150257607"
+   ]
+  },
+  {
+   "name": "Golf de la Vieille-Bâtie",
+   "place": "Collex-Bossy",
+   "lat": 46.28825,
+   "lon": 6.11997,
+   "osm": [
+    "way/162606143"
+   ]
+  },
+  {
+   "name": "Golf du Domaine du Brésil",
+   "place": "Penthéréaz",
+   "lat": 46.67454,
+   "lon": 6.58982,
+   "osm": [
+    "way/231956749"
+   ]
+  },
+  {
+   "name": "GolfPark Thalwil",
+   "place": "Thalwil",
+   "lat": 47.2906,
+   "lon": 8.54938,
+   "osm": [
+    "way/382244607"
+   ]
+  },
+  {
+   "name": "Golfclub Domat/Ems",
+   "place": "Domat/Ems",
+   "lat": 46.82331,
+   "lon": 9.44063,
+   "osm": [
+    "relation/3333566"
+   ]
+  },
+  {
+   "name": "Golfclub Engelberg-Titlis",
+   "place": "Engelberg",
+   "lat": 46.80504,
+   "lon": 8.43658,
+   "osm": [
+    "relation/3336710"
+   ]
+  },
+  {
+   "name": "Golfclub Entfelden",
+   "place": "Oberentfelden",
+   "lat": 47.34777,
+   "lon": 8.04317,
+   "osm": [
+    "way/175492073"
+   ]
+  },
+  {
+   "name": "Golfclub Erlen",
+   "place": "Buchackern",
+   "lat": 47.54291,
+   "lon": 9.24125,
+   "osm": [
+    "way/1177649805"
+   ]
+  },
+  {
+   "name": "Golfclub Flühli-Sörenberg",
+   "place": "Flühli",
+   "lat": 46.86538,
+   "lon": 8.02091,
+   "osm": [
+    "way/150390511"
+   ]
+  },
+  {
+   "name": "Golfclub Gotthard Realp",
+   "place": "Realp",
+   "lat": 46.59491,
+   "lon": 8.496,
+   "osm": [
+    "way/92514577"
+   ]
+  },
+  {
+   "name": "Golfclub Gstaad Saanenland",
+   "place": "Saanenmöser",
+   "lat": 46.51373,
+   "lon": 7.32798,
+   "osm": [
+    "relation/9122203"
+   ]
+  },
+  {
+   "name": "Golfclub Heidental",
+   "place": "Stüsslingen",
+   "lat": 47.38415,
+   "lon": 7.97056,
+   "osm": [
+    "relation/7244576"
+   ]
+  },
+  {
+   "name": "Golfclub Interlaken-Unterseen",
+   "place": "Unterseen",
+   "lat": 46.67521,
+   "lon": 7.82708,
+   "osm": [
+    "relation/10738366"
+   ]
+  },
+  {
+   "name": "Golfclub Küssnacht",
+   "place": "Küssnacht am Rigi",
+   "lat": 47.09265,
+   "lon": 8.43047,
+   "osm": [
+    "way/364900553"
+   ]
+  },
+  {
+   "name": "Golfclub Lenzerheide",
+   "place": "Sporz",
+   "lat": 46.70893,
+   "lon": 9.55649,
+   "osm": [
+    "way/966247892"
+   ]
+  },
+  {
+   "name": "Golfclub Rheinfelden",
+   "place": "Rheinfelden",
+   "lat": 47.54622,
+   "lon": 7.77681,
+   "osm": [
+    "relation/3333509"
+   ]
+  },
+  {
+   "name": "Golfclub Schloss Goldenberg",
+   "place": "Dorf",
+   "lat": 47.57792,
+   "lon": 8.65877,
+   "osm": [
+    "way/13871228"
+   ]
+  },
+  {
+   "name": "Golfclub Sedrun",
+   "place": "Sedrun",
+   "lat": 46.65753,
+   "lon": 8.71884,
+   "osm": [
+    "way/92521022"
+   ]
+  },
+  {
+   "name": "Golfclub Unterengstringen",
+   "place": "Fahrweid",
+   "lat": 47.40378,
+   "lon": 8.41453,
+   "osm": [
+    "way/104191111"
+   ]
+  },
+  {
+   "name": "Golfclub Wylihof",
+   "place": "Luterbach",
+   "lat": 47.22543,
+   "lon": 7.59645,
+   "osm": [
+    "way/327293656"
+   ]
+  },
+  {
+   "name": "Golfpark Holzhäusern",
+   "place": "Holzhäusern",
+   "lat": 47.15526,
+   "lon": 8.44637,
+   "osm": [
+    "way/34013441"
+   ]
+  },
+  {
+   "name": "Golfpark Moossee",
+   "place": "Münchenbuchsee",
+   "lat": 47.02428,
+   "lon": 7.45964,
+   "osm": [
+    "way/164019638",
+    "way/335066640"
+   ]
+  },
+  {
+   "name": "Golfpark Oberkirch",
+   "place": "Oberkirch",
+   "lat": 47.15324,
+   "lon": 8.10183,
+   "osm": [
+    "relation/1747558"
+   ]
+  },
+  {
+   "name": "Golfpark Otelfingen",
+   "place": "Otelfingen",
+   "lat": 47.45311,
+   "lon": 8.40448,
+   "osm": [
+    "way/27870643"
+   ]
+  },
+  {
+   "name": "Golfpark Waldkirch",
+   "place": "Waldkirch",
+   "lat": 47.46562,
+   "lon": 9.25102,
+   "osm": [
+    "way/579835250"
+   ]
+  },
+  {
+   "name": "Golfpark Zürichsee Nuolen",
+   "place": "Wangen",
+   "lat": 47.1989,
+   "lon": 8.89877,
+   "osm": [
+    "relation/3333216"
+   ]
+  },
+  {
+   "name": "Golfplatz Gonten Appenzell",
+   "place": "Gontenbad",
+   "lat": 47.32717,
+   "lon": 9.36954,
+   "osm": [
+    "relation/5316562"
+   ]
+  },
+  {
+   "name": "Golfplatz Riederalp",
+   "place": "Riederalp",
+   "lat": 46.37881,
+   "lon": 8.03084,
+   "osm": [
+    "way/27455172"
+   ]
+  },
+  {
+   "name": "Golfplatz Samedan",
+   "place": "Samedan",
+   "lat": 46.52146,
+   "lon": 9.87193,
+   "osm": [
+    "way/210230095"
+   ]
+  },
+  {
+   "name": "Jack Nicklaus Course",
+   "place": "Crans",
+   "lat": 46.30372,
+   "lon": 7.47465,
+   "osm": [
+    "relation/5303434"
+   ]
+  },
+  {
+   "name": "John's Golf",
+   "place": "Oberwangen TG",
+   "lat": 47.43974,
+   "lon": 8.97588,
+   "osm": [
+    "way/966366433"
+   ]
+  },
+  {
+   "name": "Kulm Golf St. Moritz",
+   "place": "St. Moritz",
+   "lat": 46.50174,
+   "lon": 9.84836,
+   "osm": [
+    "relation/3605579"
+   ]
+  },
+  {
+   "name": "Kurzspiel Golfplatz Affoltern",
+   "place": "Affoltern am Albis",
+   "lat": 47.28645,
+   "lon": 8.45073,
+   "osm": [
+    "way/313105344"
+   ]
+  },
+  {
+   "name": "Lucerne Golf Club",
+   "place": "Luzern",
+   "lat": 47.06657,
+   "lon": 8.34618,
+   "osm": [
+    "relation/12372414"
+   ]
+  },
+  {
+   "name": "Otelfingen SNAG course",
+   "place": "Dänikon ZH",
+   "lat": 47.45482,
+   "lon": 8.40771,
+   "osm": [
+    "way/591187812"
+   ]
+  },
+  {
+   "name": "Parcours des Esserts",
+   "place": "Verbier",
+   "lat": 46.10232,
+   "lon": 7.23808,
+   "osm": [
+    "relation/12406389"
+   ]
+  },
+  {
+   "name": "Pitch & Put Schinznach Bad",
+   "place": "Schinznach Bad",
+   "lat": 47.45582,
+   "lon": 8.16535,
+   "osm": [
+    "way/35955728"
+   ]
+  },
+  {
+   "name": "Pitch & Putt",
+   "place": "Thierachern",
+   "lat": 46.74615,
+   "lon": 7.59603,
+   "osm": [
+    "way/258908065"
+   ]
+  },
+  {
+   "name": "Practice Golf",
+   "place": "Bassecourt",
+   "lat": 47.32954,
+   "lon": 7.2417,
+   "osm": [
+    "way/331133489"
+   ]
+  },
+  {
+   "name": "Severiano Ballesteros Course",
+   "place": "Crans",
+   "lat": 46.30141,
+   "lon": 7.46174,
+   "osm": [
+    "relation/5303230"
+   ]
+  },
+  {
+   "name": "Swin-golf de Cremin",
+   "place": "Cremin",
+   "lat": 46.72496,
+   "lon": 6.84522,
+   "osm": [
+    "way/1182842091"
+   ]
+  },
+  {
+   "name": "Swiss Golf Bubikon",
+   "place": "Bubikon",
+   "lat": 47.26413,
+   "lon": 8.83078,
+   "osm": [
+    "relation/3333202"
+   ]
+  },
+  {
+   "name": "Winterberg 3-Loch Kurzplatz",
+   "place": "Kleinikon",
+   "lat": 47.45855,
+   "lon": 8.68212,
+   "osm": [
+    "way/1561348913"
+   ]
+  },
+  {
+   "name": "Winterberg Golf & Academy",
+   "place": "Winterberg ZH",
+   "lat": 47.45878,
+   "lon": 8.68415,
+   "osm": [
+    "relation/14861653"
+   ]
+  },
+  {
+   "name": "back nine out of bounds",
+   "place": "Niederhelfenschwil",
+   "lat": 47.46692,
+   "lon": 9.18714,
+   "osm": [
+    "way/195795298"
+   ]
+  },
+  {
+   "name": "front nine out of bounds",
+   "place": "Niederbüren",
+   "lat": 47.47402,
+   "lon": 9.20008,
+   "osm": [
+    "way/1540781076"
+   ]
+  }
+ ]
+}

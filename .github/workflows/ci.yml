@@ -37,3 +37,6 @@ jobs:
 
       - name: Code analysieren
         run: flutter analyze
+
+      - name: Tests ausführen
+        run: flutter test

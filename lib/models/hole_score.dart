@@ -1,0 +1,122 @@
+import 'dart:math';
+
+import 'penalty.dart';
+
+/// Das Ergebnis auf einem Loch.
+///
+/// Die Klasse ist "immutable" (unveränderlich): alle Felder sind `final`.
+/// Statt ein Loch zu ändern, liefert jede Methode ein neues Objekt zurück.
+/// Das passt gut zu Flutter: Die Oberfläche merkt so zuverlässig, dass sich
+/// etwas geändert hat.
+class HoleScore {
+  const HoleScore({
+    required this.number,
+    required this.par,
+    required this.lengthMeters,
+    required this.strokes,
+    required this.putts,
+    this.fairway,
+    this.penalties = const [],
+  });
+
+  /// Startwerte wie im Prototyp: Schläge = Par, 2 Putts, Fairway getroffen.
+  factory HoleScore.start({
+    required int number,
+    required int par,
+    required int lengthMeters,
+  }) {
+    return HoleScore(
+      number: number,
+      par: par,
+      lengthMeters: lengthMeters,
+      strokes: par,
+      putts: 2,
+      fairway: par > 3 ? Fairway.hit : null,
+    );
+  }
+
+  static const minStrokes = 1;
+  static const maxStrokes = 15;
+
+  final int number;
+  final int par;
+  final int lengthMeters;
+
+  /// Alle Schläge auf diesem Loch, Strafschläge eingerechnet.
+  final int strokes;
+  final int putts;
+
+  /// `null` bei Par 3, weil es dort kein Fairway gibt.
+  final Fairway? fairway;
+  final List<PenaltyType> penalties;
+
+  bool get hasFairway => par > 3;
+
+  int get penaltyStrokes => penalties.fold(0, (sum, p) => sum + p.strokes);
+
+  /// Negativ = unter Par (gut), positiv = über Par.
+  int get toPar => strokes - par;
+
+  String get scoreName => switch (toPar) {
+    <= -2 => 'Eagle',
+    -1 => 'Birdie',
+    0 => 'Par',
+    1 => 'Bogey',
+    2 => 'Doppelbogey',
+    final d => '+$d',
+  };
+
+  HoleScore addStroke() => _copy(strokes: min(maxStrokes, strokes + 1));
+
+  /// Weniger Schläge. Putts werden mitgekürzt, damit es nie mehr Putts als
+  /// Schläge minus eins gibt (der erste Schlag ist nie ein Putt).
+  HoleScore removeStroke() {
+    final newStrokes = max(minStrokes, strokes - 1);
+    return _copy(strokes: newStrokes, putts: min(putts, newStrokes - 1));
+  }
+
+  HoleScore addPutt() => _copy(putts: min(strokes - 1, putts + 1));
+
+  HoleScore removePutt() => _copy(putts: max(0, putts - 1));
+
+  HoleScore setFairway(Fairway value) =>
+      hasFairway ? _copy(fairway: value) : this;
+
+  /// Strafschlag hinzufügen. Erhöht auch die Schläge, ausser das Maximum
+  /// wäre überschritten; dann passiert nichts.
+  HoleScore addPenalty(PenaltyType type) {
+    if (strokes + type.strokes > maxStrokes) return this;
+    return _copy(
+      strokes: strokes + type.strokes,
+      penalties: [...penalties, type],
+    );
+  }
+
+  HoleScore removePenalty(int index) {
+    if (index < 0 || index >= penalties.length) return this;
+    final removed = penalties[index];
+    final newStrokes = max(minStrokes, strokes - removed.strokes);
+    return _copy(
+      strokes: newStrokes,
+      putts: min(putts, newStrokes - 1),
+      penalties: [...penalties]..removeAt(index),
+    );
+  }
+
+  HoleScore _copy({
+    int? strokes,
+    int? putts,
+    Fairway? fairway,
+    List<PenaltyType>? penalties,
+  }) {
+    return HoleScore(
+      number: number,
+      par: par,
+      lengthMeters: lengthMeters,
+      strokes: strokes ?? this.strokes,
+      putts: putts ?? this.putts,
+      fairway: fairway ?? this.fairway,
+      penalties: penalties ?? this.penalties,
+    );
+  }
+}

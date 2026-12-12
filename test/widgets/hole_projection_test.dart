@@ -60,4 +60,34 @@ void main() {
     );
     expect(padded.toScreen(tee).dy, lessThanOrEqualTo(size.height));
   });
+
+  test('Mindestausschnitt: kurzer Rest wird nicht riesig', () {
+    const near = GeoPoint(47.0024, 7.5029); // ca. 13 m vor dem Grün
+    final tight = HoleProjection.fit(line: const [near, green], size: size);
+    final wide = HoleProjection.fit(
+      line: const [near, green],
+      size: size,
+      minSpanMeters: 150,
+    );
+    expect(wide.pixelsPerMeter, closeTo(size.width / 150, 0.001));
+    expect(wide.pixelsPerMeter, lessThan(tight.pixelsPerMeter));
+  });
+
+  test('zoomed: vergrössert um den Faktor, toGeo bleibt die Umkehrung', () {
+    final z = projection.zoomed(2, const Offset(-150, -200));
+    expect(z.pixelsPerMeter, projection.pixelsPerMeter * 2);
+    final p = projection.toScreen(corner);
+    expect(z.toScreen(corner), p * 2 + const Offset(-150, -200));
+    expect(z.toGeo(z.toScreen(green)).distanceTo(green), lessThan(0.01));
+  });
+
+  test('gleiche Werte = gleiche Projektion (für shouldRepaint)', () {
+    final again = HoleProjection.fit(
+      line: const [tee, corner, green],
+      size: size,
+    );
+    expect(again, projection);
+    expect(projection.zoomed(1, Offset.zero), projection);
+    expect(projection.zoomed(1.5, Offset.zero), isNot(projection));
+  });
 }

@@ -19,11 +19,16 @@ class HoleProjection {
   /// Passt die Spiellinie [line] (Abschlag … Grün) in [size] ein, mit
   /// [marginMeters] Rand rundherum und zusätzlich [topPadding] Pixeln oben
   /// (Platz für die Fahne, die über das Grün hinausragt).
+  ///
+  /// [minSpanMeters]: So viele Meter zeigt die Karte mindestens in jede
+  /// Richtung. Sonst würde ein kurzer Rest (z. B. ein Chip über 20 m)
+  /// riesig vergrössert.
   factory HoleProjection.fit({
     required List<GeoPoint> line,
     required Size size,
     double marginMeters = 30,
     double topPadding = 0,
+    double minSpanMeters = 0,
   }) {
     final origin = line.first;
     final k = cos(origin.lat * pi / 180);
@@ -47,6 +52,14 @@ class HoleProjection {
     maxX += marginMeters;
     minY -= marginMeters;
     maxY += marginMeters;
+    // Zu klein? Gleichmässig um die Mitte vergrössern.
+    void widen(double lo, double hi, void Function(double, double) set) {
+      final missing = minSpanMeters - (hi - lo);
+      if (missing > 0) set(lo - missing / 2, hi + missing / 2);
+    }
+
+    widen(minX, maxX, (lo, hi) => (minX, maxX) = (lo, hi));
+    widen(minY, maxY, (lo, hi) => (minY, maxY) = (lo, hi));
     final height = size.height - topPadding;
     final scale = min(size.width / (maxX - minX), height / (maxY - minY));
     // Wo der Abschlag (lokal 0/0) auf dem Bildschirm landet: Mitte des
@@ -69,6 +82,30 @@ class HoleProjection {
 
   /// Wie viele Pixel ein Meter ist.
   double get pixelsPerMeter => _scale;
+
+  /// Dieselbe Projektion, auf dem Bildschirm um [factor] vergrössert und
+  /// danach um [shift] verschoben (Fingerzoom). Aus `p * factor + shift`
+  /// wird einfach ein neuer Mittelpunkt und ein neuer Massstab.
+  HoleProjection zoomed(double factor, Offset shift) => HoleProjection._(
+    _origin,
+    _k,
+    _angle,
+    _scale * factor,
+    _center * factor + shift,
+  );
+
+  /// Gleich, wenn alle Werte gleich sind. So zeichnen die Painter nur neu,
+  /// wenn sich die Karte wirklich bewegt hat.
+  @override
+  bool operator ==(Object other) =>
+      other is HoleProjection &&
+      other._origin == _origin &&
+      other._angle == _angle &&
+      other._scale == _scale &&
+      other._center == _center;
+
+  @override
+  int get hashCode => Object.hash(_origin, _angle, _scale, _center);
 
   Offset toScreen(GeoPoint p) {
     final r = _rotate(

@@ -20,9 +20,23 @@ bool isOnHole(GeoPoint position, CourseHole hole) =>
 GeoPoint ballPosition(CourseHole hole, List<Shot> shots) =>
     shots.isEmpty ? hole.tee : shots.last.to;
 
-/// Karte eines Lochs: Abschlag unten, Grün oben, mit allen Elementen aus
-/// OpenStreetMap, den erfassten Schlägen und (falls bekannt) der eigenen
-/// Position.
+/// Der Rest des Lochs ab [from]: [from] selbst und alle Punkte der
+/// Spiellinie, die näher am Grün liegen, bis zum Grün.
+List<GeoPoint> remainingLine(CourseHole hole, GeoPoint from) {
+  final left = from.distanceTo(hole.green);
+  final ahead = [
+    for (final p in hole.line.skip(1))
+      if (p.distanceTo(hole.green) < left) p,
+  ];
+  return [from, if (ahead.isEmpty) hole.green else ...ahead];
+}
+
+/// Karte eines Lochs mit allen Elementen aus OpenStreetMap, den erfassten
+/// Schlägen und (falls bekannt) der eigenen Position.
+///
+/// Gezeigt wird der Rest des Lochs, vom Ball bis zum Grün, in Spielrichtung
+/// nach oben. Nach jedem Schlag zoomt die Karte also näher heran. Mit zwei
+/// Fingern zoomen, mit einem verschieben; "Übersicht" setzt das zurück.
 ///
 /// Antippen setzt ein Ziel; darunter steht die Distanz zum Ziel und vom
 /// Ziel bis zum Grün. Nochmals aufs Ziel tippen entfernt es.
@@ -30,7 +44,7 @@ GeoPoint ballPosition(CourseHole hole, List<Shot> shots) =>
 /// Das Ziel gehört dem Aufrufer ([target], [onTargetChanged]): Er braucht
 /// es für "Ball liegt hier". Man nennt so ein Widget "kontrolliert" (wie
 /// ein Textfeld mit Controller).
-class HoleMap extends StatelessWidget {
+class HoleMap extends StatefulWidget {
   const HoleMap({
     super.key,
     required this.course,
@@ -52,24 +66,77 @@ class HoleMap extends StatelessWidget {
   final GeoPoint? position;
   final DistanceUnit unit;
 
-  /// Eigene Position, falls auf diesem Loch.
-  GeoPoint? get _player {
-    final p = position;
-    return p != null && isOnHole(p, hole) ? p : null;
-  }
+  /// So viele Meter zeigt die Karte mindestens (Breite und Höhe).
+  static const minSpanMeters = 150.0;
 
-  void _tap(Offset local, HoleProjection projection) {
-    final target = this.target;
-    // Nahe beim bisherigen Ziel getippt: Ziel weg.
-    if (target != null && (projection.toScreen(target) - local).distance < 24) {
-      onTargetChanged(null);
-    } else {
-      onTargetChanged(projection.toGeo(local));
+  @override
+  State<HoleMap> createState() => _HoleMapState();
+}
+
+class _HoleMapState extends State<HoleMap> {
+  // Fingerzoom: Bildschirm-Punkt = Punkt der Grundkarte * _zoom + _shift.
+  double _zoom = 1;
+  Offset _shift = Offset.zero;
+
+  // Stand beim Beginn der Zwei-Finger-Geste.
+  double _startZoom = 1;
+  Offset _startShift = Offset.zero;
+  Offset _startFocal = Offset.zero;
+
+  bool get _isZoomed => _zoom != 1 || _shift != Offset.zero;
+
+  @override
+  void didUpdateWidget(HoleMap old) {
+    super.didUpdateWidget(old);
+    // Neues Loch oder der Ball liegt woanders: Die Grundkarte passt sich
+    // neu ein, ein eigener Zoom ergibt dann keinen Sinn mehr.
+    if (old.hole != widget.hole || old.shots.length != widget.shots.length) {
+      _resetZoom();
     }
   }
 
+  void _resetZoom() {
+    _zoom = 1;
+    _shift = Offset.zero;
+  }
+
+  /// Eigene Position, falls auf diesem Loch.
+  GeoPoint? get _player {
+    final p = widget.position;
+    return p != null && isOnHole(p, widget.hole) ? p : null;
+  }
+
+  void _tap(Offset local, HoleProjection projection) {
+    final target = widget.target;
+    // Nahe beim bisherigen Ziel getippt: Ziel weg.
+    if (target != null && (projection.toScreen(target) - local).distance < 24) {
+      widget.onTargetChanged(null);
+    } else {
+      widget.onTargetChanged(projection.toGeo(local));
+    }
+  }
+
+  void _scaleStart(ScaleStartDetails d) {
+    _startZoom = _zoom;
+    _startShift = _shift;
+    _startFocal = d.localFocalPoint;
+  }
+
+  void _scaleUpdate(ScaleUpdateDetails d) {
+    setState(() {
+      // Kleiner als 0.5 (halb so gross wie die Grundkarte) ergibt keinen
+      // Sinn, grösser als 6-fach wird unscharf und unpraktisch.
+      _zoom = (_startZoom * d.scale).clamp(0.5, 6.0);
+      // Der Punkt der Grundkarte, der beim Start unter den Fingern lag,
+      // bleibt unter den Fingern (auch wenn sie sich bewegen = verschieben).
+      final anchor = (_startFocal - _startShift) / _startZoom;
+      _shift = d.localFocalPoint - anchor * _zoom;
+    });
+  }
+
   String get _note {
-    final target = this.target;
+    final target = widget.target;
+    final shots = widget.shots;
     if (target == null) {
       return switch (shots.length) {
         0 => 'Tippe, wo dein Ball liegt, oder orte ihn per GPS.',
@@ -78,17 +145,19 @@ class HoleMap extends StatelessWidget {
       };
     }
     final player = _player;
-    final from = player ?? ballPosition(hole, shots);
-    String fmt(double m) => formatDistance(m.round(), unit);
+    final from = player ?? ballPosition(widget.hole, shots);
+    String fmt(double m) => formatDistance(m.round(), widget.unit);
     final text =
         '${fmt(from.distanceTo(target))} zum Ziel, danach '
-        '${fmt(target.distanceTo(hole.green))} bis Grün.';
+        '${fmt(target.distanceTo(widget.hole.green))} bis Grün.';
     return player == null && shots.isEmpty ? 'Vom Abschlag: $text' : text;
   }
 
   @override
   Widget build(BuildContext context) {
+    final hole = widget.hole;
     final player = _player;
+    final ball = ballPosition(hole, widget.shots);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -105,34 +174,69 @@ class HoleMap extends StatelessWidget {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final projection = HoleProjection.fit(
-                      line: hole.line,
+                      line: remainingLine(hole, ball),
                       size: constraints.biggest,
                       topPadding: 28, // Fahne
-                    );
+                      minSpanMeters: HoleMap.minSpanMeters,
+                    ).zoomed(_zoom, _shift);
                     return GestureDetector(
                       // onTapUp liefert die Stelle; localPosition ist
-                      // relativ zur Karte, nicht zum Bildschirm.
+                      // relativ zur Karte, nicht zum Bildschirm. Tippen und
+                      // Zoomen vertragen sich: Ein Tippen ohne Bewegung ist
+                      // keine Zoom-Geste.
                       onTapUp: (d) => _tap(d.localPosition, projection),
+                      onScaleStart: _scaleStart,
+                      onScaleUpdate: _scaleUpdate,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          // Ebene 1: Platz. Ändert sich nur beim Lochwechsel.
+                          // Ebene 1: Platz. Ändert sich nur, wenn sich die
+                          // Karte bewegt (Lochwechsel, Schlag, Zoom).
                           RepaintBoundary(
                             child: CustomPaint(
-                              painter: _HolePainter(course, hole, projection),
+                              painter: _HolePainter(
+                                widget.course,
+                                hole,
+                                projection,
+                              ),
                             ),
                           ),
                           // Ebene 2: Schläge, Ziel, Position.
                           CustomPaint(
                             painter: _OverlayPainter(
                               projection: projection,
-                              shots: shots,
+                              shots: widget.shots,
                               player: player,
-                              start: player ?? ballPosition(hole, shots),
-                              target: target,
+                              start: player ?? ball,
+                              target: widget.target,
                               green: hole.green,
                             ),
                           ),
+                          if (_isZoomed)
+                            Positioned(
+                              right: 8,
+                              bottom: 8,
+                              child: FilledButton.icon(
+                                onPressed: () => setState(_resetZoom),
+                                icon: const Icon(
+                                  Icons.zoom_out_map_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Übersicht'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: AppColors.text,
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  textStyle: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     );
@@ -214,9 +318,7 @@ class _HolePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HolePainter old) =>
-      old.course != course ||
-      old.hole != hole ||
-      old.projection.pixelsPerMeter != projection.pixelsPerMeter;
+      old.course != course || old.hole != hole || old.projection != projection;
 }
 
 class _OverlayPainter extends CustomPainter {

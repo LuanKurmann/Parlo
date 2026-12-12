@@ -143,4 +143,81 @@ void main() {
     final (toTarget, toGreen) = distances(tester);
     expect(toTarget + toGreen, inInclusiveRange(99, 101)); // Rest ab Ball
   });
+
+  /// Wie viele Meter 60 Pixel auf der Karte sind: zwei Ziele übereinander
+  /// antippen und die Distanzen zum Grün vergleichen.
+  Future<int> metersPer60Pixels(WidgetTester tester) async {
+    final c = tester.getCenter(map());
+    await tester.tapAt(c);
+    await tester.pump();
+    final (_, a) = distances(tester);
+    await tester.tapAt(c - const Offset(0, 60));
+    await tester.pump();
+    final (_, b) = distances(tester);
+    // Ziel wieder entfernen (nochmals draufgetippt), sonst stört es die
+    // nächste Messung.
+    await tester.tapAt(c - const Offset(0, 60));
+    await tester.pump();
+    return a - b;
+  }
+
+  testWidgets('nach einem Schlag zeigt die Karte nur den Rest, grösser', (
+    tester,
+  ) async {
+    await pumpMap(tester);
+    final whole = await metersPer60Pixels(tester);
+
+    // Ball 100 m weiter: Rest 100 m, gezeigt werden mindestens 150 m.
+    await pumpMap(
+      tester,
+      shots: const [Shot(from: tee, to: GeoPoint(47.0009, 7.5))],
+    );
+    final rest = await metersPer60Pixels(tester);
+    expect(rest, lessThan(whole));
+  });
+
+  testWidgets('Fingerzoom vergrössert, "Übersicht" setzt zurück', (
+    tester,
+  ) async {
+    await pumpMap(tester);
+    final before = await metersPer60Pixels(tester);
+    expect(find.text('Übersicht'), findsNothing);
+
+    // Zwei Finger auseinanderziehen.
+    final c = tester.getCenter(map());
+    final a = await tester.startGesture(c - const Offset(20, 0));
+    final b = await tester.startGesture(c + const Offset(20, 0), pointer: 2);
+    // In kleinen Schritten, beide Finger gleichzeitig wie echte Finger.
+    // Flutter erkennt die Geste erst nach etwas Bewegung (Slop); erst ab
+    // da zählt der Faktor, deshalb weit auseinander.
+    for (var x = 22.0; x <= 140; x += 4) {
+      await a.moveTo(c - Offset(x, 0));
+      await b.moveTo(c + Offset(x, 0));
+    }
+    await a.up();
+    await b.up();
+    await tester.pump();
+
+    expect(find.text('Übersicht'), findsOneWidget);
+    final zoomed = await metersPer60Pixels(tester);
+    expect(zoomed, lessThan(before ~/ 2)); // gut 2-fach
+
+    await tester.tap(find.text('Übersicht'));
+    await tester.pump();
+    expect(find.text('Übersicht'), findsNothing);
+    expect(await metersPer60Pixels(tester), before);
+  });
+
+  test('Rest des Lochs ab dem Ball', () {
+    const corner = GeoPoint(47.001, 7.501);
+    const dogleg = CourseHole(number: 2, line: [tee, corner, green]);
+    // Vor dem Knick: Knick gehört noch dazu.
+    const early = GeoPoint(47.0003, 7.5003);
+    expect(remainingLine(dogleg, early), [early, corner, green]);
+    // Nach dem Knick: nur noch das Grün.
+    const late = GeoPoint(47.0014, 7.5008);
+    expect(remainingLine(dogleg, late), [late, green]);
+    // Auf dem Grün: nicht leer.
+    expect(remainingLine(dogleg, green), [green, green]);
+  });
 }

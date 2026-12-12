@@ -1,0 +1,103 @@
+import 'dart:math';
+import 'dart:ui';
+
+import '../models/geo_point.dart';
+
+/// Rechnet GPS-Punkte eines Lochs in Bildschirm-Pixel um (und zurück).
+///
+/// Das Loch wird so gedreht, dass der Abschlag unten und das Grün oben
+/// liegt, und so gross wie möglich in [size] eingepasst.
+class HoleProjection {
+  HoleProjection._(
+    this._origin,
+    this._k,
+    this._angle,
+    this._scale,
+    this._center,
+  );
+
+  /// Passt die Spiellinie [line] (Abschlag … Grün) in [size] ein, mit
+  /// [marginMeters] Rand rundherum und zusätzlich [topPadding] Pixeln oben
+  /// (Platz für die Fahne, die über das Grün hinausragt).
+  factory HoleProjection.fit({
+    required List<GeoPoint> line,
+    required Size size,
+    double marginMeters = 30,
+    double topPadding = 0,
+  }) {
+    final origin = line.first;
+    final k = cos(origin.lat * pi / 180);
+    Offset local(GeoPoint p) => Offset(
+      (p.lon - origin.lon) * k * _metersPerDegree,
+      (p.lat - origin.lat) * _metersPerDegree,
+    );
+    // Richtung Abschlag -> Grün, im Uhrzeigersinn ab Norden.
+    final toGreen = local(line.last);
+    final angle = atan2(toGreen.dx, toGreen.dy);
+
+    var minX = 0.0, maxX = 0.0, minY = 0.0, maxY = 0.0;
+    for (final p in line) {
+      final r = _rotate(local(p), angle);
+      minX = min(minX, r.dx);
+      maxX = max(maxX, r.dx);
+      minY = min(minY, r.dy);
+      maxY = max(maxY, r.dy);
+    }
+    minX -= marginMeters;
+    maxX += marginMeters;
+    minY -= marginMeters;
+    maxY += marginMeters;
+    final height = size.height - topPadding;
+    final scale = min(size.width / (maxX - minX), height / (maxY - minY));
+    // Wo der Abschlag (lokal 0/0) auf dem Bildschirm landet: Mitte des
+    // Lochs in die Mitte der Fläche. y zeigt am Bildschirm nach unten.
+    final center = Offset(
+      size.width / 2 - scale * (minX + maxX) / 2,
+      topPadding + height / 2 + scale * (minY + maxY) / 2,
+    );
+    return HoleProjection._(origin, k, angle, scale, center);
+  }
+
+  /// 1 Grad Breite in Metern (über kurze Strecken genau genug).
+  static const _metersPerDegree = 111320.0;
+
+  final GeoPoint _origin;
+  final double _k;
+  final double _angle;
+  final double _scale;
+  final Offset _center;
+
+  /// Wie viele Pixel ein Meter ist.
+  double get pixelsPerMeter => _scale;
+
+  Offset toScreen(GeoPoint p) {
+    final r = _rotate(
+      Offset(
+        (p.lon - _origin.lon) * _k * _metersPerDegree,
+        (p.lat - _origin.lat) * _metersPerDegree,
+      ),
+      _angle,
+    );
+    return Offset(_center.dx + r.dx * _scale, _center.dy - r.dy * _scale);
+  }
+
+  /// Umkehrung von [toScreen]: Welcher GPS-Punkt liegt unter dem Finger?
+  GeoPoint toGeo(Offset screen) {
+    final r = Offset(
+      (screen.dx - _center.dx) / _scale,
+      (_center.dy - screen.dy) / _scale,
+    );
+    final m = _rotate(r, -_angle);
+    return GeoPoint(
+      _origin.lat + m.dy / _metersPerDegree,
+      _origin.lon + m.dx / (_k * _metersPerDegree),
+    );
+  }
+
+  /// Dreht [p] um [angle] gegen den Uhrzeigersinn. Ein Punkt in Richtung
+  /// [angle] (ab Norden im Uhrzeigersinn) zeigt danach genau nach oben.
+  static Offset _rotate(Offset p, double angle) => Offset(
+    p.dx * cos(angle) - p.dy * sin(angle),
+    p.dx * sin(angle) + p.dy * cos(angle),
+  );
+}

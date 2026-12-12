@@ -19,6 +19,7 @@ import 'package:parlo/models/profile.dart';
 import 'package:parlo/screens/app_shell.dart';
 import 'package:parlo/services/location_service.dart';
 import 'package:parlo/theme/app_theme.dart';
+import 'package:parlo/widgets/hole_map.dart';
 
 import '../fakes/fake_location_service.dart';
 
@@ -404,6 +405,31 @@ void main() {
     location.controller.add(const GeoPoint(46.95, 7.45)); // noch in Bern
     await tester.pump();
     expect(find.text('Zu weit weg vom Grün'), findsOneWidget);
+  });
+
+  testWidgets('Karte zeigt das Loch, Schläge zählen weiter', (tester) async {
+    await pumpApp(tester);
+    await startRound(tester);
+    expect(find.byType(HoleMap), findsNothing);
+
+    await tester.tap(find.text('Karte'));
+    await tester.pump();
+    expect(find.byType(HoleMap), findsOneWidget);
+    expect(find.bySemanticsLabel('Karte von Loch 1'), findsOneWidget);
+    expect(find.text('Putts'), findsNothing); // nur in der Scorecard
+
+    await tester.tap(find.bySemanticsLabel('Schlag mehr'));
+    await tester.pump();
+    expect(find.text('5'), findsOneWidget);
+
+    // Die Ansicht bleibt beim nächsten Loch.
+    await tester.tap(find.text('Nächstes Loch'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Karte von Loch 2'), findsOneWidget);
+
+    await tester.tap(find.text('Scorecard'));
+    await tester.pump();
+    expect(find.text('Putts'), findsOneWidget);
   });
 
   testWidgets('Platz öffnen lädt die Details aus OSM', (tester) async {

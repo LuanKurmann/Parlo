@@ -33,6 +33,8 @@ void main() {
     await pumpRound(tester);
 
     expect(find.text('Loch 1'), findsOneWidget);
+    // Demo-Platz ohne OSM-Daten: kein Umschalter zur Karte.
+    expect(find.text('Karte'), findsNothing);
     expect(find.text('Par 4 · 342 m'), findsOneWidget);
     expect(find.text('Par'), findsOneWidget); // Score-Name
     expect(find.text('Fairway'), findsOneWidget);

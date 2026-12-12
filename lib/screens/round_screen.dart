@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../models/course.dart';
 import '../models/geo_point.dart';
 import '../models/green.dart';
 import '../models/hole_score.dart';
@@ -11,11 +12,14 @@ import '../models/settings.dart';
 import '../theme/app_colors.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
+import '../widgets/hole_map.dart';
 import '../widgets/pfiff.dart';
+import '../widgets/segmented_choice.dart';
 import '../widgets/speech_bubble.dart';
 import '../widgets/square_button.dart';
 
-/// Bildschirm "Runde erfassen", Ansicht Scorecard.
+/// Bildschirm "Runde erfassen": Ansicht Scorecard oder (bei Plätzen aus
+/// OpenStreetMap) Karte.
 ///
 /// Ein StatefulWidget, weil sich hier Daten ändern (Schläge, aktuelles Loch).
 /// Die Daten selbst liegen in der State-Klasse darunter.
@@ -30,6 +34,9 @@ class RoundScreen extends StatefulWidget {
     this.distanceUnit = DistanceUnit.meters,
     this.greens = const {},
     this.positions,
+    this.course,
+    this.layout,
+    this.startWithMap = false,
   });
 
   /// Die Runde zu Beginn (neu oder pausiert).
@@ -46,6 +53,14 @@ class RoundScreen extends StatefulWidget {
 
   /// Laufende GPS-Positionen. null = kein Standort (nicht erlaubt).
   final Stream<GeoPoint>? positions;
+
+  /// Platz und Layout aus OSM für die Karte. null = keine Karte (Demo).
+  final CourseDetails? course;
+  final CourseLayout? layout;
+
+  /// Mit der Karte statt der Scorecard beginnen (später: Einstellung
+  /// "Standardansicht").
+  final bool startWithMap;
 
   /// Wird nach dem letzten Loch mit der fertigen Runde aufgerufen.
   final ValueChanged<Round> onFinish;
@@ -99,7 +114,21 @@ class _RoundScreenState extends State<RoundScreen> {
     super.dispose();
   }
 
+  /// Karte statt Scorecard? Gilt für alle Löcher, bis man umschaltet.
+  late bool _showMap = widget.startWithMap;
+
   HoleScore get _hole => _round.holes[_holeIndex];
+
+  /// Das OSM-Loch zum aktuellen Loch, falls es eine Spiellinie hat.
+  CourseHole? get _mapHole {
+    final hole = widget.layout?.hole(_hole.number);
+    return hole != null && hole.hasLine ? hole : null;
+  }
+
+  /// Gibt es überhaupt eine Karte (mindestens ein Loch mit Linie)?
+  bool get _hasMap =>
+      widget.course != null &&
+      (widget.layout?.holes.any((h) => h.hasLine) ?? false);
   bool get _isLastHole => _holeIndex == _round.holes.length - 1;
 
   /// Ändert das aktuelle Loch. `setState` sagt Flutter: "Daten haben sich
@@ -133,6 +162,55 @@ class _RoundScreenState extends State<RoundScreen> {
   void _notifyChanged() => widget.onChanged(_round, _holeIndex);
 
   void _pause() => widget.onPause(_round, _holeIndex);
+
+  /// Dunkelgrüne Distanzkarte, falls das Loch ein bekanntes Grün hat.
+  Widget? _greenCard(HoleScore hole) {
+    final green = widget.greens[hole.number];
+    if (green == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: _GreenDistances(
+        green: green,
+        position: _position,
+        hasLocation: widget.positions != null,
+        unit: widget.distanceUnit,
+      ),
+    );
+  }
+
+  /// Ansicht Karte: Distanzen, kompakte Schläge und die Lochkarte.
+  Widget _buildMap(HoleScore hole, CourseHole mapHole) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ?_greenCard(hole),
+        Expanded(
+          child: AppCard(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _StrokeCounter(
+                  hole: hole,
+                  compact: true,
+                  onMinus: () => _updateHole((h) => h.removeStroke()),
+                  onPlus: () => _updateHole((h) => h.addStroke()),
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: HoleMap(
+                    course: widget.course!,
+                    hole: mapHole,
+                    position: _position,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -213,71 +291,78 @@ class _RoundScreenState extends State<RoundScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
+                if (_hasMap) ...[
+                  Center(
+                    child: SegmentedChoice(
+                      options: const [(false, 'Scorecard'), (true, 'Karte')],
+                      selected: _showMap,
+                      onChanged: (v) => setState(() => _showMap = v),
+                      width: 240,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 // Expanded + Scrollen: Auf kleinen Handys passt die Karte
                 // sonst nicht zwischen Kopf und Buttons.
                 Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        if (widget.greens[hole.number] case final green?)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: _GreenDistances(
-                              green: green,
-                              position: _position,
-                              hasLocation: widget.positions != null,
-                              unit: widget.distanceUnit,
-                            ),
-                          ),
-                        AppCard(
+                  child: _showMap && _mapHole != null
+                      ? _buildMap(hole, _mapHole!)
+                      : SingleChildScrollView(
                           child: Column(
                             children: [
-                              _StrokeCounter(
-                                hole: hole,
-                                onMinus: () =>
-                                    _updateHole((h) => h.removeStroke()),
-                                onPlus: () => _updateHole((h) => h.addStroke()),
-                              ),
-                              const SizedBox(height: 14),
-                              const Divider(
-                                height: 2,
-                                thickness: 2,
-                                color: AppColors.surfaceMuted,
-                              ),
-                              const SizedBox(height: 14),
-                              _CounterRow(
-                                label: 'Putts',
-                                value: hole.putts,
-                                onMinus: () =>
-                                    _updateHole((h) => h.removePutt()),
-                                onPlus: () => _updateHole((h) => h.addPutt()),
-                              ),
-                              const SizedBox(height: 14),
-                              _CounterRow(
-                                label: 'Strafschläge',
-                                value: hole.penaltyStrokes,
-                                onMinus: () => _updateHole(
-                                  (h) =>
-                                      h.removePenalty(h.penalties.length - 1),
+                              ?_greenCard(hole),
+                              AppCard(
+                                child: Column(
+                                  children: [
+                                    _StrokeCounter(
+                                      hole: hole,
+                                      onMinus: () =>
+                                          _updateHole((h) => h.removeStroke()),
+                                      onPlus: () =>
+                                          _updateHole((h) => h.addStroke()),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    const Divider(
+                                      height: 2,
+                                      thickness: 2,
+                                      color: AppColors.surfaceMuted,
+                                    ),
+                                    const SizedBox(height: 14),
+                                    _CounterRow(
+                                      label: 'Putts',
+                                      value: hole.putts,
+                                      onMinus: () =>
+                                          _updateHole((h) => h.removePutt()),
+                                      onPlus: () =>
+                                          _updateHole((h) => h.addPutt()),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    _CounterRow(
+                                      label: 'Strafschläge',
+                                      value: hole.penaltyStrokes,
+                                      onMinus: () => _updateHole(
+                                        (h) => h.removePenalty(
+                                          h.penalties.length - 1,
+                                        ),
+                                      ),
+                                      onPlus: () => _updateHole(
+                                        (h) => h.addPenalty(PenaltyType.other),
+                                      ),
+                                    ),
+                                    if (hole.hasFairway) ...[
+                                      const SizedBox(height: 14),
+                                      _FairwayPicker(
+                                        selected: hole.fairway,
+                                        onSelect: (f) =>
+                                            _updateHole((h) => h.setFairway(f)),
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                                onPlus: () => _updateHole(
-                                  (h) => h.addPenalty(PenaltyType.other),
-                                ),
                               ),
-                              if (hole.hasFairway) ...[
-                                const SizedBox(height: 14),
-                                _FairwayPicker(
-                                  selected: hole.fairway,
-                                  onSelect: (f) =>
-                                      _updateHole((h) => h.setFairway(f)),
-                                ),
-                              ],
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -357,11 +442,15 @@ class _StrokeCounter extends StatelessWidget {
     required this.hole,
     required this.onMinus,
     required this.onPlus,
+    this.compact = false,
   });
 
   final HoleScore hole;
   final VoidCallback onMinus;
   final VoidCallback onPlus;
+
+  /// Kleine Zeile über der Karte statt der grossen Zahl.
+  final bool compact;
 
   Color get _color => hole.toPar < 0
       ? AppColors.green
@@ -371,6 +460,60 @@ class _StrokeCounter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      return Row(
+        children: [
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Schläge',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                Text(
+                  hole.scoreName,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: _color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SquareButton(
+            label: '−',
+            semanticLabel: 'Schlag weniger',
+            size: 44,
+            onPressed: onMinus,
+          ),
+          SizedBox(
+            width: 48,
+            child: Text(
+              '${hole.strokes}',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: _color,
+              ),
+            ),
+          ),
+          SquareButton(
+            label: '+',
+            semanticLabel: 'Schlag mehr',
+            size: 44,
+            onPressed: onPlus,
+          ),
+        ],
+      );
+    }
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [

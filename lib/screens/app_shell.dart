@@ -270,7 +270,10 @@ class _AppShellState extends State<AppShell> {
   /// Ablauf: Runde -> (Pause -> zurück hierher)
   ///             oder -> Zusammenfassung -> "Fertig" -> zurück hierher.
   Future<void> _openRound(Round round, int holeIndex) async {
-    final greens = await _greensFor(round);
+    final map = await _courseFor(round);
+    final greens = map == null
+        ? const <int, Green>{}
+        : greensFor(map.$1, map.$2);
     final positions = greens.isEmpty ? null : await _positionsForRound();
     if (!mounted) return;
     final navigator = Navigator.of(context);
@@ -282,6 +285,8 @@ class _AppShellState extends State<AppShell> {
           distanceUnit: _settings.distanceUnit,
           greens: greens,
           positions: positions,
+          course: map?.$1,
+          layout: map?.$2,
           // Jede Änderung sofort als "pausierte Runde" speichern. Wird die
           // App unerwartet beendet, kann man beim nächsten Start fortsetzen.
           onChanged: _keepPaused,
@@ -313,17 +318,18 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  /// Grüns der Runde aus dem gespeicherten Platz. Leer bei Runden auf
-  /// dem Demo-Platz oder wenn der Platz nicht (mehr) gespeichert ist.
-  Future<Map<int, Green>> _greensFor(Round round) async {
+  /// Gespeicherter Platz und Layout der Runde, für Grüns und Karte. null
+  /// bei Runden auf dem Demo-Platz oder wenn der Platz nicht (mehr)
+  /// gespeichert ist.
+  Future<(CourseDetails, CourseLayout)?> _courseFor(Round round) async {
     final key = round.courseKey;
-    if (key == null) return const {};
+    if (key == null) return null;
     final course = await widget.courseRepository.loadSaved(key.split(','));
     final layout = course?.layouts
         .where((l) => l.name == round.layoutName)
         .firstOrNull;
-    if (course == null || layout == null) return const {};
-    return greensFor(course, layout);
+    if (course == null || layout == null) return null;
+    return (course, layout);
   }
 
   /// GPS für die Runde. Fragt einmal nach der Erlaubnis, wenn das noch

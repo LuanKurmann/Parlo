@@ -18,6 +18,7 @@ import '../utils/format.dart';
 import '../widgets/app_card.dart';
 import '../widgets/hole_map.dart';
 import '../widgets/hole_sheet.dart';
+import '../widgets/penalty_sheet.dart';
 import '../widgets/pfiff.dart';
 import '../widgets/segmented_choice.dart';
 import '../widgets/shot_comment.dart';
@@ -193,6 +194,19 @@ class _RoundScreenState extends State<RoundScreen> {
 
   /// Ändert das aktuelle Loch. `setState` sagt Flutter: "Daten haben sich
   /// geändert, bitte build() nochmal aufrufen und neu zeichnen."
+  /// Blatt "Strafschlag": Art wählen oder Strafen auf dem Loch entfernen.
+  Future<void> _choosePenalty() async {
+    final type = await showPenaltySheet(
+      context,
+      penalties: _hole.penalties,
+      onRemove: (index) => _updateHole((h) => h.removePenalty(index)),
+    );
+    // Nach dem await kann der Bildschirm schon weg sein (z. B. Runde
+    // beendet); dann nicht mehr setState aufrufen.
+    if (type == null || !mounted) return;
+    _updateHole((h) => h.addPenalty(type));
+  }
+
   void _updateHole(HoleScore Function(HoleScore hole) change) {
     final updated = change(_hole);
     // Gibt die Methode dasselbe Objekt zurück (z. B. "−" bei den
@@ -656,9 +670,7 @@ class _RoundScreenState extends State<RoundScreen> {
                                           h.penalties.length - 1,
                                         ),
                                       ),
-                                      onPlus: () => _updateHole(
-                                        (h) => h.addPenalty(PenaltyType.other),
-                                      ),
+                                      onPlus: _choosePenalty,
                                     ),
                                     if (hole.hasFairway) ...[
                                       const SizedBox(height: 14),

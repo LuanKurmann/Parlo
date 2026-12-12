@@ -15,6 +15,14 @@ import 'package:parlo/theme/app_theme.dart';
 void main() {
   // Baut den Bildschirm in einer Test-App auf. `finished` merkt sich die
   // Runde, die beim Beenden zurückkommt.
+  /// Blatt auf- oder zuklappen lassen. Pfiff bewegt sich dauernd, deshalb
+  /// geht pumpAndSettle nicht: erstes Bild startet die Animation, das
+  /// zweite liegt nach ihrem Ende.
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
   Future<List<Round>> pumpRound(WidgetTester tester, {int holes = 9}) async {
     final finished = <Round>[];
     await tester.pumpWidget(
@@ -52,13 +60,47 @@ void main() {
     expect(find.text('Bogey'), findsOneWidget);
   });
 
-  testWidgets('Strafschlag erhöht auch die Schläge', (tester) async {
+  testWidgets('Strafschlag: Art wählen, Schläge steigen mit', (tester) async {
     await pumpRound(tester);
 
+    // "+" öffnet das Blatt.
     await tester.tap(find.bySemanticsLabel('Strafschläge mehr'));
-    await tester.pump();
+    await settle(tester);
+    expect(find.text('Passiert den Besten. Was war es?'), findsOneWidget);
 
-    expect(find.text('5'), findsOneWidget); // 4 + 1 Strafschlag
+    await tester.tap(find.text('Regelverstoss'));
+    await settle(tester);
+    expect(find.text('Regelverstoss'), findsNothing); // Blatt zu
+    expect(find.text('6'), findsOneWidget); // 4 + 2 Strafschläge
+
+    await tester.tap(find.bySemanticsLabel('Strafschläge mehr'));
+    await settle(tester);
+    await tester.tap(find.text('Wasser'));
+    await settle(tester);
+    expect(find.text('7'), findsOneWidget);
+  });
+
+  testWidgets('Strafschlag im Blatt entfernen', (tester) async {
+    await pumpRound(tester);
+    await tester.tap(find.bySemanticsLabel('Strafschläge mehr'));
+    await settle(tester);
+    await tester.tap(find.text('Aus'));
+    await settle(tester);
+    expect(find.text('5'), findsOneWidget);
+
+    // Wieder öffnen: "Auf diesem Loch" listet die Strafe.
+    await tester.tap(find.bySemanticsLabel('Strafschläge mehr'));
+    await settle(tester);
+    expect(find.text('Auf diesem Loch:'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Aus entfernen'));
+    await tester.pump();
+    expect(find.text('Auf diesem Loch:'), findsNothing);
+
+    // Schliessen ohne Auswahl: keine neue Strafe.
+    await tester.tap(find.byTooltip('Schliessen'));
+    await settle(tester);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('Passiert den Besten. Was war es?'), findsNothing);
   });
 
   testWidgets('Nächstes Loch und Zurück', (tester) async {

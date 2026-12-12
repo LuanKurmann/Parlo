@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../models/geo_point.dart';
@@ -83,11 +84,28 @@ class GeolocatorLocationService implements LocationService {
 
   @override
   Stream<GeoPoint> positions() => Geolocator.getPositionStream(
-    locationSettings: const LocationSettings(
-      accuracy: LocationAccuracy.best,
-      // Erst nach 2 m Bewegung eine neue Position melden: spart Akku.
-      distanceFilter: 2,
-    ),
+    locationSettings: switch (defaultTargetPlatform) {
+      // Android fragt sonst nur etwa alle 5 Sekunden ab. Wer beim Ball
+      // ankommt und sofort "Ball hier" tippt, soll die neue Position haben.
+      TargetPlatform.android => AndroidSettings(
+        accuracy: LocationAccuracy.best,
+        distanceFilter: 2,
+        intervalDuration: const Duration(seconds: 1),
+      ),
+      // iOS: zu Fuss unterwegs; nicht automatisch pausieren, wenn man
+      // eine Weile still steht (z. B. auf dem Abschlag wartet).
+      TargetPlatform.iOS => AppleSettings(
+        accuracy: LocationAccuracy.best,
+        distanceFilter: 2,
+        activityType: ActivityType.fitness,
+        pauseLocationUpdatesAutomatically: false,
+      ),
+      _ => const LocationSettings(
+        accuracy: LocationAccuracy.best,
+        // Erst nach 2 m Bewegung eine neue Position melden: spart Akku.
+        distanceFilter: 2,
+      ),
+    },
   ).map((p) => GeoPoint(p.latitude, p.longitude));
 
   @override

@@ -75,6 +75,7 @@ void main() {
           raw.execute('''
           CREATE TABLE "app_settings" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "distance_unit" TEXT NOT NULL);
           INSERT INTO app_settings VALUES (1, 'yards');
+          CREATE TABLE "shots" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "hole_id" INTEGER NOT NULL, "position" INTEGER NOT NULL, "from_lat" REAL NOT NULL, "from_lon" REAL NOT NULL, "to_lat" REAL NOT NULL, "to_lon" REAL NOT NULL, "club" TEXT NULL, "on_green" INTEGER NOT NULL CHECK ("on_green" IN (0, 1)));
           PRAGMA user_version = 7;
         ''');
         },

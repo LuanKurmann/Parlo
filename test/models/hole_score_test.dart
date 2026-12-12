@@ -126,6 +126,44 @@ void main() {
       onGreen: true,
     );
 
+    group('Drop', () {
+      const pond = GeoPoint(47.0025, 7.5);
+      const dropWater = Shot(from: pond, to: fairway, drop: PenaltyType.water);
+
+      test('zählt nicht als Schlag, die Strafe schon', () {
+        var hole = par4()
+            .addShot(const Shot(from: tee, to: pond))
+            .addPenalty(PenaltyType.water)
+            .addShot(dropWater);
+        expect(hole.playedShots, 1);
+        expect(hole.strokes, 2); // 1 Schlag + 1 Strafe
+        expect(hole.inPlay, isTrue);
+
+        hole = hole.addShot(
+          const Shot(from: fairway, to: green, onGreen: true),
+        );
+        expect(hole.strokes, 5); // 2 Schläge + 1 Strafe + 2 Putts
+        expect(hole.changeGreenPutts(-1).strokes, 4);
+      });
+
+      test('Rückgängig entfernt Drop und seine Strafe', () {
+        final hole = par4()
+            .addShot(const Shot(from: tee, to: pond))
+            .addPenalty(PenaltyType.ruleBreach)
+            .addPenalty(PenaltyType.water)
+            .addShot(dropWater)
+            .removeLastShot();
+        expect(hole.shots, hasLength(1));
+        expect(hole.penalties, [PenaltyType.ruleBreach]);
+        expect(hole.strokes, 3); // 1 Schlag + 2 Regelverstoss
+      });
+
+      test('nur ein Drop: Startwert Par plus Strafe', () {
+        final hole = par4().addPenalty(PenaltyType.water).addShot(dropWater);
+        expect(hole.strokes, 5);
+      });
+    });
+
     test('Distanz eines Schlags', () {
       expect(drive.meters, 222);
     });

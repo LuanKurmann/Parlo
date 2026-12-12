@@ -43,6 +43,29 @@ void main() {
     expect(find.text('Wasser'), findsOneWidget);
   });
 
+  testWidgets('Drop: eigene Zeile, Schläge zählen ohne Drop', (tester) async {
+    final hole = HoleScore.start(number: 3, par: 4, lengthMeters: 340)
+        .addShot(const Shot(from: tee, to: fairway, club: Club.driver))
+        .addPenalty(PenaltyType.outOfBounds)
+        .addShot(
+          const Shot(
+            from: fairway,
+            to: tee,
+            drop: PenaltyType.outOfBounds,
+            back: true,
+          ),
+        )
+        .addShot(const Shot(from: tee, to: fairway, club: Club.wood3));
+    await pumpSheet(tester, hole);
+
+    expect(find.text('Drop · Aus'), findsOneWidget);
+    expect(find.text('Alte Stelle'), findsOneWidget);
+    expect(find.text('D'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget); // Holz 3 ist Schlag 2
+    expect(find.text('3'), findsNothing);
+  });
+
   testWidgets('in Yards', (tester) async {
     await pumpSheet(tester, played, unit: DistanceUnit.yards);
     expect(find.text('243 yd'), findsOneWidget);

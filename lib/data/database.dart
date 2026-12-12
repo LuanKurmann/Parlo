@@ -67,6 +67,13 @@ class Shots extends Table {
   /// Früher textEnum; in SQLite ist beides einfach TEXT.
   TextColumn get club => text().nullable()();
   BoolColumn get onGreen => boolean()();
+
+  /// Drop statt Schlag: Art der Strafe (seit Version 10). "drop" allein
+  /// geht nicht als Name, DROP ist ein SQL-Befehl.
+  TextColumn get dropFor => textEnum<PenaltyType>().nullable()();
+
+  /// Drop an der alten Stelle (seit Version 10).
+  BoolColumn get dropBack => boolean().withDefault(const Constant(false))();
 }
 
 /// Eigene Schläger mit selbst eingetragener Distanz.
@@ -170,7 +177,7 @@ class AppDatabase extends _$AppDatabase {
   /// Version 4: dazu die Tabelle Courses (Plätze aus OpenStreetMap).
   /// Version 5: Runden merken sich Anlage und Platz (course_key, layout_name).
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -210,6 +217,11 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from >= 3 && from < 9) {
         await m.addColumn(appSettings, appSettings.aerial);
+      }
+      // Die Tabelle shots gibt es seit Version 6.
+      if (from >= 6 && from < 10) {
+        await m.addColumn(shots, shots.dropFor);
+        await m.addColumn(shots, shots.dropBack);
       }
     },
     beforeOpen: (details) async {

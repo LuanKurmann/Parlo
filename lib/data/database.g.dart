@@ -1397,6 +1397,30 @@ class $ShotsTable extends Shots with TableInfo<$ShotsTable, PenaltyRow> {
     ),
   );
   @override
+  late final GeneratedColumnWithTypeConverter<PenaltyType?, String> dropFor =
+      GeneratedColumn<String>(
+        'drop_for',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<PenaltyType?>($ShotsTable.$converterdropForn);
+  static const VerificationMeta _dropBackMeta = const VerificationMeta(
+    'dropBack',
+  );
+  @override
+  late final GeneratedColumn<bool> dropBack = GeneratedColumn<bool>(
+    'drop_back',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("drop_back" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     holeId,
@@ -1407,6 +1431,8 @@ class $ShotsTable extends Shots with TableInfo<$ShotsTable, PenaltyRow> {
     toLon,
     club,
     onGreen,
+    dropFor,
+    dropBack,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1485,6 +1511,12 @@ class $ShotsTable extends Shots with TableInfo<$ShotsTable, PenaltyRow> {
     } else if (isInserting) {
       context.missing(_onGreenMeta);
     }
+    if (data.containsKey('drop_back')) {
+      context.handle(
+        _dropBackMeta,
+        dropBack.isAcceptableOrUnknown(data['drop_back']!, _dropBackMeta),
+      );
+    }
     return context;
   }
 
@@ -1530,6 +1562,16 @@ class $ShotsTable extends Shots with TableInfo<$ShotsTable, PenaltyRow> {
         DriftSqlType.bool,
         data['${effectivePrefix}on_green'],
       )!,
+      dropFor: $ShotsTable.$converterdropForn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}drop_for'],
+        ),
+      ),
+      dropBack: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}drop_back'],
+      )!,
     );
   }
 
@@ -1537,6 +1579,11 @@ class $ShotsTable extends Shots with TableInfo<$ShotsTable, PenaltyRow> {
   $ShotsTable createAlias(String alias) {
     return $ShotsTable(attachedDatabase, alias);
   }
+
+  static JsonTypeConverter2<PenaltyType, String, String> $converterdropFor =
+      const EnumNameConverter<PenaltyType>(PenaltyType.values);
+  static JsonTypeConverter2<PenaltyType?, String?, String?> $converterdropForn =
+      JsonTypeConverter2.asNullable($converterdropFor);
 }
 
 class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
@@ -1552,6 +1599,13 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
   /// Früher textEnum; in SQLite ist beides einfach TEXT.
   final String? club;
   final bool onGreen;
+
+  /// Drop statt Schlag: Art der Strafe (seit Version 10). "drop" allein
+  /// geht nicht als Name, DROP ist ein SQL-Befehl.
+  final PenaltyType? dropFor;
+
+  /// Drop an der alten Stelle (seit Version 10).
+  final bool dropBack;
   const PenaltyRow({
     required this.id,
     required this.holeId,
@@ -1562,6 +1616,8 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
     required this.toLon,
     this.club,
     required this.onGreen,
+    this.dropFor,
+    required this.dropBack,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1577,6 +1633,12 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
       map['club'] = Variable<String>(club);
     }
     map['on_green'] = Variable<bool>(onGreen);
+    if (!nullToAbsent || dropFor != null) {
+      map['drop_for'] = Variable<String>(
+        $ShotsTable.$converterdropForn.toSql(dropFor),
+      );
+    }
+    map['drop_back'] = Variable<bool>(dropBack);
     return map;
   }
 
@@ -1591,6 +1653,10 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
       toLon: Value(toLon),
       club: club == null && nullToAbsent ? const Value.absent() : Value(club),
       onGreen: Value(onGreen),
+      dropFor: dropFor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dropFor),
+      dropBack: Value(dropBack),
     );
   }
 
@@ -1609,6 +1675,10 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
       toLon: serializer.fromJson<double>(json['toLon']),
       club: serializer.fromJson<String?>(json['club']),
       onGreen: serializer.fromJson<bool>(json['onGreen']),
+      dropFor: $ShotsTable.$converterdropForn.fromJson(
+        serializer.fromJson<String?>(json['dropFor']),
+      ),
+      dropBack: serializer.fromJson<bool>(json['dropBack']),
     );
   }
   @override
@@ -1624,6 +1694,10 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
       'toLon': serializer.toJson<double>(toLon),
       'club': serializer.toJson<String?>(club),
       'onGreen': serializer.toJson<bool>(onGreen),
+      'dropFor': serializer.toJson<String?>(
+        $ShotsTable.$converterdropForn.toJson(dropFor),
+      ),
+      'dropBack': serializer.toJson<bool>(dropBack),
     };
   }
 
@@ -1637,6 +1711,8 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
     double? toLon,
     Value<String?> club = const Value.absent(),
     bool? onGreen,
+    Value<PenaltyType?> dropFor = const Value.absent(),
+    bool? dropBack,
   }) => PenaltyRow(
     id: id ?? this.id,
     holeId: holeId ?? this.holeId,
@@ -1647,6 +1723,8 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
     toLon: toLon ?? this.toLon,
     club: club.present ? club.value : this.club,
     onGreen: onGreen ?? this.onGreen,
+    dropFor: dropFor.present ? dropFor.value : this.dropFor,
+    dropBack: dropBack ?? this.dropBack,
   );
   PenaltyRow copyWithCompanion(ShotsCompanion data) {
     return PenaltyRow(
@@ -1659,6 +1737,8 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
       toLon: data.toLon.present ? data.toLon.value : this.toLon,
       club: data.club.present ? data.club.value : this.club,
       onGreen: data.onGreen.present ? data.onGreen.value : this.onGreen,
+      dropFor: data.dropFor.present ? data.dropFor.value : this.dropFor,
+      dropBack: data.dropBack.present ? data.dropBack.value : this.dropBack,
     );
   }
 
@@ -1673,7 +1753,9 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
           ..write('toLat: $toLat, ')
           ..write('toLon: $toLon, ')
           ..write('club: $club, ')
-          ..write('onGreen: $onGreen')
+          ..write('onGreen: $onGreen, ')
+          ..write('dropFor: $dropFor, ')
+          ..write('dropBack: $dropBack')
           ..write(')'))
         .toString();
   }
@@ -1689,6 +1771,8 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
     toLon,
     club,
     onGreen,
+    dropFor,
+    dropBack,
   );
   @override
   bool operator ==(Object other) =>
@@ -1702,7 +1786,9 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
           other.toLat == this.toLat &&
           other.toLon == this.toLon &&
           other.club == this.club &&
-          other.onGreen == this.onGreen);
+          other.onGreen == this.onGreen &&
+          other.dropFor == this.dropFor &&
+          other.dropBack == this.dropBack);
 }
 
 class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
@@ -1715,6 +1801,8 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
   final Value<double> toLon;
   final Value<String?> club;
   final Value<bool> onGreen;
+  final Value<PenaltyType?> dropFor;
+  final Value<bool> dropBack;
   const ShotsCompanion({
     this.id = const Value.absent(),
     this.holeId = const Value.absent(),
@@ -1725,6 +1813,8 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
     this.toLon = const Value.absent(),
     this.club = const Value.absent(),
     this.onGreen = const Value.absent(),
+    this.dropFor = const Value.absent(),
+    this.dropBack = const Value.absent(),
   });
   ShotsCompanion.insert({
     this.id = const Value.absent(),
@@ -1736,6 +1826,8 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
     required double toLon,
     this.club = const Value.absent(),
     required bool onGreen,
+    this.dropFor = const Value.absent(),
+    this.dropBack = const Value.absent(),
   }) : holeId = Value(holeId),
        position = Value(position),
        fromLat = Value(fromLat),
@@ -1753,6 +1845,8 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
     Expression<double>? toLon,
     Expression<String>? club,
     Expression<bool>? onGreen,
+    Expression<String>? dropFor,
+    Expression<bool>? dropBack,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1764,6 +1858,8 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
       if (toLon != null) 'to_lon': toLon,
       if (club != null) 'club': club,
       if (onGreen != null) 'on_green': onGreen,
+      if (dropFor != null) 'drop_for': dropFor,
+      if (dropBack != null) 'drop_back': dropBack,
     });
   }
 
@@ -1777,6 +1873,8 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
     Value<double>? toLon,
     Value<String?>? club,
     Value<bool>? onGreen,
+    Value<PenaltyType?>? dropFor,
+    Value<bool>? dropBack,
   }) {
     return ShotsCompanion(
       id: id ?? this.id,
@@ -1788,6 +1886,8 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
       toLon: toLon ?? this.toLon,
       club: club ?? this.club,
       onGreen: onGreen ?? this.onGreen,
+      dropFor: dropFor ?? this.dropFor,
+      dropBack: dropBack ?? this.dropBack,
     );
   }
 
@@ -1821,6 +1921,14 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
     if (onGreen.present) {
       map['on_green'] = Variable<bool>(onGreen.value);
     }
+    if (dropFor.present) {
+      map['drop_for'] = Variable<String>(
+        $ShotsTable.$converterdropForn.toSql(dropFor.value),
+      );
+    }
+    if (dropBack.present) {
+      map['drop_back'] = Variable<bool>(dropBack.value);
+    }
     return map;
   }
 
@@ -1835,7 +1943,9 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
           ..write('toLat: $toLat, ')
           ..write('toLon: $toLon, ')
           ..write('club: $club, ')
-          ..write('onGreen: $onGreen')
+          ..write('onGreen: $onGreen, ')
+          ..write('dropFor: $dropFor, ')
+          ..write('dropBack: $dropBack')
           ..write(')'))
         .toString();
   }
@@ -4463,6 +4573,8 @@ typedef $$ShotsTableCreateCompanionBuilder = ShotsCompanion Function({
   required double toLon,
   Value<String?> club,
   required bool onGreen,
+  Value<PenaltyType?> dropFor,
+  Value<bool> dropBack,
 });
 typedef $$ShotsTableUpdateCompanionBuilder = ShotsCompanion Function({
   Value<int> id,
@@ -4474,6 +4586,8 @@ typedef $$ShotsTableUpdateCompanionBuilder = ShotsCompanion Function({
   Value<double> toLon,
   Value<String?> club,
   Value<bool> onGreen,
+  Value<PenaltyType?> dropFor,
+  Value<bool> dropBack,
 });
 
 final class $$ShotsTableReferences
@@ -4543,6 +4657,17 @@ class $$ShotsTableFilterComposer extends Composer<_$AppDatabase, $ShotsTable> {
 
   ColumnFilters<bool> get onGreen => $composableBuilder(
     column: $table.onGreen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<PenaltyType?, PenaltyType, String>
+  get dropFor => $composableBuilder(
+    column: $table.dropFor,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get dropBack => $composableBuilder(
+    column: $table.dropBack,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4619,6 +4744,16 @@ class $$ShotsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get dropFor => $composableBuilder(
+    column: $table.dropFor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dropBack => $composableBuilder(
+    column: $table.dropBack,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$HolesTableOrderingComposer get holeId {
     final $$HolesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4675,6 +4810,12 @@ class $$ShotsTableAnnotationComposer
 
   GeneratedColumn<bool> get onGreen =>
       $composableBuilder(column: $table.onGreen, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<PenaltyType?, String> get dropFor =>
+      $composableBuilder(column: $table.dropFor, builder: (column) => column);
+
+  GeneratedColumn<bool> get dropBack =>
+      $composableBuilder(column: $table.dropBack, builder: (column) => column);
 
   $$HolesTableAnnotationComposer get holeId {
     final $$HolesTableAnnotationComposer composer = $composerBuilder(
@@ -4737,6 +4878,8 @@ class $$ShotsTableTableManager
                 Value<double> toLon = const Value.absent(),
                 Value<String?> club = const Value.absent(),
                 Value<bool> onGreen = const Value.absent(),
+                Value<PenaltyType?> dropFor = const Value.absent(),
+                Value<bool> dropBack = const Value.absent(),
               }) => ShotsCompanion(
                 id: id,
                 holeId: holeId,
@@ -4747,6 +4890,8 @@ class $$ShotsTableTableManager
                 toLon: toLon,
                 club: club,
                 onGreen: onGreen,
+                dropFor: dropFor,
+                dropBack: dropBack,
               ),
           createCompanionCallback:
               ({
@@ -4759,6 +4904,8 @@ class $$ShotsTableTableManager
                 required double toLon,
                 Value<String?> club = const Value.absent(),
                 required bool onGreen,
+                Value<PenaltyType?> dropFor = const Value.absent(),
+                Value<bool> dropBack = const Value.absent(),
               }) => ShotsCompanion.insert(
                 id: id,
                 holeId: holeId,
@@ -4769,6 +4916,8 @@ class $$ShotsTableTableManager
                 toLon: toLon,
                 club: club,
                 onGreen: onGreen,
+                dropFor: dropFor,
+                dropBack: dropBack,
               ),
           withReferenceMapper: (p0) => p0
               .map(

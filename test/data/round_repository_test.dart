@@ -181,6 +181,72 @@ void main() {
     expect(round.holes[1].shots, isEmpty);
   });
 
+  test('Drops werden gespeichert', () async {
+    const pond = GeoPoint(47.002, 7.5);
+    const drop = Shot(
+      from: pond,
+      to: GeoPoint(47.0021, 7.5003),
+      drop: PenaltyType.water,
+    );
+    const back = Shot(
+      from: GeoPoint(47.0021, 7.5003),
+      to: GeoPoint(47, 7.5),
+      drop: PenaltyType.outOfBounds,
+      back: true,
+    );
+    var round = DemoCourse.newRound(date: DateTime(2026, 12, 12, 9, 30));
+    round = round.updateHole(
+      0,
+      round.holes[0]
+          .addShot(const Shot(from: GeoPoint(47, 7.5), to: pond))
+          .addPenalty(PenaltyType.water)
+          .addShot(drop)
+          .addPenalty(PenaltyType.outOfBounds)
+          .addShot(back),
+    );
+    await repo.savePausedRound(round, 0);
+
+    final hole = (await repo.loadPausedRound())!.round.holes[0];
+    expect(hole.shots.map((s) => (s.drop, s.back)), [
+      (null, false),
+      (PenaltyType.water, false),
+      (PenaltyType.outOfBounds, true),
+    ]);
+    expect(hole.playedShots, 1);
+    expect(hole.strokes, 3);
+  });
+
+  test('Migration von Version 9: Schläge bekommen Drop-Spalten', () async {
+    final executor = NativeDatabase.memory(
+      setup: (raw) {
+        raw.execute('''
+          CREATE TABLE "rounds" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "course_name" TEXT NOT NULL, "date" INTEGER NOT NULL, "finished" INTEGER NOT NULL CHECK ("finished" IN (0, 1)), "current_hole" INTEGER NOT NULL DEFAULT 0, "course_key" TEXT NULL, "layout_name" TEXT NULL);
+          CREATE TABLE "holes" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "round_id" INTEGER NOT NULL REFERENCES rounds (id) ON DELETE CASCADE, "number" INTEGER NOT NULL, "par" INTEGER NOT NULL, "length_meters" INTEGER NOT NULL, "strokes" INTEGER NOT NULL, "putts" INTEGER NOT NULL, "fairway" TEXT NULL);
+          CREATE TABLE "penalties" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "hole_id" INTEGER NOT NULL REFERENCES holes (id) ON DELETE CASCADE, "type" TEXT NOT NULL, "position" INTEGER NOT NULL);
+          CREATE TABLE "profiles" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "name" TEXT NOT NULL, "handicap" REAL NULL);
+          CREATE TABLE "app_settings" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "distance_unit" TEXT NOT NULL, "start_with_map" INTEGER NOT NULL DEFAULT 0 CHECK ("start_with_map" IN (0, 1)), "aerial" INTEGER NOT NULL DEFAULT 0 CHECK ("aerial" IN (0, 1)));
+          CREATE TABLE "courses" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "osm_key" TEXT NOT NULL UNIQUE, "name" TEXT NOT NULL, "data" TEXT NOT NULL, "fetched_at" INTEGER NOT NULL);
+          CREATE TABLE "shots" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "hole_id" INTEGER NOT NULL REFERENCES holes (id) ON DELETE CASCADE, "position" INTEGER NOT NULL, "from_lat" REAL NOT NULL, "from_lon" REAL NOT NULL, "to_lat" REAL NOT NULL, "to_lon" REAL NOT NULL, "club" TEXT NULL, "on_green" INTEGER NOT NULL CHECK ("on_green" IN (0, 1)));
+          CREATE TABLE "custom_clubs" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "name" TEXT NOT NULL, "meters" INTEGER NOT NULL);
+          CREATE TABLE "bag_clubs" ("club_key" TEXT NOT NULL, "position" INTEGER NOT NULL, PRIMARY KEY ("club_key"));
+          INSERT INTO rounds VALUES (1, 'Golfpark Moossee', 1765530000, 1, 0, 'way/1', '18 Loch');
+          INSERT INTO holes VALUES (1, 1, 1, 4, 342, 4, 2, 'hit');
+          INSERT INTO shots VALUES (1, 1, 0, 47, 7.5, 47.002, 7.5, 'driver', 0);
+          PRAGMA user_version = 9;
+        ''');
+      },
+    );
+    final old = AppDatabase(executor);
+    addTearDown(old.close);
+
+    final shot = (await RoundRepository(
+      old,
+    ).loadFinishedRounds()).single.holes.single.shots.single;
+    expect(shot.club, Club.driver);
+    expect(shot.isDrop, isFalse);
+    expect(shot.back, isFalse);
+  });
+
   test('Migration von Version 5: Tabelle für Schläge kommt dazu', () async {
     final executor = NativeDatabase.memory(
       setup: (raw) {

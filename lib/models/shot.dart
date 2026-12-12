@@ -1,5 +1,6 @@
 import 'club.dart';
 import 'geo_point.dart';
+import 'penalty.dart';
 
 // Wer shot.dart importiert, bekommt Club gleich mit.
 export 'club.dart';
@@ -11,6 +12,8 @@ class Shot {
     required this.to,
     this.club,
     this.onGreen = false,
+    this.drop,
+    this.back = false,
   });
 
   final GeoPoint from;
@@ -23,6 +26,17 @@ class Shot {
   /// bestimmt (Umriss aus OSM) und gespeichert, damit "Rückgängig" nicht
   /// nochmals rechnen muss.
   final bool onGreen;
+
+  /// Kein Schlag, sondern ein Drop nach einer Strafe dieser Art: Der Ball
+  /// wird von [from] nach [to] versetzt. Zählt nicht als Schlag (die
+  /// Strafe steht in `HoleScore.penalties`).
+  final PenaltyType? drop;
+
+  /// Drop an der alten Stelle, von wo der letzte Schlag gespielt wurde
+  /// ("Schlag und Distanz", z. B. nach Aus).
+  final bool back;
+
+  bool get isDrop => drop != null;
 
   int get meters => from.distanceTo(to).round();
 }

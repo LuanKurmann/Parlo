@@ -135,6 +135,8 @@ class RoundRepository {
                 toLon: shot.to.lon,
                 club: Value(shot.club?.key),
                 onGreen: shot.onGreen,
+                dropFor: Value(shot.drop),
+                dropBack: Value(shot.back),
               ),
             );
       }
@@ -187,6 +189,8 @@ class RoundRepository {
             null => null,
           },
           onGreen: s.onGreen,
+          drop: s.dropFor,
+          back: s.dropBack,
         ),
       );
     }

@@ -16,7 +16,7 @@ import 'pfiff.dart';
   Fairway? fairway,
 }) {
   final shot = hole.shots.last;
-  final count = hole.shots.length;
+  final count = hole.playedShots;
 
   if (shot.onGreen) {
     // Grün "in Regulation": spätestens mit Par minus 2 Schlägen.

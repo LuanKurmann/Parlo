@@ -174,6 +174,20 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'parlo'));
 
+  /// "Alle Daten löschen": leert jede Tabelle (Profil, Runden, Plätze,
+  /// Bag, Einstellungen …). Die Tabellen selbst bleiben, die App startet
+  /// danach wie neu installiert. `allTables` kennt drift aus der Liste in
+  /// @DriftDatabase, so wird eine künftige Tabelle nicht vergessen.
+  ///
+  /// Kinder (z. B. Löcher einer Runde) zuerst, wegen der Verweise
+  /// zwischen den Tabellen: `allTables` steht in der Reihenfolge der
+  /// Liste oben, also rückwärts löschen.
+  Future<void> deleteEverything() => transaction(() async {
+    for (final table in allTables.toList().reversed) {
+      await delete(table).go();
+    }
+  });
+
   /// Version des Tabellen-Aufbaus. Ändern sich Tabellen später, wird sie
   /// erhöht und eine "Migration" beschrieben, die alte Daten umbaut.
   ///

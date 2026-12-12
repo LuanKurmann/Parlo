@@ -66,6 +66,15 @@ Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaV
 - Luftbild: SWISSIMAGE-Kacheln von swisstopo (`lib/services/aerial_tiles.dart`, Web-Mercator, frei mit Quellenangabe „© swisstopo“, nur Schweiz/Liechtenstein). Jede Kachel wird per Transformation an ihre Ecken auf die gedrehte Karte gelegt. Kacheln nur im Speicher (kein Offline-Cache). In Tests eine eigene `TileSource`, nie echtes Netz.
 - GPS nur über das Interface `LocationService` (`lib/services/`); in Tests `FakeLocationService` aus `test/fakes/`.
 
+## Rechtliches
+
+- Datenschutzerklärung und Impressum: `lib/legal/legal_texts.dart`, angezeigt unter Einstellungen → Rechtliches. **Anpassen, sobald die App neue Daten speichert oder einen neuen Server kontaktiert.** Postadresse (`legalAddress`) ist noch ein Platzhalter.
+- Lizenzseite: Schrift (OFL), OSM (ODbL) und swisstopo werden in `lib/legal/licenses.dart` angemeldet.
+- Jede Karte zeigt `MapAttribution` (© OpenStreetMap, mit Luftbild zusätzlich © swisstopo).
+- Overpass nur über Private.coffee (erlaubt kommerzielle Nutzung; overpass-api.de bittet kommerzielle Apps, es nicht zu nutzen), mit erkennbarem User-Agent.
+- „Alle Daten löschen“: `AppDatabase.deleteEverything` leert alle Tabellen (`allTables`), die App startet danach mit der Einführung.
+- iOS: `ios/Runner/PrivacyInfo.xcprivacy` (kein Tracking, keine gesammelten Daten).
+
 ## Tests: Stolpersteine
 
 - `StreamController` für Fake-GPS in Widget-Tests mit `sync: true` anlegen, sonst kommen Ereignisse im Test nicht rechtzeitig an. `close()` eines Controllers ohne Zuhörer nicht `await`en (hängt).

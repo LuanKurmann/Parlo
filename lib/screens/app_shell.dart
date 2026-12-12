@@ -52,6 +52,7 @@ class AppShell extends StatefulWidget {
     required this.clubRepository,
     this.tileSource,
     this.onAnimationsChanged,
+    this.deleteAllData,
     this.locationService,
     this.catalog,
     this.today,
@@ -79,6 +80,10 @@ class AppShell extends StatefulWidget {
   /// Meldet die Einstellung "Animationen" an ParloApp (beim Laden und bei
   /// jeder Änderung).
   final ValueChanged<bool>? onAnimationsChanged;
+
+  /// "Alle Daten löschen" (leert die Datenbank). null = kein Eintrag in
+  /// den Einstellungen.
+  final Future<void> Function()? deleteAllData;
 
   /// Standort. null = echtes GPS.
   final LocationService? locationService;
@@ -499,6 +504,20 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  /// Löscht alles und startet neu wie nach der Installation: Alle
+  /// Bildschirme schliessen, dann laden. Ohne Profil zeigt die App die
+  /// Einführung.
+  Future<void> _deleteAllData() async {
+    await widget.deleteAllData!();
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _loading = true;
+      _tab = _homeTab;
+    });
+    await _load();
+  }
+
   void _openSettings() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -508,6 +527,7 @@ class _AppShellState extends State<AppShell> {
           profile: _profile ?? const Profile(),
           onProfileChanged: _saveProfile,
           onReplayOnboarding: _replayOnboarding,
+          onDeleteAllData: widget.deleteAllData == null ? null : _deleteAllData,
         ),
       ),
     );

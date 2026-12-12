@@ -23,6 +23,7 @@ void main() {
       settingsRepository: SettingsRepository(db),
       courseRepository: CourseRepository(db),
       clubRepository: ClubRepository(db),
+      deleteAllData: db.deleteEverything,
     ),
   );
 }
@@ -37,9 +38,13 @@ class ParloApp extends StatefulWidget {
     required this.settingsRepository,
     required this.courseRepository,
     required this.clubRepository,
+    this.deleteAllData,
   });
 
   final RoundRepository repository;
+
+  /// "Alle Daten löschen", wird an AppShell weitergereicht.
+  final Future<void> Function()? deleteAllData;
   final ProfileRepository profileRepository;
   final SettingsRepository settingsRepository;
   final CourseRepository courseRepository;
@@ -68,6 +73,7 @@ class _ParloAppState extends State<ParloApp> {
         settingsRepository: widget.settingsRepository,
         courseRepository: widget.courseRepository,
         clubRepository: widget.clubRepository,
+        deleteAllData: widget.deleteAllData,
         onAnimationsChanged: (on) {
           if (on != _animations) setState(() => _animations = on);
         },

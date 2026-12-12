@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../models/profile.dart';
 import '../models/settings.dart';
+import '../legal/legal_texts.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
+import 'legal_screen.dart';
 import '../widgets/circle_back_button.dart';
 import '../widgets/hold_button.dart';
 import '../widgets/segmented_choice.dart';
@@ -21,6 +23,7 @@ class SettingsScreen extends StatefulWidget {
     required this.profile,
     required this.onProfileChanged,
     this.onReplayOnboarding,
+    this.onDeleteAllData,
   });
 
   final Settings settings;
@@ -28,6 +31,9 @@ class SettingsScreen extends StatefulWidget {
   final Profile profile;
   final ValueChanged<Profile> onProfileChanged;
   final VoidCallback? onReplayOnboarding;
+
+  /// "Alle Daten löschen", nach der Rückfrage. null = kein Eintrag.
+  final Future<void> Function()? onDeleteAllData;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -73,6 +79,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _setNoHandicap(bool none) => _updateProfile(
     Profile(name: _profile.name, handicap: none ? null : _lastHandicap),
   );
+
+  void _openLegal(Widget screen) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  Future<void> _confirmDeleteAll() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Alle Daten löschen?'),
+        content: const Text(
+          'Profil, alle Runden, Bag, ergänzte und eigene Plätze sowie die '
+          'Einstellungen werden von diesem Gerät gelöscht. Das lässt sich '
+          'nicht rückgängig machen.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Alles löschen'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await widget.onDeleteAllData?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -235,30 +271,102 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _update(_settings.copyWith(animations: on)),
                     ),
                     if (widget.onReplayOnboarding case final replay?)
-                      // Eigener Eintrag für den Bildschirmleser, sonst
-                      // verschmilzt die Zeile mit der ganzen Karte.
-                      MergeSemantics(
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          onTap: replay,
-                          title: const Text(
-                            'Einführung erneut ansehen',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          trailing: const Icon(
-                            Icons.chevron_right_rounded,
-                            color: AppColors.textMuted,
-                          ),
+                      _LinkRow(
+                        title: 'Einführung erneut ansehen',
+                        onTap: replay,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            const Text('RECHTLICHES', style: AppTheme.overline),
+            const SizedBox(height: 10),
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  children: [
+                    _LinkRow(
+                      title: 'Datenschutz',
+                      onTap: () => _openLegal(
+                        const LegalScreen(
+                          title: 'Datenschutz',
+                          sections: privacySections,
+                          footer: 'Stand: $privacyDate',
                         ),
+                      ),
+                    ),
+                    _LinkRow(
+                      title: 'Impressum',
+                      onTap: () => _openLegal(
+                        const LegalScreen(
+                          title: 'Impressum',
+                          sections: imprintSections,
+                        ),
+                      ),
+                    ),
+                    _LinkRow(
+                      title: 'Lizenzen und Quellen',
+                      // Fertige Seite von Flutter: alle Pakete, dazu Schrift,
+                      // OpenStreetMap und swisstopo (siehe licenses.dart).
+                      onTap: () => showLicensePage(
+                        context: context,
+                        applicationName: 'Parlo',
+                        applicationLegalese:
+                            'Platzdaten © OpenStreetMap-Mitwirkende (ODbL). '
+                            'Luftbilder © swisstopo.',
+                      ),
+                    ),
+                    if (widget.onDeleteAllData != null)
+                      _LinkRow(
+                        title: 'Alle Daten löschen',
+                        color: AppColors.danger,
+                        onTap: _confirmDeleteAll,
                       ),
                   ],
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tippbare Zeile mit Pfeil, z. B. "Datenschutz".
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({
+    required this.title,
+    required this.onTap,
+    this.color = AppColors.text,
+  });
+
+  final String title;
+  final VoidCallback onTap;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    // Eigener Eintrag für den Bildschirmleser, sonst verschmilzt die Zeile
+    // mit der ganzen Karte.
+    return MergeSemantics(
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        onTap: onTap,
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          color: AppColors.textMuted,
         ),
       ),
     );

@@ -20,6 +20,7 @@ import 'package:parlo/models/profile.dart';
 import 'package:parlo/models/settings.dart';
 import 'package:parlo/models/shot.dart';
 import 'package:parlo/screens/app_shell.dart';
+import 'package:parlo/widgets/circle_back_button.dart';
 import 'package:parlo/services/location_service.dart';
 import 'package:parlo/theme/app_theme.dart';
 import 'package:parlo/widgets/hole_map.dart';
@@ -74,6 +75,7 @@ void main() {
           ),
           today: DateTime(2026, 12, 12),
           onAnimationsChanged: animationReports.add,
+          deleteAllData: db.deleteEverything,
         ),
       ),
     );
@@ -514,6 +516,90 @@ void main() {
     // Zurück im Profil (die Einstellungen wurden ersetzt).
     expect(find.text('Anna Muster'), findsOneWidget);
     expect(find.text('Einstellungen'), findsNothing);
+  });
+
+  group('Rechtliches', () {
+    // Der Scrollbereich der Liste auf der obersten Seite. Nicht irgendeiner:
+    // Textfelder und SelectableText haben eigene.
+    Finder pageList() => find
+        .descendant(
+          of: find.byType(ListView).last,
+          matching: find.byType(Scrollable),
+        )
+        .first;
+
+    Future<void> openSettings(WidgetTester tester, String row) async {
+      await tester.tap(find.text('Profil'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Einstellungen'));
+      await tester.pumpAndSettle();
+      // Die Liste baut Zeilen erst, wenn sie ins Bild kommen. Gezielt die
+      // Liste der Einstellungen scrollen, nicht das Namensfeld darin.
+      await tester.scrollUntilVisible(
+        find.text(row),
+        300,
+        scrollable: pageList(),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Datenschutz, Impressum und Lizenzen', (tester) async {
+      await pumpApp(tester);
+      await openSettings(tester, 'Datenschutz');
+      await tester.tap(find.text('Datenschutz'));
+      await tester.pumpAndSettle();
+      expect(find.text('Verantwortlich'), findsOneWidget);
+      expect(find.textContaining('luan@kurmann.dev'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('Stand:'),
+        300,
+        scrollable: pageList(),
+      );
+      // Der Zurück-Knopf oben ist weggescrollt (und abgebaut): direkt
+      // über den Navigator zurück.
+      Navigator.of(tester.element(pageList())).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Impressum'));
+      await tester.pumpAndSettle();
+      expect(find.text('Haftung'), findsOneWidget);
+      await tester.tap(find.byType(CircleBackButton).last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Lizenzen und Quellen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Parlo'), findsWidgets);
+    });
+
+    testWidgets('Alle Daten löschen: erst nach Rückfrage, dann wie neu', (
+      tester,
+    ) async {
+      await profiles.save(const Profile(name: 'Anna', handicap: 20));
+      await pumpApp(tester);
+      await startRound(tester); // speichert sofort eine pausierte Runde
+      await tester.tap(find.bySemanticsLabel('Runde pausieren'));
+      await tester.pumpAndSettle();
+      expect(await repository.loadPausedRound(), isNotNull);
+
+      await openSettings(tester, 'Alle Daten löschen');
+      await tester.tap(find.text('Alle Daten löschen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alle Daten löschen?'), findsOneWidget);
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      expect(await profiles.load(), isNotNull); // nichts passiert
+
+      await tester.tap(find.text('Alle Daten löschen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Alles löschen'));
+      await tester.pumpAndSettle();
+
+      // Wie nach der Installation: Einführung, Datenbank leer.
+      expect(find.text('Hoi, ich bin Pfiff!'), findsOneWidget);
+      expect(await profiles.load(), isNull);
+      expect(await repository.loadPausedRound(), isNull);
+      expect(await repository.loadFinishedRounds(), isEmpty);
+    });
   });
 
   testWidgets('Standort freigeben zeigt die Entfernung', (tester) async {

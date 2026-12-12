@@ -6,6 +6,8 @@ import '../models/round.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_card.dart';
 import '../widgets/badge_medal.dart';
+import '../widgets/pfiff.dart';
+import '../widgets/speech_bubble.dart';
 
 /// Tab "Profil": Level mit XP, Link zu den Runden und die Abzeichen.
 class ProfileScreen extends StatelessWidget {
@@ -29,19 +31,32 @@ class ProfileScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
         children: [
-          Text(
-            profile.name.isEmpty ? 'Profil' : profile.name,
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${profile.handicapText} · ${rounds.length} '
-            '${rounds.length == 1 ? 'Runde' : 'Runden'}',
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textMuted,
-            ),
+          Row(
+            children: [
+              const Pfiff(size: 64),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.name.isEmpty ? 'Profil' : profile.name,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${profile.handicapText} · ${rounds.length} '
+                      '${rounds.length == 1 ? 'Runde' : 'Runden'}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           _LevelCard(progress: progress),
@@ -299,34 +314,18 @@ class _BadgeSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                Pfiff(
+                  mood: badge.earned ? PfiffMood.cheer : PfiffMood.think,
+                  size: 64,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: const BoxDecoration(
-                      color: AppColors.background,
-                      // Sprechblase: unten links spitzer.
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(20),
-                        topRight: Radius.circular(20),
-                        bottomRight: Radius.circular(20),
-                        bottomLeft: Radius.circular(6),
-                      ),
-                    ),
-                    child: Text(
-                      badge.earned
-                          ? 'Freigeschaltet. Stark gespielt!'
-                          : 'Noch gesperrt. Das schaffst du.',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        height: 1.35,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  child: SpeechBubble(
+                    text: badge.earned
+                        ? 'Freigeschaltet. Stark gespielt!'
+                        : 'Noch gesperrt. Das schaffst du.',
                   ),
                 ),
                 const SizedBox(width: 10),

@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
 import '../widgets/badge_medal.dart';
+import '../widgets/pfiff.dart';
 
 /// Bildschirm "Zusammenfassung" nach dem letzten Loch.
 ///
@@ -32,7 +33,7 @@ class SummaryScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 48, 24, 20),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -44,6 +45,10 @@ class SummaryScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const Center(
+                        child: Pfiff(mood: PfiffMood.cheer, size: 140),
+                      ),
+                      const SizedBox(height: 8),
                       Text(
                         'Runde geschafft!',
                         textAlign: TextAlign.center,

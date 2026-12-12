@@ -5,6 +5,8 @@ import '../models/penalty.dart';
 import '../models/round.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_card.dart';
+import '../widgets/pfiff.dart';
+import '../widgets/speech_bubble.dart';
 import '../widgets/square_button.dart';
 
 /// Bildschirm "Runde erfassen", Ansicht Scorecard.
@@ -42,6 +44,15 @@ class RoundScreen extends StatefulWidget {
   @override
   State<RoundScreen> createState() => _RoundScreenState();
 }
+
+/// Was Pfiff zum Ergebnis eines Lochs sagt: Stimmung und Satz.
+(PfiffMood, String) _reaction(HoleScore hole) => switch (hole.toPar) {
+  <= -2 => (PfiffMood.cheer, 'Eagle! Ich flipp aus!'),
+  -1 => (PfiffMood.cheer, 'Birdie! Stark gespielt!'),
+  0 => (PfiffMood.happy, 'Par. Sauber gemacht.'),
+  1 => (PfiffMood.happy, 'Bogey. Passt, weiter gehts.'),
+  _ => (PfiffMood.sad, 'Abhaken. Das nächste Loch wird besser.'),
+};
 
 class _RoundScreenState extends State<RoundScreen> {
   // Der Zustand ("State") dieses Bildschirms.
@@ -87,6 +98,8 @@ class _RoundScreenState extends State<RoundScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final hole = _hole;
+    // Ein Record lässt sich direkt in zwei Variablen zerlegen.
+    final (mood, comment) = _reaction(hole);
 
     // PopScope fängt "Zurück" ab (Wischgeste auf iOS, Zurück-Taste auf
     // Android). canPop: false verhindert, dass der Bildschirm einfach
@@ -121,10 +134,39 @@ class _RoundScreenState extends State<RoundScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                Text('Loch ${hole.number}', style: text.headlineMedium),
-                Text(
-                  'Par ${hole.par} · ${hole.lengthMeters} m',
-                  style: text.labelLarge?.copyWith(color: AppColors.textMuted),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Loch ${hole.number}',
+                            style: text.headlineMedium,
+                          ),
+                          Text(
+                            'Par ${hole.par} · ${hole.lengthMeters} m',
+                            style: text.labelLarge?.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Pfiff kommentiert das aktuelle Ergebnis des Lochs.
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 150),
+                      child: SpeechBubble(
+                        text: comment,
+                        pointsRight: true,
+                        color: AppColors.surface,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Pfiff(mood: mood, size: 64),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 // Expanded + Scrollen: Auf kleinen Handys passt die Karte

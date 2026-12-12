@@ -4,6 +4,7 @@ import '../models/round.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/circle_back_button.dart';
+import '../widgets/pfiff.dart';
 import '../widgets/round_tile.dart';
 
 /// Bildschirm "Meine Runden": alle gespielten Runden, neueste zuerst.
@@ -76,6 +77,8 @@ class _Header extends StatelessWidget {
             padding: EdgeInsets.symmetric(vertical: 32, horizontal: 16),
             child: Column(
               children: [
+                Pfiff(mood: PfiffMood.sleep, size: 110),
+                SizedBox(height: 8),
                 Text(
                   'Noch keine Runden',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),

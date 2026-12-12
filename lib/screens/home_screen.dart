@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
+import '../widgets/pfiff.dart';
 import '../widgets/round_tile.dart';
 
 /// Startseite (Tab "Home").
@@ -53,21 +54,27 @@ class HomeScreen extends StatelessWidget {
     final paused = pausedRound;
 
     // Was die grüne Karte sagt, hängt vom Zustand ab.
-    final (message, buttonLabel, onHeroTap) = switch ((paused, lastRound)) {
+    final (message, buttonLabel, onHeroTap, mood) = switch ((
+      paused,
+      lastRound,
+    )) {
       (final Round p, _) => (
         'Deine Runde läuft noch: Loch ${pausedHole + 1} von ${p.holes.length}.',
         'Runde fortsetzen',
         onResumeRound,
+        PfiffMood.happy,
       ),
       (null, null) => (
         'Noch keine Runde gespielt. Starten wir die erste?',
         'Runde starten',
         onStartRound,
+        PfiffMood.sleep,
       ),
       _ => (
         'Schön, dass du da bist. Bereit für eine Runde?',
         'Runde starten',
         onStartRound,
+        PfiffMood.wave,
       ),
     };
 
@@ -81,6 +88,7 @@ class HomeScreen extends StatelessWidget {
           Text(name.isEmpty ? 'Hoi.' : 'Hoi $name.', style: text.headlineLarge),
           const SizedBox(height: 14),
           _HeroCard(
+            mood: mood,
             message: message,
             buttonLabel: buttonLabel,
             onTap: onHeroTap,
@@ -148,11 +156,13 @@ class HomeScreen extends StatelessWidget {
 /// Die grosse grüne Karte mit Begrüssung und "Runde starten".
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
+    required this.mood,
     required this.message,
     required this.buttonLabel,
     required this.onTap,
   });
 
+  final PfiffMood mood;
   final String message;
   final String buttonLabel;
   final VoidCallback onTap;
@@ -193,13 +203,15 @@ class _HeroCard extends StatelessWidget {
               ),
             ),
           ),
+          Positioned(right: 6, bottom: 4, child: Pfiff(mood: mood, size: 104)),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: 220,
+                // Rechts Platz für Pfiff lassen.
+                Padding(
+                  padding: const EdgeInsets.only(right: 104),
                   child: Text(
                     message,
                     style: const TextStyle(

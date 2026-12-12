@@ -148,4 +148,22 @@ void main() {
 
     expect(changes, [(5, 0), (3, 1), (5, 0)]);
   });
+
+  testWidgets('Pfiff kommentiert das Ergebnis des Lochs', (tester) async {
+    await pumpRound(tester);
+    expect(find.text('Par. Sauber gemacht.'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Schlag weniger'));
+    await tester.pump();
+    expect(find.text('Birdie! Stark gespielt!'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Schlag mehr'));
+    await tester.tap(find.bySemanticsLabel('Schlag mehr'));
+    await tester.pump();
+    expect(find.text('Bogey. Passt, weiter gehts.'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Schlag mehr'));
+    await tester.pump();
+    expect(find.text('Abhaken. Das nächste Loch wird besser.'), findsOneWidget);
+  });
 }

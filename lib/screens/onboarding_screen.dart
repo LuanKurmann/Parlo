@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../models/profile.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_card.dart';
+import '../widgets/pfiff.dart';
+import '../widgets/speech_bubble.dart';
 
 /// Onboarding beim ersten Start: Begrüssung, Name und Handicap, Kurzanleitung.
 class OnboardingScreen extends StatefulWidget {
@@ -155,8 +157,8 @@ class _WelcomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Platzhalter für Pfiff (kommt in Schritt 8b).
-        const SizedBox(height: 180),
+        const Pfiff(mood: PfiffMood.wave, size: 190),
+        const SizedBox(height: 16),
         Text(
           'Hoi, ich bin Pfiff!',
           textAlign: TextAlign.center,
@@ -200,9 +202,19 @@ class _ProfilePage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Wie heisst du und wo stehst du?',
-          style: Theme.of(context).textTheme.headlineMedium,
+        const Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Pfiff(size: 72),
+            SizedBox(width: 10),
+            Expanded(
+              child: SpeechBubble(
+                text: 'Wie heisst du und wo stehst du?',
+                color: AppColors.surface,
+                fontSize: 17,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 24),
         TextField(

@@ -18,6 +18,22 @@
 - Einstiegspunkt: `lib/main.dart`
 - Das Git-Repo nutzt **SHA-256** (bewusste Entscheidung). Deshalb in der CI kein `actions/checkout` verwenden, sondern den eigenen Checkout-Schritt in `ci.yml`.
 
+## Produkt
+
+Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kein Login, Daten lokal auf dem Gerät). UI-Sprache: Deutsch (Schweizer Ton, z. B. „Hoi“, „heisst“ mit ss).
+
+**Design-Vorlage:** `docs/prototype.html`, ein gepackter HTML-Export. Zum Lesen die Vorlage entpacken: Zeile 284 ist ein JSON-String mit dem eigentlichen Seiten-HTML (Layout + Logik).
+
+- Schrift „Plus Jakarta Sans“; Hauptfarben: Grün `#15803D`, Dunkelgrün `#0B5D2E`, Limette `#C6F26B`, Hintergrund `#F3F6F2`, Text `#0F1F17`, Grautext `#5B665F`
+- Maskottchen „Pfiff“ (animiert, kommentiert Runden)
+- Bildschirme: Onboarding (Name, Handicap), Home, Runde erfassen (Ansicht Scorecard und GPS-Karte), Zusammenfassung, Plätze (Suche, Detail), Statistik, Profil (Level, Bag, Abzeichen), Meine Runden (Detail, Loch-Verlauf), Einstellungen (Meter/Yards, 9/18 Löcher, Standardansicht, Animationen)
+- Pro Loch erfasst: Schläge, Putts, Strafschläge (Wasser, Aus, Ball verloren, Unspielbar je +1, Regelverstoss +2), Fairway; auf der Karte zusätzlich einzelne Schläge mit Schläger und Distanz
+- Gamification: XP pro Loch (+10, Par +10, Birdie oder besser +25), Level alle 200 XP, 6 Abzeichen
+
+**Platzdaten:** aus OpenStreetMap (Overpass API). Lizenz ODbL, Quellenangabe „© OpenStreetMap-Mitwirkende“ in der App nötig. Datenqualität je Platz unterschiedlich.
+
+**Reihenfolge:** 1. Theme, 2. Datenmodell + Tests, 3. Runde erfassen (Scorecard), 4. Zusammenfassung, 5. Home + Tab-Navigation, 6. lokales Speichern, 7. Runden/Statistik/Profil/XP/Abzeichen, 8. Onboarding + Pfiff, 9. GPS-Karte mit OSM-Daten.
+
 ## Befehle
 
 - `flutter run`: App starten (Simulator oder Gerät nötig)

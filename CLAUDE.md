@@ -40,3 +40,8 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 - `flutter analyze`: statische Code-Analyse
 - `flutter test`: Tests ausführen
 - `flutter pub get`: Abhängigkeiten aus `pubspec.yaml` installieren
+- `dart run build_runner build`: Code neu erzeugen (z. B. `lib/data/database.g.dart`), nötig nach jeder Änderung an den Drift-Tabellen. Erzeugte `.g.dart`-Dateien werden mit committet.
+
+## Speichern
+
+Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`). Nur `RoundRepository` greift auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/`. Bei Tabellenänderungen `schemaVersion` erhöhen und eine Migration schreiben.

@@ -1,0 +1,110 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parlo/data/database.dart';
+import 'package:parlo/data/demo_course.dart';
+import 'package:parlo/data/round_repository.dart';
+import 'package:parlo/models/penalty.dart';
+import 'package:parlo/models/round.dart';
+
+void main() {
+  late AppDatabase db;
+  late RoundRepository repo;
+
+  // setUp läuft vor jedem Test: frische, leere Datenbank im Arbeitsspeicher.
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    repo = RoundRepository(db);
+  });
+
+  // tearDown läuft nach jedem Test: Datenbank wieder schliessen.
+  tearDown(() => db.close());
+
+  // Datum ohne Millisekunden: Drift speichert Zeiten auf die Sekunde genau.
+  Round sampleRound({DateTime? date}) {
+    var round = DemoCourse.newRound(
+      date: date ?? DateTime(2026, 12, 12, 9, 30),
+    );
+    round = round.updateHole(
+      0,
+      round.holes[0]
+          .addPenalty(PenaltyType.water)
+          .addPenalty(PenaltyType.ruleBreach)
+          .setFairway(Fairway.left),
+    );
+    return round.updateHole(1, round.holes[1].removeStroke().removePutt());
+  }
+
+  test('am Anfang ist alles leer', () async {
+    expect(await repo.loadFinishedRounds(), isEmpty);
+    expect(await repo.loadPausedRound(), isNull);
+  });
+
+  test('fertige Runde speichern und genau so wieder laden', () async {
+    final original = sampleRound();
+    await repo.saveFinishedRound(original);
+
+    final loaded = (await repo.loadFinishedRounds()).single;
+    expect(loaded.courseName, original.courseName);
+    expect(loaded.date, original.date);
+    expect(loaded.holes, hasLength(9));
+    expect(loaded.totalStrokes, original.totalStrokes);
+    expect(loaded.totalPutts, original.totalPutts);
+
+    final hole1 = loaded.holes[0];
+    expect(hole1.strokes, 7); // Par 4 + Wasser (1) + Regelverstoss (2)
+    expect(hole1.fairway, Fairway.left);
+    // Reihenfolge der Strafschläge bleibt erhalten.
+    expect(hole1.penalties, [PenaltyType.water, PenaltyType.ruleBreach]);
+
+    expect(loaded.holes[1].fairway, isNull); // Par 3
+    // 2 Schläge: Putts erst auf 1 gekürzt, dann removePutt -> 0.
+    expect(loaded.holes[1].strokes, 2);
+    expect(loaded.holes[1].putts, 0);
+  });
+
+  test('fertige Runden: neueste zuerst', () async {
+    await repo.saveFinishedRound(sampleRound(date: DateTime(2026, 12, 1)));
+    await repo.saveFinishedRound(sampleRound(date: DateTime(2026, 12, 10)));
+    await repo.saveFinishedRound(sampleRound(date: DateTime(2026, 12, 5)));
+
+    final dates = (await repo.loadFinishedRounds()).map((r) => r.date.day);
+    expect(dates, [10, 5, 1]);
+  });
+
+  test('pausierte Runde speichern und mit Loch laden', () async {
+    await repo.savePausedRound(sampleRound(), 3);
+
+    final paused = await repo.loadPausedRound();
+    expect(paused, isNotNull);
+    expect(paused!.holeIndex, 3);
+    expect(paused.round.holes[0].penalties, hasLength(2));
+
+    // Pausierte Runden zählen nicht als fertig.
+    expect(await repo.loadFinishedRounds(), isEmpty);
+  });
+
+  test('neue Pause ersetzt die alte', () async {
+    await repo.savePausedRound(sampleRound(), 2);
+    await repo.savePausedRound(sampleRound(), 6);
+
+    expect((await repo.loadPausedRound())!.holeIndex, 6);
+  });
+
+  test('fertige Runde löscht die pausierte', () async {
+    await repo.savePausedRound(sampleRound(), 4);
+    await repo.saveFinishedRound(sampleRound());
+
+    expect(await repo.loadPausedRound(), isNull);
+    expect(await repo.loadFinishedRounds(), hasLength(1));
+  });
+
+  test('clearPausedRound löscht auch Löcher und Strafschläge', () async {
+    await repo.savePausedRound(sampleRound(), 1);
+    await repo.clearPausedRound();
+
+    expect(await repo.loadPausedRound(), isNull);
+    // Dank "cascade" bleiben keine verwaisten Zeilen zurück.
+    expect(await db.select(db.holes).get(), isEmpty);
+    expect(await db.select(db.penalties).get(), isEmpty);
+  });
+}

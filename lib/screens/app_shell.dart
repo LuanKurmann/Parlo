@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/club_repository.dart';
 import '../data/course_catalog.dart';
 import '../data/course_repository.dart';
 import '../data/profile_repository.dart';
 import '../data/round_repository.dart';
 import '../data/settings_repository.dart';
+import '../models/club.dart';
 import '../models/course.dart';
 import '../models/course_summary.dart';
 import '../models/geo_point.dart';
@@ -18,6 +20,7 @@ import '../models/round_start.dart';
 import '../models/settings.dart';
 import '../services/location_service.dart';
 import '../theme/app_colors.dart';
+import 'bag_screen.dart';
 import 'course_detail_screen.dart';
 import 'courses_screen.dart';
 import 'home_screen.dart';
@@ -44,6 +47,7 @@ class AppShell extends StatefulWidget {
     required this.profileRepository,
     required this.settingsRepository,
     required this.courseRepository,
+    required this.clubRepository,
     this.locationService,
     this.catalog,
     this.today,
@@ -60,6 +64,9 @@ class AppShell extends StatefulWidget {
 
   /// Plätze aus OpenStreetMap, einmal geladen und gespeichert.
   final CourseRepository courseRepository;
+
+  /// Bag und eigene Schläger.
+  final ClubRepository clubRepository;
 
   /// Standort. null = echtes GPS.
   final LocationService? locationService;
@@ -94,6 +101,8 @@ class _AppShellState extends State<AppShell> {
   Profile? _profile;
 
   Settings _settings = const Settings();
+  List<Club> _bag = Club.standard;
+  List<Club> _customClubs = [];
 
   /// Alle Plätze für den Tab "Plätze".
   List<CourseSummary> _courses = [];
@@ -124,11 +133,15 @@ class _AppShellState extends State<AppShell> {
     final profile = await widget.profileRepository.load();
     final settings = await widget.settingsRepository.load();
     final courses = await (widget.catalog ?? CourseCatalog()).load();
+    final bag = await widget.clubRepository.loadBag();
+    final customClubs = await widget.clubRepository.loadCustom();
     if (!mounted) return;
     setState(() {
       _profile = profile;
       _settings = settings;
       _courses = courses;
+      _bag = bag;
+      _customClubs = customClubs;
       _rounds = rounds;
       _pausedRound = paused?.round;
       _pausedHole = paused?.holeIndex ?? 0;
@@ -283,6 +296,7 @@ class _AppShellState extends State<AppShell> {
           round: round,
           initialHoleIndex: holeIndex,
           distanceUnit: _settings.distanceUnit,
+          bag: _bag,
           greens: greens,
           positions: positions,
           course: map?.$1,
@@ -378,6 +392,34 @@ class _AppShellState extends State<AppShell> {
           onSave: (course) => unawaited(repo.save(summary.osmIds, course)),
           onStartRound: (course, layout, selection) =>
               _startOnCourse(summary, course, layout, selection),
+        ),
+      ),
+    );
+  }
+
+  void _openBag() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BagScreen(
+          bag: _bag,
+          customClubs: _customClubs,
+          distanceUnit: _settings.distanceUnit,
+          onBagChanged: (bag) {
+            setState(() => _bag = bag);
+            unawaited(widget.clubRepository.saveBag(bag));
+          },
+          onAddCustom: (name, meters) async {
+            final club = await widget.clubRepository.addCustom(name, meters);
+            setState(() => _customClubs = [..._customClubs, club]);
+            return club;
+          },
+          onDeleteCustom: (club) async {
+            await widget.clubRepository.deleteCustom(club);
+            setState(() {
+              _customClubs = [..._customClubs]..remove(club);
+              _bag = [..._bag]..remove(club);
+            });
+          },
         ),
       ),
     );
@@ -481,6 +523,8 @@ class _AppShellState extends State<AppShell> {
             rounds: _rounds,
             onOpenRounds: _openRounds,
             onOpenSettings: _openSettings,
+            onOpenBag: _openBag,
+            bagCount: _bag.length,
           ),
         ],
       ),

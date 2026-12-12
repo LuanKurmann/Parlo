@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:parlo/data/club_repository.dart';
 import 'package:parlo/data/course_catalog.dart';
 import 'package:parlo/data/course_repository.dart';
 import 'package:parlo/data/database.dart';
@@ -55,6 +56,7 @@ void main() {
           settingsRepository: settings,
           catalog: _TestCatalog(),
           locationService: location,
+          clubRepository: ClubRepository(db),
           courseRepository: CourseRepository(
             db,
             overpass: OverpassClient(
@@ -472,6 +474,38 @@ void main() {
     final saved = (await repository.loadPausedRound())!.round.holes.first;
     expect(saved.shots.single.club, Club.iron7);
     expect(saved.shots.single.meters, greaterThan(50));
+  });
+
+  testWidgets('Bag im Profil bestimmt die Schläger auf der Karte', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('13 Schläger'), findsOneWidget);
+    await tester.tap(find.text('Mein Bag'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Driver'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Zurück'));
+    await tester.pumpAndSettle();
+    expect(find.text('12 Schläger'), findsOneWidget);
+    // Gespeichert:
+    expect(await ClubRepository(db).loadBag(), hasLength(12));
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await startRound(tester);
+    await tester.tap(find.text('Karte'));
+    await tester.pump();
+    await tester.tap(find.text('Schläger'));
+    await tester.pumpAndSettle();
+    expect(find.text('Holz 3'), findsOneWidget);
+    expect(find.text('Driver'), findsNothing);
   });
 
   testWidgets('Platz öffnen lädt die Details aus OSM', (tester) async {

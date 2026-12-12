@@ -17,12 +17,18 @@ class ProfileScreen extends StatelessWidget {
     required this.rounds,
     required this.onOpenRounds,
     required this.onOpenSettings,
+    this.onOpenBag,
+    this.bagCount = 0,
   });
 
   final Profile profile;
   final List<Round> rounds;
   final VoidCallback onOpenRounds;
   final VoidCallback onOpenSettings;
+
+  /// "Mein Bag" öffnen. null = Zeile ausblenden.
+  final VoidCallback? onOpenBag;
+  final int bagCount;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +80,14 @@ class ProfileScreen extends StatelessWidget {
             subtitle: '${rounds.length} erfasst',
             onTap: onOpenRounds,
           ),
+          if (onOpenBag case final openBag?) ...[
+            const SizedBox(height: 10),
+            _LinkTile(
+              title: 'Mein Bag',
+              subtitle: '$bagCount Schläger',
+              onTap: openBag,
+            ),
+          ],
           const SizedBox(height: 22),
           Text(
             'Abzeichen · ${progress.earnedBadges} von '

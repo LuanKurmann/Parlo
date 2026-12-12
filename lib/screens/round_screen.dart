@@ -39,6 +39,7 @@ class RoundScreen extends StatefulWidget {
     this.course,
     this.layout,
     this.startWithMap = false,
+    this.bag = Club.standard,
   });
 
   /// Die Runde zu Beginn (neu oder pausiert).
@@ -63,6 +64,9 @@ class RoundScreen extends StatefulWidget {
   /// Mit der Karte statt der Scorecard beginnen (später: Einstellung
   /// "Standardansicht").
   final bool startWithMap;
+
+  /// Schläger zur Auswahl auf der Karte.
+  final List<Club> bag;
 
   /// Wird nach dem letzten Loch mit der fertigen Runde aufgerufen.
   final ValueChanged<Round> onFinish;
@@ -199,7 +203,7 @@ class _RoundScreenState extends State<RoundScreen> {
     final picked = await showModalBottomSheet<(Club?,)>(
       context: context,
       showDragHandle: true,
-      builder: (context) => _ClubSheet(selected: _club),
+      builder: (context) => _ClubSheet(clubs: widget.bag, selected: _club),
     );
     // Ein Record (Club?,) unterscheidet "nichts gewählt (Blatt
     // weggewischt)" = null von "ohne Schläger" = (null,).
@@ -955,8 +959,9 @@ class _GreenValue extends StatelessWidget {
 /// Auswahl des Schlägers: alle Schläger des Standard-Bags plus "ohne".
 /// Gibt `(club,)` zurück, siehe [_RoundScreenState._pickClub].
 class _ClubSheet extends StatelessWidget {
-  const _ClubSheet({required this.selected});
+  const _ClubSheet({required this.clubs, required this.selected});
 
+  final List<Club> clubs;
   final Club? selected;
 
   @override
@@ -1004,7 +1009,7 @@ class _ClubSheet extends StatelessWidget {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: [for (final c in Club.standard) chip(c), chip(null)],
+              children: [for (final c in clubs) chip(c), chip(null)],
             ),
           ],
         ),

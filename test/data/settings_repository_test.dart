@@ -27,6 +27,14 @@ void main() {
       await repo.save(const Settings());
       expect((await repo.load()).distanceUnit, DistanceUnit.meters);
     });
+
+    test('merkt sich die Kartenansicht', () async {
+      expect((await repo.load()).startWithMap, isFalse);
+      await repo.save(const Settings(startWithMap: true));
+      final loaded = await repo.load();
+      expect(loaded.startWithMap, isTrue);
+      expect(loaded.distanceUnit, DistanceUnit.meters);
+    });
   });
 
   test('Migration von Version 2 behält das Profil', () async {
@@ -55,4 +63,25 @@ void main() {
     await settings.save(const Settings(distanceUnit: DistanceUnit.yards));
     expect((await settings.load()).distanceUnit, DistanceUnit.yards);
   });
+
+  test(
+    'Migration von Version 7: Einheit bleibt, Ansicht = Scorecard',
+    () async {
+      final executor = NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute('''
+          CREATE TABLE "app_settings" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "distance_unit" TEXT NOT NULL);
+          INSERT INTO app_settings VALUES (1, 'yards');
+          PRAGMA user_version = 7;
+        ''');
+        },
+      );
+      final db = AppDatabase(executor);
+      addTearDown(db.close);
+
+      final settings = await SettingsRepository(db).load();
+      expect(settings.distanceUnit, DistanceUnit.yards);
+      expect(settings.startWithMap, isFalse);
+    },
+  );
 }

@@ -306,6 +306,9 @@ class _AppShellState extends State<AppShell> {
           positions: positions,
           course: map?.$1,
           layout: map?.$2,
+          startWithMap: _settings.startWithMap,
+          onViewChanged: (showMap) =>
+              _saveSettings(_settings.copyWith(startWithMap: showMap)),
           // Jede Änderung sofort als "pausierte Runde" speichern. Wird die
           // App unerwartet beendet, kann man beim nächsten Start fortsetzen.
           onChanged: _keepPaused,
@@ -430,16 +433,16 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  void _saveSettings(Settings settings) {
+    setState(() => _settings = settings);
+    unawaited(widget.settingsRepository.save(settings));
+  }
+
   void _openSettings() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(
-          settings: _settings,
-          onChanged: (settings) {
-            setState(() => _settings = settings);
-            unawaited(widget.settingsRepository.save(settings));
-          },
-        ),
+        builder: (_) =>
+            SettingsScreen(settings: _settings, onChanged: _saveSettings),
       ),
     );
   }

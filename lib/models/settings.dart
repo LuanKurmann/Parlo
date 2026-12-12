@@ -12,15 +12,24 @@ enum DistanceUnit {
   final String label;
 }
 
-/// Einstellungen der App. Bisher nur die Einheit, später kommen z. B.
-/// Standardansicht (Scorecard oder Karte) und Lochzahl dazu.
+/// Einstellungen der App.
 class Settings {
-  const Settings({this.distanceUnit = DistanceUnit.meters});
+  const Settings({
+    this.distanceUnit = DistanceUnit.meters,
+    this.startWithMap = false,
+  });
 
   final DistanceUnit distanceUnit;
 
+  /// Runde in der Kartenansicht öffnen statt in der Scorecard. Merkt sich,
+  /// was man zuletzt gewählt hat.
+  final bool startWithMap;
+
   /// Kopie mit geänderten Werten. Settings ist unveränderlich (alle Felder
   /// `final`), deshalb entsteht bei jeder Änderung ein neues Objekt.
-  Settings copyWith({DistanceUnit? distanceUnit}) =>
-      Settings(distanceUnit: distanceUnit ?? this.distanceUnit);
+  Settings copyWith({DistanceUnit? distanceUnit, bool? startWithMap}) =>
+      Settings(
+        distanceUnit: distanceUnit ?? this.distanceUnit,
+        startWithMap: startWithMap ?? this.startWithMap,
+      );
 }

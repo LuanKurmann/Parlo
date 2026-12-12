@@ -332,6 +332,22 @@ void main() {
     expect(find.text('Deine Runde läuft noch: Loch 1 von 9.'), findsOneWidget);
   });
 
+  testWidgets('Kartenansicht bleibt nach einem Neustart', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    await startRound(tester);
+    expect(find.bySemanticsLabel('Karte von Loch 1'), findsNothing);
+    await tester.tap(find.text('Karte'));
+    await tester.pumpAndSettle();
+
+    await restartApp(tester);
+    await tester.tap(find.text('Runde fortsetzen  →'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Karte von Loch 1'), findsOneWidget);
+  });
+
   testWidgets('Letzte Runde und "Alle Runden" öffnen die Details', (
     tester,
   ) async {

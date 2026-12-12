@@ -2120,8 +2120,23 @@ class $AppSettingsTable extends AppSettings
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   ).withConverter<DistanceUnit>($AppSettingsTable.$converterdistanceUnit);
+  static const VerificationMeta _startWithMapMeta = const VerificationMeta(
+    'startWithMap',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, distanceUnit];
+  late final GeneratedColumn<bool> startWithMap = GeneratedColumn<bool>(
+    'start_with_map',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("start_with_map" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, distanceUnit, startWithMap];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2136,6 +2151,15 @@ class $AppSettingsTable extends AppSettings
     final data = instance.toColumns(true);
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('start_with_map')) {
+      context.handle(
+        _startWithMapMeta,
+        startWithMap.isAcceptableOrUnknown(
+          data['start_with_map']!,
+          _startWithMapMeta,
+        ),
+      );
     }
     return context;
   }
@@ -2156,6 +2180,10 @@ class $AppSettingsTable extends AppSettings
           data['${effectivePrefix}distance_unit'],
         )!,
       ),
+      startWithMap: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}start_with_map'],
+      )!,
     );
   }
 
@@ -2175,7 +2203,14 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
 
   /// "meters" oder "yards".
   final DistanceUnit distanceUnit;
-  const SettingsRow({required this.id, required this.distanceUnit});
+
+  /// Runde mit der Karte öffnen (seit Version 8).
+  final bool startWithMap;
+  const SettingsRow({
+    required this.id,
+    required this.distanceUnit,
+    required this.startWithMap,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2185,6 +2220,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
         $AppSettingsTable.$converterdistanceUnit.toSql(distanceUnit),
       );
     }
+    map['start_with_map'] = Variable<bool>(startWithMap);
     return map;
   }
 
@@ -2192,6 +2228,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return AppSettingsCompanion(
       id: Value(id),
       distanceUnit: Value(distanceUnit),
+      startWithMap: Value(startWithMap),
     );
   }
 
@@ -2205,6 +2242,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       distanceUnit: $AppSettingsTable.$converterdistanceUnit.fromJson(
         serializer.fromJson<String>(json['distanceUnit']),
       ),
+      startWithMap: serializer.fromJson<bool>(json['startWithMap']),
     );
   }
   @override
@@ -2215,12 +2253,18 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'distanceUnit': serializer.toJson<String>(
         $AppSettingsTable.$converterdistanceUnit.toJson(distanceUnit),
       ),
+      'startWithMap': serializer.toJson<bool>(startWithMap),
     };
   }
 
-  SettingsRow copyWith({int? id, DistanceUnit? distanceUnit}) => SettingsRow(
+  SettingsRow copyWith({
+    int? id,
+    DistanceUnit? distanceUnit,
+    bool? startWithMap,
+  }) => SettingsRow(
     id: id ?? this.id,
     distanceUnit: distanceUnit ?? this.distanceUnit,
+    startWithMap: startWithMap ?? this.startWithMap,
   );
   SettingsRow copyWithCompanion(AppSettingsCompanion data) {
     return SettingsRow(
@@ -2228,6 +2272,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       distanceUnit: data.distanceUnit.present
           ? data.distanceUnit.value
           : this.distanceUnit,
+      startWithMap: data.startWithMap.present
+          ? data.startWithMap.value
+          : this.startWithMap,
     );
   }
 
@@ -2235,49 +2282,58 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   String toString() {
     return (StringBuffer('SettingsRow(')
           ..write('id: $id, ')
-          ..write('distanceUnit: $distanceUnit')
+          ..write('distanceUnit: $distanceUnit, ')
+          ..write('startWithMap: $startWithMap')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, distanceUnit);
+  int get hashCode => Object.hash(id, distanceUnit, startWithMap);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SettingsRow &&
           other.id == this.id &&
-          other.distanceUnit == this.distanceUnit);
+          other.distanceUnit == this.distanceUnit &&
+          other.startWithMap == this.startWithMap);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int> id;
   final Value<DistanceUnit> distanceUnit;
+  final Value<bool> startWithMap;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
     this.distanceUnit = const Value.absent(),
+    this.startWithMap = const Value.absent(),
   });
   AppSettingsCompanion.insert({
     this.id = const Value.absent(),
     required DistanceUnit distanceUnit,
+    this.startWithMap = const Value.absent(),
   }) : distanceUnit = Value(distanceUnit);
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
     Expression<String>? distanceUnit,
+    Expression<bool>? startWithMap,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (distanceUnit != null) 'distance_unit': distanceUnit,
+      if (startWithMap != null) 'start_with_map': startWithMap,
     });
   }
 
   AppSettingsCompanion copyWith({
     Value<int>? id,
     Value<DistanceUnit>? distanceUnit,
+    Value<bool>? startWithMap,
   }) {
     return AppSettingsCompanion(
       id: id ?? this.id,
       distanceUnit: distanceUnit ?? this.distanceUnit,
+      startWithMap: startWithMap ?? this.startWithMap,
     );
   }
 
@@ -2292,6 +2348,9 @@ class AppSettingsCompanion extends UpdateCompanion<SettingsRow> {
         $AppSettingsTable.$converterdistanceUnit.toSql(distanceUnit.value),
       );
     }
+    if (startWithMap.present) {
+      map['start_with_map'] = Variable<bool>(startWithMap.value);
+    }
     return map;
   }
 
@@ -2299,7 +2358,8 @@ class AppSettingsCompanion extends UpdateCompanion<SettingsRow> {
   String toString() {
     return (StringBuffer('AppSettingsCompanion(')
           ..write('id: $id, ')
-          ..write('distanceUnit: $distanceUnit')
+          ..write('distanceUnit: $distanceUnit, ')
+          ..write('startWithMap: $startWithMap')
           ..write(')'))
         .toString();
   }
@@ -4883,11 +4943,13 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
     AppSettingsCompanion Function({
       Value<int> id,
       required DistanceUnit distanceUnit,
+      Value<bool> startWithMap,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
       Value<int> id,
       Value<DistanceUnit> distanceUnit,
+      Value<bool> startWithMap,
     });
 
 class $$AppSettingsTableFilterComposer
@@ -4909,6 +4971,11 @@ class $$AppSettingsTableFilterComposer
     column: $table.distanceUnit,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
+
+  ColumnFilters<bool> get startWithMap => $composableBuilder(
+    column: $table.startWithMap,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$AppSettingsTableOrderingComposer
@@ -4927,6 +4994,11 @@ class $$AppSettingsTableOrderingComposer
 
   ColumnOrderings<String> get distanceUnit => $composableBuilder(
     column: $table.distanceUnit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get startWithMap => $composableBuilder(
+    column: $table.startWithMap,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -4948,6 +5020,11 @@ class $$AppSettingsTableAnnotationComposer
         column: $table.distanceUnit,
         builder: (column) => column,
       );
+
+  GeneratedColumn<bool> get startWithMap => $composableBuilder(
+    column: $table.startWithMap,
+    builder: (column) => column,
+  );
 }
 
 class $$AppSettingsTableTableManager
@@ -4979,14 +5056,26 @@ class $$AppSettingsTableTableManager
               $$AppSettingsTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$AppSettingsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<int> id = const Value.absent(),
-            Value<DistanceUnit> distanceUnit = const Value.absent(),
-          }) => AppSettingsCompanion(id: id, distanceUnit: distanceUnit),
-          createCompanionCallback: ({
-            Value<int> id = const Value.absent(),
-            required DistanceUnit distanceUnit,
-          }) => AppSettingsCompanion.insert(id: id, distanceUnit: distanceUnit),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DistanceUnit> distanceUnit = const Value.absent(),
+                Value<bool> startWithMap = const Value.absent(),
+              }) => AppSettingsCompanion(
+                id: id,
+                distanceUnit: distanceUnit,
+                startWithMap: startWithMap,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DistanceUnit distanceUnit,
+                Value<bool> startWithMap = const Value.absent(),
+              }) => AppSettingsCompanion.insert(
+                id: id,
+                distanceUnit: distanceUnit,
+                startWithMap: startWithMap,
+              ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (

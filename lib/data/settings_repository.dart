@@ -1,3 +1,5 @@
+import 'package:drift/drift.dart' show Value;
+
 import '../models/settings.dart';
 import 'database.dart';
 
@@ -14,7 +16,10 @@ class SettingsRepository {
   Future<Settings> load() async {
     final row = await _db.select(_db.appSettings).getSingleOrNull();
     if (row == null) return const Settings();
-    return Settings(distanceUnit: row.distanceUnit);
+    return Settings(
+      distanceUnit: row.distanceUnit,
+      startWithMap: row.startWithMap,
+    );
   }
 
   /// Ersetzt die gespeicherten Einstellungen.
@@ -23,7 +28,10 @@ class SettingsRepository {
     await _db
         .into(_db.appSettings)
         .insert(
-          AppSettingsCompanion.insert(distanceUnit: settings.distanceUnit),
+          AppSettingsCompanion.insert(
+            distanceUnit: settings.distanceUnit,
+            startWithMap: Value(settings.startWithMap),
+          ),
         );
   });
 }

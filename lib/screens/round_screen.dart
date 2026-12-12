@@ -41,6 +41,7 @@ class RoundScreen extends StatefulWidget {
     this.course,
     this.layout,
     this.startWithMap = false,
+    this.onViewChanged,
     this.bag = Club.standard,
     this.clubDistances = const [],
   });
@@ -67,6 +68,10 @@ class RoundScreen extends StatefulWidget {
   /// Mit der Karte statt der Scorecard beginnen (später: Einstellung
   /// "Standardansicht").
   final bool startWithMap;
+
+  /// Wechsel zwischen Scorecard (false) und Karte (true), damit die App
+  /// sich die Ansicht für das nächste Mal merken kann.
+  final ValueChanged<bool>? onViewChanged;
 
   /// Schläger zur Auswahl auf der Karte.
   final List<Club> bag;
@@ -514,7 +519,10 @@ class _RoundScreenState extends State<RoundScreen> {
                     child: SegmentedChoice(
                       options: const [(false, 'Scorecard'), (true, 'Karte')],
                       selected: _showMap,
-                      onChanged: (v) => setState(() => _showMap = v),
+                      onChanged: (v) {
+                        setState(() => _showMap = v);
+                        widget.onViewChanged?.call(v);
+                      },
                       width: 240,
                     ),
                   ),

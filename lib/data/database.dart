@@ -115,6 +115,9 @@ class AppSettings extends Table {
 
   /// "meters" oder "yards".
   TextColumn get distanceUnit => textEnum<DistanceUnit>()();
+
+  /// Runde mit der Karte öffnen (seit Version 8).
+  BoolColumn get startWithMap => boolean().withDefault(const Constant(false))();
 }
 
 /// Ein aus OpenStreetMap geladener Platz (eine Anlage), damit er nur
@@ -164,7 +167,7 @@ class AppDatabase extends _$AppDatabase {
   /// Version 4: dazu die Tabelle Courses (Plätze aus OpenStreetMap).
   /// Version 5: Runden merken sich Anlage und Platz (course_key, layout_name).
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -194,6 +197,13 @@ class AppDatabase extends _$AppDatabase {
       if (from < 7) {
         await m.createTable(customClubs);
         await m.createTable(bagClubs);
+      }
+      // Nur wenn die Tabelle schon da war: Bei einem Update von unter 3
+      // hat createTable oben sie bereits mit der neuen Spalte angelegt
+      // (createTable nimmt immer den heutigen Bauplan).
+      if (from >= 3 && from < 8) {
+        // Neue Spalte mit Standardwert: bestehende Zeilen bekommen false.
+        await m.addColumn(appSettings, appSettings.startWithMap);
       }
     },
     beforeOpen: (details) async {

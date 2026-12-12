@@ -164,5 +164,24 @@ void main() {
       final hole = par4().addShot(drive).addPutt().setFairway(Fairway.left);
       expect(hole.shots, [drive]);
     });
+
+    test('Putts auf dem Grün zählen die Schläge mit', () {
+      var hole = par4().addShot(drive).addShot(approach); // 2 + 2 Putts
+      expect(hole.strokes, 4);
+      hole = hole.changeGreenPutts(-1);
+      expect((hole.putts, hole.strokes), (1, 3)); // Birdie
+      hole = hole.changeGreenPutts(-1);
+      expect((hole.putts, hole.strokes), (0, 2)); // eingelocht
+      expect(hole.changeGreenPutts(-1), same(hole)); // nicht unter 0
+      hole = hole.changeGreenPutts(1).changeGreenPutts(1).changeGreenPutts(1);
+      expect((hole.putts, hole.strokes), (3, 5));
+    });
+
+    test('Putts ohne Ball auf dem Grün: wie bisher', () {
+      final unterwegs = par4().addShot(drive);
+      final hole = unterwegs.changeGreenPutts(1);
+      final old = unterwegs.addPutt();
+      expect((hole.putts, hole.strokes), (old.putts, old.strokes));
+    });
   });
 }

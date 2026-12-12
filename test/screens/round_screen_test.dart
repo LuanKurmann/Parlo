@@ -377,21 +377,24 @@ void main() {
       expect(tester.widget<FilledButton>(button).onPressed, isNull);
 
       // Abschlag mit dem Driver, Ball liegt 200 m weiter.
-      await tester.tap(find.text('Schläger'));
+      await tester.tap(find.text('Schläger · Vorschlag'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Driver'));
+      // Vom Abschlag schlägt die Kachel schon den Driver vor; getippt wird
+      // der im Auswahlblatt (der letzte gefundene).
+      await tester.tap(find.text('Driver').last);
       await tester.pumpAndSettle();
-      expect(find.text('Driver'), findsOneWidget); // im Knopf
+      expect(find.text('Driver'), findsOneWidget); // in der Kachel
+      expect(find.text('Schläger'), findsOneWidget);
       gps.add(const GeoPoint(46.9991, 7.5));
       await tester.pump();
       await tester.tap(button);
       await tester.pump();
       expect(find.text('1'), findsOneWidget); // Schläge
-      expect(find.text('Schläger'), findsOneWidget); // wieder leer
-      // Noch 111 m zur Grünmitte: Eisen 9 (Standard 115 m) reicht.
-      expect(find.text('Tipp: E9'), findsOneWidget);
+      // Schläger wieder leer, stattdessen der Vorschlag: noch 111 m zur
+      // Grünmitte, Eisen 9 (Standard 115 m) reicht.
+      expect(find.text('Schläger · Vorschlag'), findsOneWidget);
+      expect(find.text('Eisen 9'), findsOneWidget);
       expect(find.text('Unterwegs'), findsOneWidget);
-      expect(find.text('Ich zähle mit. Weiter gehts!'), findsOneWidget);
       expect(
         find.text('1 Schlag erfasst. Tippe, wo der Ball jetzt liegt.'),
         findsOneWidget,
@@ -403,6 +406,17 @@ void main() {
       await tester.tap(button);
       await tester.pump();
       expect(find.text('4'), findsOneWidget);
+      expect(find.text('Par'), findsOneWidget);
+
+      // Auf dem Grün: Putt-Feld statt Ball-Knopf. Ein Putt weniger = Birdie.
+      expect(find.text('Wie viele Putts?'), findsOneWidget);
+      expect(button, findsNothing);
+      await tester.tap(find.bySemanticsLabel('Putts weniger'));
+      await tester.pump();
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('Birdie'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Putts mehr'));
+      await tester.pump();
       expect(find.text('Par'), findsOneWidget);
 
       // Verlauf zeigt beide Schläge.

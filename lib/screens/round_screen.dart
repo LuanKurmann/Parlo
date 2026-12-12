@@ -253,12 +253,14 @@ class _RoundScreenState extends State<RoundScreen> {
     );
   }
 
-  /// Ansicht Karte: Distanzen, kompakte Schläge und die Lochkarte.
+  /// Ansicht Karte (wie im Prototyp): kompakte Schläge, eine möglichst
+  /// grosse Lochkarte, darunter Distanz zum Grün, Schläger und der Knopf
+  /// zum Erfassen.
   ///
   /// Auf kleinen Handys (iPhone SE) bliebe für die Karte kaum Platz. Dann
   /// bekommt die Ansicht eine Mindesthöhe und wird scrollbar.
   Widget _buildMap(HoleScore hole, CourseHole mapHole) {
-    const minHeight = 420.0;
+    const minHeight = 460.0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final content = _mapContent(hole, mapHole);
@@ -270,168 +272,155 @@ class _RoundScreenState extends State<RoundScreen> {
     );
   }
 
-  Widget _mapContent(HoleScore hole, CourseHole mapHole) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ?_greenCard(hole),
-        Expanded(
-          child: AppCard(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _StrokeCounter(
-                  hole: hole,
-                  compact: true,
-                  onMinus: () => _updateHole((h) => h.removeStroke()),
-                  onPlus: () => _updateHole((h) => h.addStroke()),
-                ),
-                const SizedBox(height: 10),
-                Expanded(
-                  // Stack: Der Verlauf-Knopf schwebt oben rechts über der
-                  // Karte.
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: HoleMap(
-                          target: _target,
-                          onTargetChanged: (t) => setState(() => _target = t),
-                          shots: hole.shots,
-                          course: widget.course!,
-                          hole: mapHole,
-                          position: _position,
-                          unit: widget.distanceUnit,
-                        ),
-                      ),
-                      if (hole.shots.isNotEmpty)
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: FilledButton(
-                            onPressed: () => showHoleSheet(
-                              context,
-                              hole,
-                              unit: widget.distanceUnit,
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: AppColors.text,
-                              minimumSize: const Size(0, 40),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                            ),
-                            child: Text(
-                              'Verlauf · ${hole.shots.length}',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _shotActions(hole, mapHole),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
+  /// Eigene Position, falls sie auf diesem Loch liegt.
+  GeoPoint? _gpsOn(CourseHole mapHole) {
+    final p = _position;
+    return p != null && isOnHole(p, mapHole) ? p : null;
   }
 
-  /// Knöpfe unter der Karte: Schläger, Ball hier, Rückgängig.
-  Widget _shotActions(HoleScore hole, CourseHole mapHole) {
+  Widget _mapContent(HoleScore hole, CourseHole mapHole) {
     final target = _target;
-    final position = _position;
-    final gps = position != null && isOnHole(position, mapHole)
-        ? position
-        : null;
-    // Ziel gesetzt: dort liegt der Ball. Sonst: GPS-Position.
-    final (label, to) = target != null
-        ? ('Ball liegt hier', target)
-        : ('Ball hier (GPS)', gps);
+    final gps = _gpsOn(mapHole);
+    final ball = ballPosition(mapHole, hole.shots);
 
     // Vorschlag für den nächsten Schlag: vom Standort (sonst vom Ball)
     // zum Ziel, ohne Ziel zur Grünmitte.
-    final from = gps ?? ballPosition(mapHole, hole.shots);
+    final from = gps ?? ball;
     final meters = from.distanceTo(target ?? mapHole.green).round();
     final distances = widget.clubDistances.isEmpty
         ? clubDistances(const [], widget.bag)
         : widget.clubDistances;
     final suggestion = suggestClub(meters, distances, widget.bag);
 
-    return Row(
-      children: [
-        if (hole.shots.isNotEmpty) ...[
-          SquareButton(
-            label: '↶',
-            semanticLabel: 'Letzten Schlag rückgängig',
-            size: 48,
-            onPressed: () => _updateHole((h) => h.removeLastShot()),
+    final onGreen = hole.lastShot?.onGreen ?? false;
+
+    return AppCard(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _StrokeCounter(
+            hole: hole,
+            compact: true,
+            onMinus: () => _updateHole((h) => h.removeStroke()),
+            onPlus: () => _updateHole((h) => h.addStroke()),
           ),
-          const SizedBox(width: 8),
-        ],
-        Expanded(
-          child: OutlinedButton(
-            onPressed: () => _pickClub(suggestion),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              side: const BorderSide(color: AppColors.surfaceMuted, width: 2),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          const SizedBox(height: 10),
+          Expanded(
+            // Stack: Rückgängig und Verlauf schweben über der Karte.
+            child: Stack(
               children: [
-                Text(
-                  _club?.label ?? 'Schläger',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: _club == null ? AppColors.textMuted : AppColors.text,
+                Positioned.fill(
+                  child: HoleMap(
+                    target: target,
+                    onTargetChanged: (t) => setState(() => _target = t),
+                    shots: hole.shots,
+                    course: widget.course!,
+                    hole: mapHole,
+                    position: _position,
+                    unit: widget.distanceUnit,
                   ),
                 ),
-                if (_club == null && suggestion != null)
-                  Text(
-                    'Tipp: ${suggestion.short}',
-                    maxLines: 1,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.green,
+                if (hole.shots.isNotEmpty) ...[
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: _MapPill(
+                      label: '↶ Rückgängig',
+                      semanticLabel: 'Letzten Schlag rückgängig',
+                      onPressed: () => _updateHole((h) => h.removeLastShot()),
                     ),
                   ),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: _MapPill(
+                      label: 'Verlauf · ${hole.shots.length}',
+                      onPressed: () => showHoleSheet(
+                        context,
+                        hole,
+                        unit: widget.distanceUnit,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          flex: 2,
-          child: FilledButton(
-            // null = ausgegraut (kein Ziel und kein GPS auf diesem Loch).
-            onPressed: to == null ? null : () => _recordShot(mapHole, to),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: Text(
-              label,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: _greenTile(mapHole, from, isGps: gps != null)),
+              const SizedBox(width: 8),
+              Expanded(child: _clubTile(suggestion)),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          if (onGreen)
+            _GreenPutts(
+              putts: hole.putts,
+              onMinus: () => _updateHole((h) => h.changeGreenPutts(-1)),
+              onPlus: () => _updateHole((h) => h.changeGreenPutts(1)),
+            )
+          else
+            _ballButton(mapHole, target, gps),
+        ],
+      ),
+    );
+  }
+
+  /// Kachel "Bis Grün": Mitte gross, vorne und hinten klein.
+  Widget _greenTile(CourseHole mapHole, GeoPoint from, {required bool isGps}) {
+    final green = widget.greens[mapHole.number];
+    final unit = widget.distanceUnit;
+    String fmt(int m) => formatDistance(m, unit);
+    if (green != null && green.contains(from)) {
+      return const _InfoTile(label: 'Bis Grün', value: 'Auf dem Grün');
+    }
+    final d = green?.distancesFrom(from);
+    final center = d?.center ?? from.distanceTo(mapHole.green).round();
+    final (front, back) = (d?.front, d?.back);
+    return _InfoTile(
+      // Ohne GPS vom Ball aus gerechnet; das soll man sehen.
+      label: isGps ? 'Bis Grün' : 'Bis Grün · vom Ball',
+      value: fmt(center),
+      detail: front != null && back != null
+          ? 'V ${fmt(front)} · H ${fmt(back)}'
+          : null,
+      // Wie in der Scorecard-Ansicht: "Mitte: 142 Meter".
+      semanticLabel:
+          'Mitte: ${convertDistance(center, unit)} '
+          '${unit == DistanceUnit.meters ? 'Meter' : 'Yards'}',
+    );
+  }
+
+  /// Kachel "Schläger": gewählter Schläger oder der Vorschlag.
+  Widget _clubTile(Club? suggestion) {
+    final club = _club;
+    return _InfoTile(
+      label: club != null ? 'Schläger' : 'Schläger · Vorschlag',
+      value: club?.label ?? suggestion?.label ?? 'Wählen',
+      onTap: () => _pickClub(suggestion),
+      trailing: const Icon(
+        Icons.expand_more_rounded,
+        color: AppColors.textMuted,
+      ),
+    );
+  }
+
+  /// "Ball liegt hier" (Ziel gesetzt) oder "Ball hier (GPS)".
+  Widget _ballButton(CourseHole mapHole, GeoPoint? target, GeoPoint? gps) {
+    final (label, to) = target != null
+        ? ('Ball liegt hier', target)
+        : ('Ball hier (GPS)', gps);
+    return FilledButton(
+      // null = ausgegraut (kein Ziel und kein GPS auf diesem Loch).
+      onPressed: to == null ? null : () => _recordShot(mapHole, to),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 50),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
     );
   }
 
@@ -474,9 +463,9 @@ class _RoundScreenState extends State<RoundScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: Column(
@@ -499,35 +488,21 @@ class _RoundScreenState extends State<RoundScreen> {
                         ],
                       ),
                     ),
-                    // Pfiff kommentiert das aktuelle Ergebnis des Lochs.
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 150),
-                      child: SpeechBubble(
-                        text: comment,
-                        pointsRight: true,
-                        color: AppColors.surface,
-                        fontSize: 13,
+                    // Umschalter neben dem Titel: spart eine ganze Zeile,
+                    // die der Karte zugutekommt.
+                    if (_hasMap)
+                      SegmentedChoice(
+                        options: const [(false, 'Scorecard'), (true, 'Karte')],
+                        selected: _showMap,
+                        onChanged: (v) {
+                          setState(() => _showMap = v);
+                          widget.onViewChanged?.call(v);
+                        },
+                        width: 196,
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Pfiff(mood: mood, size: 64),
                   ],
                 ),
-                const SizedBox(height: 16),
-                if (_hasMap) ...[
-                  Center(
-                    child: SegmentedChoice(
-                      options: const [(false, 'Scorecard'), (true, 'Karte')],
-                      selected: _showMap,
-                      onChanged: (v) {
-                        setState(() => _showMap = v);
-                        widget.onViewChanged?.call(v);
-                      },
-                      width: 240,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
+                const SizedBox(height: 14),
                 // Expanded + Scrollen: Auf kleinen Handys passt die Karte
                 // sonst nicht zwischen Kopf und Buttons.
                 Expanded(
@@ -536,6 +511,26 @@ class _RoundScreenState extends State<RoundScreen> {
                       : SingleChildScrollView(
                           child: Column(
                             children: [
+                              // Pfiff kommentiert das Ergebnis des Lochs.
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.centerRight,
+                                      child: SpeechBubble(
+                                        text: comment,
+                                        pointsRight: true,
+                                        color: AppColors.surface,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Pfiff(mood: mood, size: 64),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
                               ?_greenCard(hole),
                               AppCard(
                                 child: Column(
@@ -1092,3 +1087,202 @@ class _ClubSheet extends StatelessWidget {
 }
 
 const _rowLabelStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+
+/// Weisser runder Knopf, der über der Karte schwebt.
+class _MapPill extends StatelessWidget {
+  const _MapPill({
+    required this.label,
+    required this.onPressed,
+    this.semanticLabel,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: semanticLabel,
+      button: true,
+      excludeSemantics: semanticLabel != null,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.text,
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          elevation: 2,
+          shadowColor: Colors.black38,
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}
+
+/// Graue Kachel unter der Karte: kleine Überschrift, grosser Wert.
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({
+    required this.label,
+    required this.value,
+    this.detail,
+    this.onTap,
+    this.trailing,
+    this.semanticLabel,
+  });
+
+  final String label;
+  final String value;
+  final String? detail;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Container(
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                Semantics(
+                  label: semanticLabel,
+                  excludeSemantics: semanticLabel != null,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                ),
+                if (detail case final detail?)
+                  Text(
+                    detail,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+    if (onTap == null) return content;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: content,
+      ),
+    );
+  }
+}
+
+/// "Auf dem Grün · Wie viele Putts?" statt des Ball-Knopfs.
+class _GreenPutts extends StatelessWidget {
+  const _GreenPutts({
+    required this.putts,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  final int putts;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+      decoration: BoxDecoration(
+        color: AppColors.greenTint,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Auf dem Grün',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.greenDark,
+                  ),
+                ),
+                Text(
+                  'Wie viele Putts?',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.greenDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SquareButton(
+            label: '−',
+            semanticLabel: 'Putts weniger',
+            size: 44,
+            onPressed: onMinus,
+          ),
+          SizedBox(
+            width: 40,
+            child: Text(
+              '$putts',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: AppColors.greenDark,
+              ),
+            ),
+          ),
+          SquareButton(
+            label: '+',
+            semanticLabel: 'Putts mehr',
+            size: 44,
+            onPressed: onPlus,
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -109,6 +109,21 @@ class HoleScore {
     );
   }
 
+  /// Putts ändern, wenn der Ball laut Karte auf dem Grün liegt: Die
+  /// Schläge folgen mit (Schläge auf der Karte + Strafen + Putts).
+  /// 0 Putts = eingelocht von ausserhalb. Ohne Ball auf dem Grün wie
+  /// [addPutt] bzw. [removePutt].
+  HoleScore changeGreenPutts(int delta) {
+    final last = lastShot;
+    if (last == null || !last.onGreen) {
+      return delta > 0 ? addPutt() : removePutt();
+    }
+    final newPutts = max(0, putts + delta);
+    final newStrokes = shots.length + penaltyStrokes + newPutts;
+    if (newPutts == putts || newStrokes > maxStrokes) return this;
+    return _copy(strokes: newStrokes, putts: newPutts);
+  }
+
   /// Läuft das Loch noch? Schläge erfasst, aber der Ball ist noch nicht
   /// auf dem Grün. Dann ist [strokes] ein Zwischenstand, kein Ergebnis.
   bool get inPlay => shots.isNotEmpty && !shots.last.onGreen;

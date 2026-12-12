@@ -486,9 +486,9 @@ void main() {
       tester.getCenter(find.bySemanticsLabel('Karte von Loch 1')),
     );
     await tester.pump();
-    await tester.tap(find.text('Schläger'));
+    await tester.tap(find.text('Schläger · Vorschlag'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Eisen 7'));
+    await tester.tap(find.text('Eisen 7').last); // im Auswahlblatt
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ball liegt hier'));
     await tester.pumpAndSettle();
@@ -528,9 +528,9 @@ void main() {
     await startRound(tester);
     await tester.tap(find.text('Karte'));
     await tester.pump();
-    await tester.tap(find.text('Schläger'));
+    await tester.tap(find.text('Schläger · Vorschlag'));
     await tester.pumpAndSettle();
-    expect(find.text('Holz 3'), findsOneWidget);
+    expect(find.text('Holz 3'), findsWidgets);
     expect(find.text('Driver'), findsNothing);
   });
 

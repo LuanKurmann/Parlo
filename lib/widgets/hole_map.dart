@@ -1,6 +1,4 @@
 import 'dart:math';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -12,6 +10,7 @@ import '../services/aerial_tiles.dart';
 import '../theme/app_colors.dart';
 import '../utils/format.dart';
 import 'hole_projection.dart';
+import 'aerial_layer.dart';
 import 'map_painting.dart';
 
 /// Weiter als das vom Grün entfernt zählt eine Position nicht als "auf
@@ -214,7 +213,7 @@ class _HoleMapState extends State<HoleMap> {
                           if (aerial)
                             RepaintBoundary(
                               child: CustomPaint(
-                                painter: _AerialPainter(
+                                painter: AerialPainter(
                                   tiles,
                                   projection,
                                   MediaQuery.devicePixelRatioOf(context),
@@ -253,7 +252,7 @@ class _HoleMapState extends State<HoleMap> {
                               bottom: 8,
                               child: Semantics(
                                 container: true,
-                                child: const _Attribution(),
+                                child: const SwisstopoAttribution(),
                               ),
                             ),
                           if (widget.overlay case final overlay?)
@@ -273,7 +272,7 @@ class _HoleMapState extends State<HoleMap> {
                             Positioned(
                               right: 8,
                               bottom: 8,
-                              child: _LayerButton(
+                              child: MapLayerButton(
                                 aerial: aerial,
                                 onPressed: () =>
                                     widget.onAerialChanged?.call(!aerial),
@@ -561,165 +560,4 @@ void paintFlag(Canvas canvas, Offset pin) {
   );
   canvas.drawCircle(pin, 5.5, Paint()..color = _ink);
   canvas.drawCircle(pin, 3.5, Paint()..color = Colors.white);
-}
-
-/// Luftbild aus Kacheln. Die Karte ist gedreht (Spielrichtung oben), die
-/// Kacheln sind nach Norden ausgerichtet: Jede Kachel wird deshalb mit
-/// einer eigenen Transformation (drehen, skalieren, verschieben) an ihre
-/// Ecken gelegt.
-class _AerialPainter extends CustomPainter {
-  _AerialPainter(this.tiles, this.projection, this.devicePixelRatio)
-    : super(repaint: tiles);
-
-  final AerialTiles tiles;
-  final HoleProjection projection;
-  final double devicePixelRatio;
-
-  /// Mehr Kacheln auf einmal wären zu viel (Speicher, Datenvolumen).
-  static const _maxTiles = 60;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final area = [
-      projection.toGeo(Offset.zero),
-      projection.toGeo(Offset(size.width, 0)),
-      projection.toGeo(Offset(0, size.height)),
-      projection.toGeo(Offset(size.width, size.height)),
-    ];
-    var z = zoomFor(
-      pixelsPerMeter: projection.pixelsPerMeter,
-      latitude: area.first.lat,
-      devicePixelRatio: devicePixelRatio,
-    );
-    var keys = tilesCovering(area, z);
-    while (keys.length > _maxTiles && z > 12) {
-      keys = tilesCovering(area, --z);
-    }
-    final paint = Paint()..filterQuality = FilterQuality.medium;
-    for (final key in keys) {
-      final image = tiles.image(key);
-      if (image != null) {
-        _drawTile(
-          canvas,
-          key,
-          image,
-          const Rect.fromLTWH(0, 0, 256, 256),
-          paint,
-        );
-        continue;
-      }
-      // Noch nicht da: das passende Viertel der gröberen Kachel.
-      final parent = TileKey(key.z - 1, key.x >> 1, key.y >> 1);
-      final coarse = tiles.cached(parent);
-      if (coarse != null) {
-        final src = Rect.fromLTWH(
-          (key.x & 1) * 128.0,
-          (key.y & 1) * 128.0,
-          128,
-          128,
-        );
-        _drawTile(canvas, key, coarse, src, paint);
-      }
-    }
-  }
-
-  void _drawTile(
-    Canvas canvas,
-    TileKey key,
-    ui.Image image,
-    Rect src,
-    Paint paint,
-  ) {
-    final a = projection.toScreen(TileKey.corner(key.z, key.x, key.y));
-    final b = projection.toScreen(TileKey.corner(key.z, key.x + 1, key.y));
-    final c = projection.toScreen(TileKey.corner(key.z, key.x, key.y + 1));
-    // Abbildung Kachelpixel (0..256) -> Bildschirm: u und v sind die
-    // Bildschirm-Richtungen eines Kachelpixels nach rechts und nach unten.
-    final u = (b - a) / 256, v = (c - a) / 256;
-    canvas.save();
-    canvas.transform(
-      Float64List.fromList([
-        u.dx, u.dy, 0, 0, //
-        v.dx, v.dy, 0, 0, //
-        0, 0, 1, 0, //
-        a.dx, a.dy, 0, 1,
-      ]),
-    );
-    // Einen halben Pixel grösser: keine feinen Spalten zwischen Kacheln.
-    canvas.drawImageRect(
-      image,
-      src,
-      const Rect.fromLTWH(-0.5, -0.5, 257, 257),
-      paint,
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_AerialPainter old) =>
-      old.tiles != tiles ||
-      old.projection != projection ||
-      old.devicePixelRatio != devicePixelRatio;
-}
-
-/// Quellenangabe, Pflicht bei swisstopo-Daten.
-class _Attribution extends StatelessWidget {
-  const _Attribution();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: const Text(
-        '© swisstopo',
-        semanticsLabel: 'Luftbild: swisstopo',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-/// Runder Knopf: zwischen Karte und Luftbild umschalten.
-class _LayerButton extends StatelessWidget {
-  const _LayerButton({required this.aerial, required this.onPressed});
-
-  final bool aerial;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      // Eigener Eintrag, sonst verschmilzt der Name mit "Karte von Loch …".
-      container: true,
-      label: aerial ? 'Gezeichnete Karte zeigen' : 'Luftbild zeigen',
-      button: true,
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.white,
-        shape: const CircleBorder(),
-        elevation: 2,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onPressed,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(
-              aerial ? Icons.map_rounded : Icons.satellite_alt_rounded,
-              color: AppColors.text,
-              size: 22,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

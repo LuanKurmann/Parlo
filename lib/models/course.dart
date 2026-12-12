@@ -120,6 +120,12 @@ class CourseHole {
   int? get lengthMeters =>
       manualLengthMeters ?? (hasLine ? pathLength(line).round() : null);
 
+  /// Kopie mit Spiellinie [line] (Abschlag, Grün), im Platz-Editor
+  /// gesetzt. Eine von Hand eingetragene Länge fällt weg: Die Länge kommt
+  /// jetzt aus der Linie.
+  CourseHole withLine(List<GeoPoint> line) =>
+      CourseHole(number: number, line: line, par: par, handicap: handicap);
+
   /// Kopie mit neuem Par und neuer Länge (beim Ergänzen).
   CourseHole withPar(int par, {int? lengthMeters}) => CourseHole(
     number: number,

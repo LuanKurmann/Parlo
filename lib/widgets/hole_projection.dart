@@ -31,18 +31,56 @@ class HoleProjection {
     double minSpanMeters = 0,
   }) {
     final origin = line.first;
-    final k = cos(origin.lat * pi / 180);
-    Offset local(GeoPoint p) => Offset(
-      (p.lon - origin.lon) * k * _metersPerDegree,
-      (p.lat - origin.lat) * _metersPerDegree,
+    final toGreen = _local(line.last, origin);
+    return _fit(
+      line,
+      origin: origin,
+      // Richtung Abschlag -> Grün, im Uhrzeigersinn ab Norden.
+      angle: atan2(toGreen.dx, toGreen.dy),
+      size: size,
+      marginMeters: marginMeters,
+      topPadding: topPadding,
+      minSpanMeters: minSpanMeters,
     );
-    // Richtung Abschlag -> Grün, im Uhrzeigersinn ab Norden.
-    final toGreen = local(line.last);
-    final angle = atan2(toGreen.dx, toGreen.dy);
+  }
 
+  /// Ganze Fläche [area] (z. B. eine Anlage), Norden oben, wie eine
+  /// normale Landkarte. Für den Platz-Editor.
+  factory HoleProjection.northUp({
+    required List<GeoPoint> area,
+    required Size size,
+    double marginMeters = 30,
+    double minSpanMeters = 0,
+  }) => _fit(
+    area,
+    origin: area.first,
+    angle: 0,
+    size: size,
+    marginMeters: marginMeters,
+    topPadding: 0,
+    minSpanMeters: minSpanMeters,
+  );
+
+  /// Meter östlich (x) und nördlich (y) von [origin].
+  static Offset _local(GeoPoint p, GeoPoint origin) => Offset(
+    (p.lon - origin.lon) * cos(origin.lat * pi / 180) * _metersPerDegree,
+    (p.lat - origin.lat) * _metersPerDegree,
+  );
+
+  /// Dreht um [angle] und passt alle [points] in [size] ein.
+  static HoleProjection _fit(
+    List<GeoPoint> points, {
+    required GeoPoint origin,
+    required double angle,
+    required Size size,
+    required double marginMeters,
+    required double topPadding,
+    required double minSpanMeters,
+  }) {
+    final k = cos(origin.lat * pi / 180);
     var minX = 0.0, maxX = 0.0, minY = 0.0, maxY = 0.0;
-    for (final p in line) {
-      final r = _rotate(local(p), angle);
+    for (final p in points) {
+      final r = _rotate(_local(p, origin), angle);
       minX = min(minX, r.dx);
       maxX = max(maxX, r.dx);
       minY = min(minY, r.dy);
@@ -62,8 +100,8 @@ class HoleProjection {
     widen(minY, maxY, (lo, hi) => (minY, maxY) = (lo, hi));
     final height = size.height - topPadding;
     final scale = min(size.width / (maxX - minX), height / (maxY - minY));
-    // Wo der Abschlag (lokal 0/0) auf dem Bildschirm landet: Mitte des
-    // Lochs in die Mitte der Fläche. y zeigt am Bildschirm nach unten.
+    // Wo der Ursprung (lokal 0/0) auf dem Bildschirm landet: Mitte der
+    // Punkte in die Mitte der Fläche. y zeigt am Bildschirm nach unten.
     final center = Offset(
       size.width / 2 - scale * (minX + maxX) / 2,
       topPadding + height / 2 + scale * (minY + maxY) / 2,

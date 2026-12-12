@@ -429,6 +429,10 @@ class _AppShellState extends State<AppShell> {
           summary: summary,
           distanceUnit: _settings.distanceUnit,
           initialSelection: _holeSelection,
+          aerialTiles: _aerialTiles,
+          aerial: _settings.aerial,
+          onAerialChanged: (aerial) =>
+              _saveSettings(_settings.copyWith(aerial: aerial)),
           load: () => repo.details(name: summary.name, osmIds: summary.osmIds),
           reload: () => repo.reload(name: summary.name, osmIds: summary.osmIds),
           onSave: (course) => unawaited(repo.save(summary.osmIds, course)),

@@ -247,4 +247,51 @@ void main() {
     expect(saved.last.layouts, hasLength(1));
     expect(find.text('„6 Loch“ löschen'), findsNothing);
   });
+
+  testWidgets('eigenes Loch: Abschlag und Grün auf der Karte setzen', (
+    tester,
+  ) async {
+    final saved = await pump(
+      tester,
+      () async => course().withAddedLayout(
+        const CourseLayout.own(name: '1 Loch', holeCount: 1),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1 Loch'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Angaben fehlen'), 300);
+    await tester.tap(find.text('Angaben fehlen'));
+    await tester.pumpAndSettle();
+    await tester.tap(inSheet('3'));
+    await tester.tap(find.text('Abschlag und Grün auf der Karte setzen'));
+    await tester.pumpAndSettle();
+    // Das Par ist schon gespeichert, auch wenn man den Editor abbricht.
+    expect(saved.last.layouts.last.hole(1)!.par, 3);
+
+    expect(find.text('Loch 1 setzen'), findsOneWidget);
+    expect(find.text('Tippe auf den Abschlag.'), findsOneWidget);
+    final done = find.widgetWithText(FilledButton, 'Übernehmen');
+    expect(tester.widget<FilledButton>(done).onPressed, isNull);
+
+    final map = tester.getRect(
+      find.bySemanticsLabel('Karte zum Setzen von Loch 1'),
+    );
+    await tester.tapAt(map.center + Offset(0, map.height / 4)); // Abschlag
+    await tester.pump();
+    expect(find.text('Jetzt auf das Grün tippen.'), findsOneWidget);
+    await tester.tapAt(map.center - Offset(0, map.height / 4)); // Grün
+    await tester.pump();
+    expect(find.textContaining('Länge'), findsOneWidget);
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+
+    // Zurück auf der Platz-Seite: Spiellinie gespeichert, Länge daraus.
+    final hole = saved.last.layouts.last.hole(1)!;
+    expect(hole.hasLine, isTrue);
+    expect(hole.line.last.lat, greaterThan(hole.line.first.lat)); // oben = N
+    expect(saved.last.layouts.last.isComplete, isTrue);
+    expect(find.text('Par 3 · ${hole.lengthMeters} m'), findsOneWidget);
+  });
 }

@@ -90,4 +90,24 @@ void main() {
     expect(projection.zoomed(1, Offset.zero), projection);
     expect(projection.zoomed(1.5, Offset.zero), isNot(projection));
   });
+
+  group('Norden oben (Platz-Editor)', () {
+    final north = HoleProjection.northUp(
+      area: const [tee, corner, green],
+      size: size,
+    );
+
+    test('Norden ist oben, Osten rechts', () {
+      final t = north.toScreen(tee);
+      final g = north.toScreen(green); // nordöstlich vom Abschlag
+      expect(g.dy, lessThan(t.dy));
+      expect(g.dx, greaterThan(t.dx));
+    });
+
+    test('Tippen findet denselben GPS-Punkt wieder', () {
+      final back = north.toGeo(north.toScreen(corner));
+      expect(back.lat, closeTo(corner.lat, 1e-9));
+      expect(back.lon, closeTo(corner.lon, 1e-9));
+    });
+  });
 }

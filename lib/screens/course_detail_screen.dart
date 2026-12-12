@@ -7,12 +7,14 @@ import '../models/course_summary.dart';
 import '../models/geo_point.dart';
 import '../models/round_start.dart';
 import '../models/settings.dart';
+import '../services/aerial_tiles.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
 import '../widgets/circle_back_button.dart';
 import '../widgets/course_overview.dart';
+import 'hole_placement_screen.dart';
 import '../widgets/square_button.dart';
 import '../widgets/hole_selection_choice.dart';
 import '../widgets/pfiff.dart';
@@ -34,6 +36,9 @@ class CourseDetailScreen extends StatefulWidget {
     this.onStartRound,
     this.distanceUnit = DistanceUnit.meters,
     this.initialSelection = HoleSelection.all,
+    this.aerialTiles,
+    this.aerial = false,
+    this.onAerialChanged,
   });
 
   final CourseSummary summary;
@@ -59,6 +64,11 @@ class CourseDetailScreen extends StatefulWidget {
   /// Vorgewählte Löcher auf 18-Loch-Plätzen (Einstellung "Löcher").
   final HoleSelection initialSelection;
 
+  /// Luftbild für den Platz-Editor (Abschlag und Grün setzen).
+  final AerialTiles? aerialTiles;
+  final bool aerial;
+  final ValueChanged<bool>? onAerialChanged;
+
   @override
   State<CourseDetailScreen> createState() => _CourseDetailScreenState();
 }
@@ -73,6 +83,10 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   int _layoutIndex = 0;
 
   late HoleSelection _selection = widget.initialSelection;
+
+  /// Luftbild an/aus im Editor; merkt sich die Wahl, solange die Seite
+  /// offen ist.
+  late bool _aerial = widget.aerial;
 
   /// Läuft gerade "Neu laden"? Dann dreht sich ein Kreis im Knopf.
   bool _reloading = false;
@@ -180,7 +194,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   }
 
   Future<void> _editHole(CourseLayout layout, int number) async {
-    final result = await showModalBottomSheet<(int, int?)>(
+    final result = await showModalBottomSheet<_HoleEdit>(
       context: context,
       isScrollControlled: true, // Sheet darf über die Tastatur wachsen
       showDragHandle: true,
@@ -188,17 +202,62 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
         number: number,
         hole: layout.hole(number),
         unit: widget.distanceUnit,
+        // Abschlag und Grün setzen: nur bei eigenen Plätzen. OSM-Löcher
+        // bessert man besser in OSM selbst aus.
+        canPlace: layout.own,
       ),
     );
     if (result == null || !mounted) return;
-    final (par, length) = result;
-    final hole = layout.hole(number) ?? CourseHole(number: number);
-    final course = _course!.withLayout(
-      _layoutIndex,
-      layout.withHole(hole.withPar(par, lengthMeters: length)),
+    var hole = (layout.hole(number) ?? CourseHole(number: number)).withPar(
+      result.par,
+      lengthMeters: result.lengthMeters,
     );
+    _saveHole(layout, hole);
+    if (!result.place) return;
+
+    // Par ist schon gespeichert. Jetzt die Karte: Abschlag und Grün.
+    final course = _course!;
+    final line = await showHolePlacement(
+      context,
+      number: number,
+      course: course,
+      area: _placementArea(course, layout, number),
+      line: hole.line,
+      others: [
+        for (final h in layout.holes)
+          if (h.number != number) h,
+      ],
+      unit: widget.distanceUnit,
+      aerialTiles: widget.aerialTiles,
+      aerial: _aerial,
+      onAerialChanged: (aerial) {
+        _aerial = aerial;
+        widget.onAerialChanged?.call(aerial);
+      },
+    );
+    if (line == null || !mounted) return;
+    hole = hole.withLine(line);
+    _saveHole(_course!.layouts[_layoutIndex], hole);
+  }
+
+  void _saveHole(CourseLayout layout, CourseHole hole) {
+    final course = _course!.withLayout(_layoutIndex, layout.withHole(hole));
     setState(() => _course = course);
     widget.onSave(course);
+  }
+
+  /// Was die Editor-Karte zuerst zeigt: das Loch selbst, sonst das
+  /// vorherige (das nächste liegt meist in der Nähe), sonst die Anlage.
+  List<GeoPoint> _placementArea(
+    CourseDetails course,
+    CourseLayout layout,
+    int number,
+  ) {
+    final own = layout.hole(number);
+    if (own != null && own.hasLine) return own.line;
+    final before = layout.hole(number - 1);
+    if (before != null && before.hasLine) return before.line;
+    return _focus(course, layout);
   }
 
   @override
@@ -579,11 +638,15 @@ class _HoleSheet extends StatefulWidget {
     required this.number,
     required this.hole,
     required this.unit,
+    this.canPlace = false,
   });
 
   final int number;
   final CourseHole? hole;
   final DistanceUnit unit;
+
+  /// Knopf "Auf der Karte setzen" zeigen (eigene Plätze).
+  final bool canPlace;
 
   @override
   State<_HoleSheet> createState() => _HoleSheetState();
@@ -608,14 +671,15 @@ class _HoleSheetState extends State<_HoleSheet> {
     super.dispose();
   }
 
-  void _save() {
+  void _save({bool place = false}) {
     final entered = int.tryParse(_length.text);
     final meters = entered == null
         ? null
         : widget.unit == DistanceUnit.yards
         ? (entered * 0.9144).round()
         : entered;
-    Navigator.of(context).pop((_par, meters));
+    final _HoleEdit edit = (par: _par, lengthMeters: meters, place: place);
+    Navigator.of(context).pop(edit);
   }
 
   @override
@@ -648,7 +712,20 @@ class _HoleSheetState extends State<_HoleSheet> {
             selected: _par,
             onChanged: (p) => setState(() => _par = p),
           ),
-          // Länge nur abfragen, wenn OSM keine Spiellinie hat.
+          if (widget.canPlace) ...[
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () => _save(place: true),
+              icon: const Icon(Icons.place_outlined, size: 18),
+              label: Text(
+                hasLine
+                    ? 'Auf der Karte ändern · '
+                          '${formatDistance(widget.hole!.lengthMeters!, widget.unit)}'
+                    : 'Abschlag und Grün auf der Karte setzen',
+              ),
+            ),
+          ],
+          // Länge nur abfragen, wenn es keine Spiellinie gibt.
           if (!hasLine) ...[
             const SizedBox(height: 16),
             Text('LÄNGE (FREIWILLIG)', style: AppTheme.overline),
@@ -835,3 +912,7 @@ class _NewLayoutSheetState extends State<_NewLayoutSheet> {
     );
   }
 }
+
+/// Ergebnis des Loch-Fensters. [place]: danach Abschlag und Grün auf der
+/// Karte setzen.
+typedef _HoleEdit = ({int par, int? lengthMeters, bool place});

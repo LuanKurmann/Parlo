@@ -72,7 +72,7 @@ Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaV
 - Datenschutzerklärung und Impressum: `lib/legal/legal_texts.dart`, angezeigt unter Einstellungen → Rechtliches. **Anpassen, sobald die App neue Daten speichert oder einen neuen Server kontaktiert.** Dieselben Texte als Webseite (für die Stores): `dart run tool/build_legal_site.dart` schreibt `site/`, der Workflow `pages.yml` veröffentlicht sie auf https://luankurmann.github.io/Parlo/. Nach jeder Textänderung neu erzeugen, sonst schlägt `legal_site_test` fehl.
 - Lizenzseite: Schrift (OFL), OSM (ODbL) und swisstopo werden in `lib/legal/licenses.dart` angemeldet.
 - Jede Karte zeigt `MapAttribution` (© OpenStreetMap, mit Luftbild zusätzlich © swisstopo).
-- Overpass nur über Private.coffee (erlaubt kommerzielle Nutzung; overpass-api.de bittet kommerzielle Apps, es nicht zu nutzen), mit erkennbarem User-Agent.
+- Overpass: zuerst overpass.osm.ch (SOSM, nur Schweiz), sonst Private.coffee (erlaubt kommerzielle Nutzung). overpass-api.de bittet kommerzielle Apps, es nicht zu nutzen. Erkennbarer User-Agent. Offline gibt es sofort „Keine Verbindung“ statt Wiederholungen.
 - „Alle Daten löschen“: `AppDatabase.deleteEverything` leert alle Tabellen (`allTables`), die App startet danach mit der Einführung.
 - iOS: `ios/Runner/PrivacyInfo.xcprivacy` (kein Tracking, keine gesammelten Daten).
 

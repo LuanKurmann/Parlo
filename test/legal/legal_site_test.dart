@@ -21,6 +21,7 @@ void main() {
     final html = buildLegalSite()['index.html']!;
     expect(html, contains('Luan Kurmann'));
     expect(html, contains('overpass.private.coffee'));
+    expect(html, contains('overpass.osm.ch'));
     expect(html, contains('wmts.geo.admin.ch'));
     expect(html, isNot(contains('<script')));
   });

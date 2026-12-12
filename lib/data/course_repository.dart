@@ -40,8 +40,7 @@ class CourseRepository {
     final saved = await loadSaved(osmIds);
     if (saved != null) return saved;
 
-    final json = await _overpass.query(courseDetailsQuery(osmIds));
-    final course = parseCourse(json, name: name, osmIds: osmIds);
+    final course = await _fetch(name: name, osmIds: osmIds);
     await save(osmIds, course);
     return course;
   }
@@ -54,12 +53,29 @@ class CourseRepository {
     required String name,
     required List<String> osmIds,
   }) async {
-    final json = await _overpass.query(courseDetailsQuery(osmIds));
-    final fresh = parseCourse(json, name: name, osmIds: osmIds);
+    final fresh = await _fetch(name: name, osmIds: osmIds);
     final saved = await loadSaved(osmIds);
     final course = saved == null ? fresh : fresh.keepingEditsFrom(saved);
     await save(osmIds, course);
     return course;
+  }
+
+  /// Holt und liest einen Platz aus OSM. Jeder Fehler wird zur
+  /// [OverpassException] mit einer Meldung für die App, auch unerwartete
+  /// Daten, die der Parser nicht versteht.
+  Future<CourseDetails> _fetch({
+    required String name,
+    required List<String> osmIds,
+  }) async {
+    final json = await _overpass.query(courseDetailsQuery(osmIds));
+    try {
+      return parseCourse(json, name: name, osmIds: osmIds);
+    } on Object {
+      throw const OverpassException(
+        'Die Platzdaten aus OpenStreetMap sind fehlerhaft und konnten nicht '
+        'gelesen werden.',
+      );
+    }
   }
 
   /// Speichert (oder ersetzt) einen Platz, z. B. nach dem Ergänzen von

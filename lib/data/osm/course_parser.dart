@@ -15,8 +15,12 @@ CourseDetails parseCourse(
   final elements = <String, Map<String, dynamic>>{};
   // Dieselbe Fläche kann mehrfach in der Antwort stehen, z. B. weil sie
   // im Platz *und* nahe am Rand liegt. Über "typ/id" doppelte entfernen.
-  for (final e in (json['elements'] as List).cast<Map<String, dynamic>>()) {
-    elements['${e['type']}/${e['id']}'] = e;
+  // Kaputte Einträge (keine Map, ohne Typ) überspringen statt abstürzen:
+  // Die Daten kommen von fremden Servern.
+  for (final e in json['elements'] as List? ?? const []) {
+    if (e is Map<String, dynamic> && e['type'] is String) {
+      elements['${e['type']}/${e['id']}'] = e;
+    }
   }
 
   // 1. Umrisse der Plätze.
@@ -32,7 +36,7 @@ CourseDetails parseCourse(
   );
   final features = <MapFeature>[];
   for (final e in elements.values) {
-    final tags = (e['tags'] as Map?)?.cast<String, String>() ?? const {};
+    final tags = _tags(e['tags']);
     if (osmIds.contains('${e['type']}/${e['id']}')) continue;
 
     if (tags['golf'] == 'hole') {
@@ -106,11 +110,16 @@ CourseHole? _hole(Map<String, dynamic> e, Map<String, String> tags) {
   }
   return CourseHole(
     number: number,
-    par: int.tryParse(tags['par'] ?? ''),
-    handicap: int.tryParse(tags['handicap'] ?? ''),
+    // Unsinnige Werte (Par 0, Par 20, Handicap 99) gelten als unbekannt:
+    // Lieber fragt die App nach, als eine unmögliche Runde zu starten.
+    par: _inRange(int.tryParse(tags['par'] ?? ''), 3, 6),
+    handicap: _inRange(int.tryParse(tags['handicap'] ?? ''), 1, 18),
     line: line,
   );
 }
+
+int? _inRange(int? value, int min, int max) =>
+    value != null && value >= min && value <= max ? value : null;
 
 /// Welche Art von Kartenelement beschreiben die Tags? null = nicht zeichnen.
 FeatureKind? _kind(Map<String, String> tags) {
@@ -175,10 +184,26 @@ FeatureKind? _kind(Map<String, String> tags) {
   return null;
 }
 
+/// Tags als Text-Map. Werte, die kein Text sind, fallen weg.
+Map<String, String> _tags(Object? raw) => {
+  if (raw is Map)
+    for (final MapEntry(:key, :value) in raw.entries)
+      if (key is String && value is String) key: value,
+};
+
+/// Ein Punkt aus {"lat": …, "lon": …}, oder null, wenn etwas fehlt.
+GeoPoint? _point(Object? p) => switch (p) {
+  {'lat': final num lat, 'lon': final num lon} => GeoPoint(
+    lat.toDouble(),
+    lon.toDouble(),
+  ),
+  _ => null,
+};
+
 List<GeoPoint> _points(Object? geometry) => [
-  for (final p in (geometry as List? ?? const []))
-    if (p is Map)
-      GeoPoint((p['lat'] as num).toDouble(), (p['lon'] as num).toDouble()),
+  if (geometry is List)
+    // `?ausdruck`: nur einfügen, wenn nicht null.
+    for (final p in geometry) ?_point(p),
 ];
 
 /// Koordinaten eines Elements als Ringe.
@@ -186,7 +211,7 @@ List<List<GeoPoint>> _rings(Map<String, dynamic> e) {
   switch (e['type']) {
     case 'node':
       return [
-        [GeoPoint((e['lat'] as num).toDouble(), (e['lon'] as num).toDouble())],
+        if (_point(e) case final point?) [point],
       ];
     case 'way':
       final points = _points(e['geometry']);
@@ -194,9 +219,11 @@ List<List<GeoPoint>> _rings(Map<String, dynamic> e) {
     case 'relation':
       // Multipolygon: Rand besteht aus mehreren Wegen ("members").
       // Aussenränder zuerst, dann innere Ränder (Löcher).
-      final members = (e['members'] as List? ?? const [])
-          .cast<Map<String, dynamic>>()
-          .where((m) => m['type'] == 'way');
+      final members = [
+        if (e['members'] case final List list)
+          for (final m in list)
+            if (m is Map && m['type'] == 'way') m,
+      ];
       List<List<GeoPoint>> role(String r) => joinSegments([
         for (final m in members)
           if (m['role'] == r) _points(m['geometry']),

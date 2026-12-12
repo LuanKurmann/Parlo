@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -31,10 +32,14 @@ class OverpassClient {
   }) : _client = client ?? http.Client(),
        _wait = wait ?? Future<void>.delayed;
 
-  /// Nur Server, deren Betreiber kommerzielle Apps erlauben. overpass-api.de
-  /// (FOSSGIS) bittet kommerzielle Nutzer, einen anderen Server zu nehmen;
-  /// Private.coffee erlaubt es ausdrücklich.
+  /// Der Reihe nach gefragt:
+  /// - overpass.osm.ch: Server des Vereins Swiss OpenStreetMap (SOSM),
+  ///   nur Schweizer Daten, schnell.
+  /// - Private.coffee: erlaubt kommerzielle Nutzung ausdrücklich, als
+  ///   Ersatz, wenn der erste ausfällt.
+  /// overpass-api.de (FOSSGIS) bittet kommerzielle Apps, es nicht zu nutzen.
   static const defaultServers = [
+    'https://overpass.osm.ch/api/interpreter',
     'https://overpass.private.coffee/api/interpreter',
   ];
 
@@ -50,27 +55,49 @@ class OverpassClient {
   /// Austauschbar, damit Tests nicht wirklich warten müssen.
   final Future<void> Function(Duration) _wait;
 
+  /// Meldung, wenn kein Server erreichbar war (kein Internet, Flugmodus,
+  /// WLAN mit Anmeldeseite).
+  static const offlineMessage =
+      'Keine Verbindung zum Internet. Prüf deine Verbindung und versuch es '
+      'nochmals.';
+
+  /// Meldung, wenn Server erreichbar waren, aber keine Daten lieferten.
+  static const serverMessage =
+      'Die OpenStreetMap-Server antworten gerade nicht. Versuch es in ein '
+      'paar Minuten nochmals.';
+
   /// Führt [query] aus und gibt die JSON-Antwort zurück.
+  ///
+  /// Ist in einer ganzen Runde kein einziger Server erreichbar, gibt es
+  /// gleich die Meldung "Keine Verbindung": Ohne Internet hilft Warten
+  /// nicht, und man soll nicht eine Viertelminute auf die Ladeanzeige
+  /// starren.
   Future<Map<String, dynamic>> query(String query) async {
     var delay = firstDelay;
     for (var attempt = 1; attempt <= attempts; attempt++) {
+      var reachedAny = false;
       for (final server in servers) {
-        final json = await _tryServer(server, query);
-        if (json != null) return json;
+        final result = await _tryServer(server, query);
+        if (result.json case final json?) return json;
+        reachedAny |= result.reached;
       }
+      if (!reachedAny) throw const OverpassException(offlineMessage);
       if (attempt < attempts) {
         await _wait(delay);
         delay *= 2;
       }
     }
-    throw const OverpassException(
-      'Die Kartendaten konnten nicht geladen werden. Die OpenStreetMap-Server '
-      'sind gerade ausgelastet. Versuch es in ein paar Minuten nochmals.',
-    );
+    throw const OverpassException(serverMessage);
   }
 
-  /// Ein Versuch bei einem Server. null = hat nicht geklappt.
-  Future<Map<String, dynamic>?> _tryServer(String server, String query) async {
+  /// Ein Versuch bei einem Server. [json] null = hat nicht geklappt;
+  /// [reached] = der Server hat überhaupt geantwortet.
+  Future<({Map<String, dynamic>? json, bool reached})> _tryServer(
+    String server,
+    String query,
+  ) async {
+    const failed = (json: null, reached: true);
+    const unreachable = (json: null, reached: false);
     try {
       final response = await _client
           .post(
@@ -80,21 +107,26 @@ class OverpassClient {
             body: {'data': query},
           )
           .timeout(const Duration(seconds: 100));
-      final body = utf8.decode(response.bodyBytes);
+      final body = utf8.decode(response.bodyBytes, allowMalformed: true);
       if (response.statusCode != 200 || !body.trimLeft().startsWith('{')) {
-        return null;
+        return failed;
       }
-      final json = jsonDecode(body) as Map<String, dynamic>;
+      final json = jsonDecode(body);
+      if (json is! Map<String, dynamic> || json['elements'] is! List) {
+        return failed;
+      }
       // Eine Zeitüberschreitung auf dem Server steht als "remark" im JSON.
-      final remark = json['remark'] as String?;
-      if (remark != null && remark.contains('error')) return null;
-      return json;
+      final remark = json['remark'];
+      if (remark is String && remark.contains('error')) return failed;
+      return (json: json, reached: true);
     } on TimeoutException {
-      return null;
+      return failed; // erreicht, aber zu langsam
     } on http.ClientException {
-      return null; // z. B. kein Internet
+      return unreachable; // z. B. kein Internet
+    } on IOException {
+      return unreachable; // z. B. Zertifikat falsch (WLAN mit Anmeldeseite)
     } on FormatException {
-      return null; // kaputtes JSON
+      return failed; // kaputtes JSON
     }
   }
 

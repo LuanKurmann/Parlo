@@ -85,4 +85,82 @@ void main() {
       );
     });
   });
+
+  group('kaputte Daten vom Server', () {
+    const boundary = {
+      'type': 'way',
+      'id': 1,
+      'geometry': [
+        {'lat': 47.0, 'lon': 7.0},
+        {'lat': 47.0, 'lon': 7.01},
+        {'lat': 47.01, 'lon': 7.01},
+        {'lat': 47.0, 'lon': 7.0},
+      ],
+    };
+    Map<String, dynamic> hole(Map<String, String> tags) => {
+      'type': 'way',
+      'id': 2,
+      'tags': {'golf': 'hole', ...tags},
+      'geometry': [
+        {'lat': 47.002, 'lon': 7.002},
+        {'lat': 47.005, 'lon': 7.005},
+      ],
+    };
+
+    test('Müll wird übersprungen, nicht abgestürzt', () {
+      final course = parseCourse(
+        {
+          'elements': [
+            'kein Objekt',
+            {'id': 5}, // ohne Typ
+            {
+              'type': 'node',
+              'id': 6,
+              'tags': {'natural': 'tree'},
+            }, // ohne lat
+            {
+              'type': 'way',
+              'id': 7,
+              'tags': {'natural': 'water', 'name': 3}, // Tag ohne Text
+              'geometry': [
+                {'lat': 'x'},
+                null,
+              ],
+            },
+            boundary,
+            hole({'ref': '1', 'par': '4'}),
+          ],
+        },
+        name: 'Test',
+        osmIds: const ['way/1'],
+      );
+      expect(course.layouts.single.holes.single.par, 4);
+    });
+
+    test('ohne "elements": leerer Platz', () {
+      final course = parseCourse(
+        const {},
+        name: 'Test',
+        osmIds: const ['way/1'],
+      );
+      expect(course.layouts, isEmpty);
+    });
+
+    test('unsinniges Par und Handicap gelten als unbekannt', () {
+      for (final (par, expected) in [('0', null), ('20', null), ('5', 5)]) {
+        final course = parseCourse(
+          {
+            'elements': [
+              boundary,
+              hole({'ref': '1', 'par': par, 'handicap': '99'}),
+            ],
+          },
+          name: 'Test',
+          osmIds: const ['way/1'],
+        );
+        final h = course.layouts.single.holes.single;
+        expect((h.par, h.handicap), (expected, null), reason: 'par=$par');
+      }
+    });
+  });
 }

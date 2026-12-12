@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -57,6 +59,65 @@ void main() {
     await expectLater(s.client.query('q'), throwsA(isA<OverpassException>()));
     expect(s.asked, hasLength(6)); // 3 Runden à 2 Server
     expect(s.waited, [const Duration(seconds: 5), const Duration(seconds: 10)]);
+  });
+
+  group('ohne Internet', () {
+    OverpassClient failing(Object error, List<Duration> waited) =>
+        OverpassClient(
+          client: MockClient((_) async => throw error),
+          servers: const ['https://a.test/api', 'https://b.test/api'],
+          wait: (d) async => waited.add(d),
+        );
+
+    test('kein Server erreichbar: sofort "Keine Verbindung"', () async {
+      final waited = <Duration>[];
+      final client = failing(http.ClientException('offline'), waited);
+      await expectLater(
+        client.query('q'),
+        throwsA(
+          isA<OverpassException>().having(
+            (e) => e.message,
+            'message',
+            OverpassClient.offlineMessage,
+          ),
+        ),
+      );
+      expect(waited, isEmpty); // kein Warten ohne Internet
+    });
+
+    test('Zertifikatsfehler (WLAN mit Anmeldeseite) zählt auch', () async {
+      final client = failing(const HandshakeException('portal'), []);
+      await expectLater(
+        client.query('q'),
+        throwsA(
+          isA<OverpassException>().having(
+            (e) => e.message,
+            'message',
+            OverpassClient.offlineMessage,
+          ),
+        ),
+      );
+    });
+  });
+
+  test('200 mit JSON ohne "elements" zählt als Fehler', () async {
+    final s = setup([http.Response('{}', 200), http.Response(ok, 200)]);
+    await s.client.query('q');
+    expect(s.asked, ['a.test', 'b.test']);
+  });
+
+  test('Server erreichbar, aber nie Daten: Meldung über die Server', () async {
+    final s = setup(List.filled(6, http.Response('busy', 429)));
+    await expectLater(
+      s.client.query('q'),
+      throwsA(
+        isA<OverpassException>().having(
+          (e) => e.message,
+          'message',
+          OverpassClient.serverMessage,
+        ),
+      ),
+    );
   });
 
   test('Abfrage enthält die Umrisse der Anlage', () {

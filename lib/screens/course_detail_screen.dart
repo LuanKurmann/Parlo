@@ -88,6 +88,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   /// offen ist.
   late bool _aerial = widget.aerial;
 
+  static const _unexpected = 'Der Platz konnte nicht geladen werden.';
+
   /// Läuft gerade "Neu laden"? Dann dreht sich ein Kreis im Knopf.
   bool _reloading = false;
 
@@ -104,10 +106,14 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       if (!mounted) return;
       setState(() => _course = course);
     } on OverpassException catch (e) {
-      // `on … catch`: fängt nur diesen Fehlertyp. Andere Fehler (z. B.
-      // Programmierfehler) sollen nicht still verschluckt werden.
+      // `on … catch`: fängt nur diesen Fehlertyp, mit seiner Meldung.
       if (!mounted) return;
       setState(() => _error = e.message);
+    } on Object {
+      // Alles andere (z. B. eine kaputte Datenbankzeile): nicht ewig die
+      // Ladeanzeige drehen lassen, sondern "Nochmals versuchen" anbieten.
+      if (!mounted) return;
+      setState(() => _error = _unexpected);
     }
   }
 
@@ -128,6 +134,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       message = 'Platzdaten aktualisiert.';
     } on OverpassException catch (e) {
       message = '${e.message} Die gespeicherten Daten bleiben.';
+    } on Object {
+      message = '$_unexpected Die gespeicherten Daten bleiben.';
     }
     if (!mounted) return;
     setState(() => _reloading = false);

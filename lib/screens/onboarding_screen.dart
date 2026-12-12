@@ -9,7 +9,14 @@ import '../widgets/speech_bubble.dart';
 
 /// Onboarding beim ersten Start: Begrüssung, Name und Handicap, Kurzanleitung.
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key, required this.onDone});
+  const OnboardingScreen({
+    super.key,
+    required this.onDone,
+    this.initialProfile,
+  });
+
+  /// Beim erneuten Ansehen aus den Einstellungen: das heutige Profil.
+  final Profile? initialProfile;
 
   /// Wird mit dem eingegebenen Profil aufgerufen, wenn man "Zur App" tippt.
   final ValueChanged<Profile> onDone;
@@ -25,11 +32,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// Ein TextEditingController hält den Text eines Eingabefelds.
   /// Er muss in dispose() wieder freigegeben werden.
-  final _name = TextEditingController();
+  late final _name = TextEditingController(
+    text: widget.initialProfile?.name ?? '',
+  );
 
   /// Startwert in der Mitte des Bereichs, damit man schnell überall hinkommt.
-  double _handicap = 36.0;
-  bool _noHandicap = false;
+  late double _handicap = widget.initialProfile?.handicap ?? 36.0;
+  late bool _noHandicap =
+      widget.initialProfile != null && widget.initialProfile!.handicap == null;
 
   @override
   void dispose() {
@@ -44,7 +54,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       setState(() => _page++);
     } else {
       widget.onDone(
-        Profile(name: _name.text, handicap: _noHandicap ? null : _handicap),
+        Profile(
+          name: _name.text.trim(),
+          handicap: _noHandicap ? null : _handicap,
+        ),
       );
     }
   }

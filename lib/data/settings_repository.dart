@@ -20,6 +20,8 @@ class SettingsRepository {
       distanceUnit: row.distanceUnit,
       startWithMap: row.startWithMap,
       aerial: row.aerial,
+      nineHoles: row.nineHoles,
+      animations: row.animations,
     );
   }
 
@@ -33,6 +35,8 @@ class SettingsRepository {
             distanceUnit: settings.distanceUnit,
             startWithMap: Value(settings.startWithMap),
             aerial: Value(settings.aerial),
+            nineHoles: Value(settings.nineHoles),
+            animations: Value(settings.animations),
           ),
         );
   });

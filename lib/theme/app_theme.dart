@@ -84,4 +84,29 @@ abstract final class AppTheme {
     bodyMedium: TextStyle(fontSize: 15, height: 1.4),
     labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
   );
+
+  /// Wie [light], aber neue Bildschirme erscheinen sofort, ohne
+  /// Übergang (Einstellung "Animationen" aus).
+  static ThemeData get motionless => light.copyWith(
+    // Nicht const: Eine for-Schleife in einer Map geht nur zur Laufzeit.
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values) platform: _NoTransition(),
+      },
+    ),
+  );
+}
+
+/// Seitenübergang, der nichts tut: Der neue Bildschirm ist einfach da.
+class _NoTransition extends PageTransitionsBuilder {
+  const _NoTransition();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }

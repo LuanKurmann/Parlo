@@ -8,6 +8,7 @@ import 'data/round_repository.dart';
 import 'data/settings_repository.dart';
 import 'screens/app_shell.dart';
 import 'theme/app_theme.dart';
+import 'widgets/app_motion.dart';
 
 void main() {
   // Die Datenbank wird genau einmal beim Start erzeugt und dann
@@ -24,7 +25,9 @@ void main() {
   );
 }
 
-class ParloApp extends StatelessWidget {
+/// Stateful, weil die Einstellung "Animationen" das Theme und die
+/// MediaQuery der ganzen App betrifft. AppShell meldet sie hierher.
+class ParloApp extends StatefulWidget {
   const ParloApp({
     super.key,
     required this.repository,
@@ -41,17 +44,31 @@ class ParloApp extends StatelessWidget {
   final ClubRepository clubRepository;
 
   @override
+  State<ParloApp> createState() => _ParloAppState();
+}
+
+class _ParloAppState extends State<ParloApp> {
+  bool _animations = true;
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Parlo',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
+      theme: _animations ? AppTheme.light : AppTheme.motionless,
+      // builder legt etwas um alle Bildschirme, auch um die mit
+      // Navigator.push geöffneten (die liegen nicht unter AppShell).
+      builder: (context, child) =>
+          AppMotion(enabled: _animations, child: child!),
       home: AppShell(
-        repository: repository,
-        profileRepository: profileRepository,
-        settingsRepository: settingsRepository,
-        courseRepository: courseRepository,
-        clubRepository: clubRepository,
+        repository: widget.repository,
+        profileRepository: widget.profileRepository,
+        settingsRepository: widget.settingsRepository,
+        courseRepository: widget.courseRepository,
+        clubRepository: widget.clubRepository,
+        onAnimationsChanged: (on) {
+          if (on != _animations) setState(() => _animations = on);
+        },
       ),
     );
   }

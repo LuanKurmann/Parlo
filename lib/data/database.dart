@@ -128,6 +128,12 @@ class AppSettings extends Table {
 
   /// Luftbild statt gezeichneter Karte (seit Version 9).
   BoolColumn get aerial => boolean().withDefault(const Constant(false))();
+
+  /// 9 Löcher vorwählen (seit Version 11).
+  BoolColumn get nineHoles => boolean().withDefault(const Constant(false))();
+
+  /// Animationen an (seit Version 11).
+  BoolColumn get animations => boolean().withDefault(const Constant(true))();
 }
 
 /// Ein aus OpenStreetMap geladener Platz (eine Anlage), damit er nur
@@ -177,7 +183,7 @@ class AppDatabase extends _$AppDatabase {
   /// Version 4: dazu die Tabelle Courses (Plätze aus OpenStreetMap).
   /// Version 5: Runden merken sich Anlage und Platz (course_key, layout_name).
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -217,6 +223,10 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from >= 3 && from < 9) {
         await m.addColumn(appSettings, appSettings.aerial);
+      }
+      if (from >= 3 && from < 11) {
+        await m.addColumn(appSettings, appSettings.nineHoles);
+        await m.addColumn(appSettings, appSettings.animations);
       }
       // Die Tabelle shots gibt es seit Version 6.
       if (from >= 6 && from < 10) {

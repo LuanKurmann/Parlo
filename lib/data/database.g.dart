@@ -2258,12 +2258,44 @@ class $AppSettingsTable extends AppSettings
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _nineHolesMeta = const VerificationMeta(
+    'nineHoles',
+  );
+  @override
+  late final GeneratedColumn<bool> nineHoles = GeneratedColumn<bool>(
+    'nine_holes',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("nine_holes" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _animationsMeta = const VerificationMeta(
+    'animations',
+  );
+  @override
+  late final GeneratedColumn<bool> animations = GeneratedColumn<bool>(
+    'animations',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("animations" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
     distanceUnit,
     startWithMap,
     aerial,
+    nineHoles,
+    animations,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2295,6 +2327,18 @@ class $AppSettingsTable extends AppSettings
         aerial.isAcceptableOrUnknown(data['aerial']!, _aerialMeta),
       );
     }
+    if (data.containsKey('nine_holes')) {
+      context.handle(
+        _nineHolesMeta,
+        nineHoles.isAcceptableOrUnknown(data['nine_holes']!, _nineHolesMeta),
+      );
+    }
+    if (data.containsKey('animations')) {
+      context.handle(
+        _animationsMeta,
+        animations.isAcceptableOrUnknown(data['animations']!, _animationsMeta),
+      );
+    }
     return context;
   }
 
@@ -2322,6 +2366,14 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.bool,
         data['${effectivePrefix}aerial'],
       )!,
+      nineHoles: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}nine_holes'],
+      )!,
+      animations: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}animations'],
+      )!,
     );
   }
 
@@ -2347,11 +2399,19 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
 
   /// Luftbild statt gezeichneter Karte (seit Version 9).
   final bool aerial;
+
+  /// 9 Löcher vorwählen (seit Version 11).
+  final bool nineHoles;
+
+  /// Animationen an (seit Version 11).
+  final bool animations;
   const SettingsRow({
     required this.id,
     required this.distanceUnit,
     required this.startWithMap,
     required this.aerial,
+    required this.nineHoles,
+    required this.animations,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2364,6 +2424,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     }
     map['start_with_map'] = Variable<bool>(startWithMap);
     map['aerial'] = Variable<bool>(aerial);
+    map['nine_holes'] = Variable<bool>(nineHoles);
+    map['animations'] = Variable<bool>(animations);
     return map;
   }
 
@@ -2373,6 +2435,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       distanceUnit: Value(distanceUnit),
       startWithMap: Value(startWithMap),
       aerial: Value(aerial),
+      nineHoles: Value(nineHoles),
+      animations: Value(animations),
     );
   }
 
@@ -2388,6 +2452,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       ),
       startWithMap: serializer.fromJson<bool>(json['startWithMap']),
       aerial: serializer.fromJson<bool>(json['aerial']),
+      nineHoles: serializer.fromJson<bool>(json['nineHoles']),
+      animations: serializer.fromJson<bool>(json['animations']),
     );
   }
   @override
@@ -2400,6 +2466,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       ),
       'startWithMap': serializer.toJson<bool>(startWithMap),
       'aerial': serializer.toJson<bool>(aerial),
+      'nineHoles': serializer.toJson<bool>(nineHoles),
+      'animations': serializer.toJson<bool>(animations),
     };
   }
 
@@ -2408,11 +2476,15 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     DistanceUnit? distanceUnit,
     bool? startWithMap,
     bool? aerial,
+    bool? nineHoles,
+    bool? animations,
   }) => SettingsRow(
     id: id ?? this.id,
     distanceUnit: distanceUnit ?? this.distanceUnit,
     startWithMap: startWithMap ?? this.startWithMap,
     aerial: aerial ?? this.aerial,
+    nineHoles: nineHoles ?? this.nineHoles,
+    animations: animations ?? this.animations,
   );
   SettingsRow copyWithCompanion(AppSettingsCompanion data) {
     return SettingsRow(
@@ -2424,6 +2496,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ? data.startWithMap.value
           : this.startWithMap,
       aerial: data.aerial.present ? data.aerial.value : this.aerial,
+      nineHoles: data.nineHoles.present ? data.nineHoles.value : this.nineHoles,
+      animations: data.animations.present
+          ? data.animations.value
+          : this.animations,
     );
   }
 
@@ -2433,13 +2509,22 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('id: $id, ')
           ..write('distanceUnit: $distanceUnit, ')
           ..write('startWithMap: $startWithMap, ')
-          ..write('aerial: $aerial')
+          ..write('aerial: $aerial, ')
+          ..write('nineHoles: $nineHoles, ')
+          ..write('animations: $animations')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, distanceUnit, startWithMap, aerial);
+  int get hashCode => Object.hash(
+    id,
+    distanceUnit,
+    startWithMap,
+    aerial,
+    nineHoles,
+    animations,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2447,7 +2532,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.id == this.id &&
           other.distanceUnit == this.distanceUnit &&
           other.startWithMap == this.startWithMap &&
-          other.aerial == this.aerial);
+          other.aerial == this.aerial &&
+          other.nineHoles == this.nineHoles &&
+          other.animations == this.animations);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<SettingsRow> {
@@ -2455,29 +2542,39 @@ class AppSettingsCompanion extends UpdateCompanion<SettingsRow> {
   final Value<DistanceUnit> distanceUnit;
   final Value<bool> startWithMap;
   final Value<bool> aerial;
+  final Value<bool> nineHoles;
+  final Value<bool> animations;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
     this.distanceUnit = const Value.absent(),
     this.startWithMap = const Value.absent(),
     this.aerial = const Value.absent(),
+    this.nineHoles = const Value.absent(),
+    this.animations = const Value.absent(),
   });
   AppSettingsCompanion.insert({
     this.id = const Value.absent(),
     required DistanceUnit distanceUnit,
     this.startWithMap = const Value.absent(),
     this.aerial = const Value.absent(),
+    this.nineHoles = const Value.absent(),
+    this.animations = const Value.absent(),
   }) : distanceUnit = Value(distanceUnit);
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
     Expression<String>? distanceUnit,
     Expression<bool>? startWithMap,
     Expression<bool>? aerial,
+    Expression<bool>? nineHoles,
+    Expression<bool>? animations,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (distanceUnit != null) 'distance_unit': distanceUnit,
       if (startWithMap != null) 'start_with_map': startWithMap,
       if (aerial != null) 'aerial': aerial,
+      if (nineHoles != null) 'nine_holes': nineHoles,
+      if (animations != null) 'animations': animations,
     });
   }
 
@@ -2486,12 +2583,16 @@ class AppSettingsCompanion extends UpdateCompanion<SettingsRow> {
     Value<DistanceUnit>? distanceUnit,
     Value<bool>? startWithMap,
     Value<bool>? aerial,
+    Value<bool>? nineHoles,
+    Value<bool>? animations,
   }) {
     return AppSettingsCompanion(
       id: id ?? this.id,
       distanceUnit: distanceUnit ?? this.distanceUnit,
       startWithMap: startWithMap ?? this.startWithMap,
       aerial: aerial ?? this.aerial,
+      nineHoles: nineHoles ?? this.nineHoles,
+      animations: animations ?? this.animations,
     );
   }
 
@@ -2512,6 +2613,12 @@ class AppSettingsCompanion extends UpdateCompanion<SettingsRow> {
     if (aerial.present) {
       map['aerial'] = Variable<bool>(aerial.value);
     }
+    if (nineHoles.present) {
+      map['nine_holes'] = Variable<bool>(nineHoles.value);
+    }
+    if (animations.present) {
+      map['animations'] = Variable<bool>(animations.value);
+    }
     return map;
   }
 
@@ -2521,7 +2628,9 @@ class AppSettingsCompanion extends UpdateCompanion<SettingsRow> {
           ..write('id: $id, ')
           ..write('distanceUnit: $distanceUnit, ')
           ..write('startWithMap: $startWithMap, ')
-          ..write('aerial: $aerial')
+          ..write('aerial: $aerial, ')
+          ..write('nineHoles: $nineHoles, ')
+          ..write('animations: $animations')
           ..write(')'))
         .toString();
   }
@@ -5146,6 +5255,8 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       required DistanceUnit distanceUnit,
       Value<bool> startWithMap,
       Value<bool> aerial,
+      Value<bool> nineHoles,
+      Value<bool> animations,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
@@ -5153,6 +5264,8 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<DistanceUnit> distanceUnit,
       Value<bool> startWithMap,
       Value<bool> aerial,
+      Value<bool> nineHoles,
+      Value<bool> animations,
     });
 
 class $$AppSettingsTableFilterComposer
@@ -5182,6 +5295,16 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<bool> get aerial => $composableBuilder(
     column: $table.aerial,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get nineHoles => $composableBuilder(
+    column: $table.nineHoles,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get animations => $composableBuilder(
+    column: $table.animations,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5214,6 +5337,16 @@ class $$AppSettingsTableOrderingComposer
     column: $table.aerial,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get nineHoles => $composableBuilder(
+    column: $table.nineHoles,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get animations => $composableBuilder(
+    column: $table.animations,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppSettingsTableAnnotationComposer
@@ -5241,6 +5374,14 @@ class $$AppSettingsTableAnnotationComposer
 
   GeneratedColumn<bool> get aerial =>
       $composableBuilder(column: $table.aerial, builder: (column) => column);
+
+  GeneratedColumn<bool> get nineHoles =>
+      $composableBuilder(column: $table.nineHoles, builder: (column) => column);
+
+  GeneratedColumn<bool> get animations => $composableBuilder(
+    column: $table.animations,
+    builder: (column) => column,
+  );
 }
 
 class $$AppSettingsTableTableManager
@@ -5278,11 +5419,15 @@ class $$AppSettingsTableTableManager
                 Value<DistanceUnit> distanceUnit = const Value.absent(),
                 Value<bool> startWithMap = const Value.absent(),
                 Value<bool> aerial = const Value.absent(),
+                Value<bool> nineHoles = const Value.absent(),
+                Value<bool> animations = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
                 distanceUnit: distanceUnit,
                 startWithMap: startWithMap,
                 aerial: aerial,
+                nineHoles: nineHoles,
+                animations: animations,
               ),
           createCompanionCallback:
               ({
@@ -5290,11 +5435,15 @@ class $$AppSettingsTableTableManager
                 required DistanceUnit distanceUnit,
                 Value<bool> startWithMap = const Value.absent(),
                 Value<bool> aerial = const Value.absent(),
+                Value<bool> nineHoles = const Value.absent(),
+                Value<bool> animations = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
                 distanceUnit: distanceUnit,
                 startWithMap: startWithMap,
                 aerial: aerial,
+                nineHoles: nineHoles,
+                animations: animations,
               ),
           withReferenceMapper: (p0) => p0
               .map(

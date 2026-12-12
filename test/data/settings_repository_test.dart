@@ -36,6 +36,10 @@ void main() {
       await repo.save(loaded.copyWith(aerial: true));
       final again = await repo.load();
       expect((again.aerial, again.startWithMap), (true, true));
+      expect((again.nineHoles, again.animations), (false, true));
+      await repo.save(again.copyWith(nineHoles: true, animations: false));
+      final last = await repo.load();
+      expect((last.nineHoles, last.animations), (true, false));
       expect(loaded.distanceUnit, DistanceUnit.meters);
     });
   });
@@ -87,6 +91,8 @@ void main() {
       expect(settings.distanceUnit, DistanceUnit.yards);
       expect(settings.startWithMap, isFalse);
       expect(settings.aerial, isFalse);
+      expect(settings.nineHoles, isFalse);
+      expect(settings.animations, isTrue);
     },
   );
 }

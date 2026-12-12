@@ -20,12 +20,14 @@ class SettingsScreen extends StatefulWidget {
     required this.onChanged,
     required this.profile,
     required this.onProfileChanged,
+    this.onReplayOnboarding,
   });
 
   final Settings settings;
   final ValueChanged<Settings> onChanged;
   final Profile profile;
   final ValueChanged<Profile> onProfileChanged;
+  final VoidCallback? onReplayOnboarding;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -190,7 +192,70 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _update(_settings.copyWith(distanceUnit: unit)),
                     ),
                   ),
+                  _SettingRow(
+                    label: 'Löcher',
+                    child: SegmentedChoice(
+                      options: const [(true, '9'), (false, '18')],
+                      selected: _settings.nineHoles,
+                      onChanged: (nine) =>
+                          _update(_settings.copyWith(nineHoles: nine)),
+                    ),
+                  ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            const Text('APP', style: AppTheme.overline),
+            const SizedBox(height: 10),
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Animationen',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'Bewegung von Pfiff und Übergängen',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      value: _settings.animations,
+                      onChanged: (on) =>
+                          _update(_settings.copyWith(animations: on)),
+                    ),
+                    if (widget.onReplayOnboarding case final replay?)
+                      // Eigener Eintrag für den Bildschirmleser, sonst
+                      // verschmilzt die Zeile mit der ganzen Karte.
+                      MergeSemantics(
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          onTap: replay,
+                          title: const Text(
+                            'Einführung erneut ansehen',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],

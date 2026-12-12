@@ -17,6 +17,7 @@ import 'package:parlo/data/settings_repository.dart';
 import 'package:parlo/models/course_summary.dart';
 import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/profile.dart';
+import 'package:parlo/models/settings.dart';
 import 'package:parlo/models/shot.dart';
 import 'package:parlo/screens/app_shell.dart';
 import 'package:parlo/services/location_service.dart';
@@ -32,11 +33,15 @@ void main() {
   late SettingsRepository settings;
   late FakeLocationService location;
 
+  /// Was AppShell zur Einstellung "Animationen" gemeldet hat.
+  late List<bool> animationReports;
+
   // Jeder Test bekommt eine eigene, leere Datenbank im Arbeitsspeicher.
   // Das Onboarding gilt als erledigt (leeres Profil), damit die Tests
   // direkt auf Home starten. Die Onboarding-Tests löschen es wieder.
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
+    animationReports = [];
     repository = RoundRepository(db);
     profiles = ProfileRepository(db);
     settings = SettingsRepository(db);
@@ -68,6 +73,7 @@ void main() {
             ),
           ),
           today: DateTime(2026, 12, 12),
+          onAnimationsChanged: animationReports.add,
         ),
       ),
     );
@@ -434,6 +440,80 @@ void main() {
     // Nach einem Neustart noch da.
     await restartApp(tester);
     expect(find.text('Hoi Anna.'), findsOneWidget);
+  });
+
+  testWidgets('Einstellung 9 Löcher wählt auf Moossee 1–9 vor', (tester) async {
+    await settings.save(const Settings(nineHoles: true));
+    await pumpApp(tester);
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Golfpark Moossee'));
+    await tester.pumpAndSettle();
+    final start = find.text('Runde hier starten');
+    await tester.scrollUntilVisible(
+      start,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    // Ohne auf "1–9" zu tippen.
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+
+    final paused = await repository.loadPausedRound();
+    expect(paused!.round.holes, hasLength(9));
+  });
+
+  testWidgets('Animationen ausschalten wird gemeldet und gemerkt', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    expect(animationReports, [true]); // beim Laden
+
+    await tester.tap(find.text('Profil'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Einstellungen'));
+    await tester.pumpAndSettle();
+    // ensureVisible statt scrollUntilVisible: Das Namensfeld hat einen
+    // eigenen Scrollbereich, ".last" würde den erwischen.
+    await tester.ensureVisible(find.text('Animationen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Animationen'));
+    await tester.pump();
+    expect(animationReports.last, isFalse);
+
+    await restartApp(tester);
+    expect(animationReports.last, isFalse);
+  });
+
+  testWidgets('Einführung erneut ansehen, mit dem Profil vorausgefüllt', (
+    tester,
+  ) async {
+    await profiles.save(const Profile(name: 'Anna', handicap: 20));
+    await pumpApp(tester);
+    await tester.tap(find.text('Profil'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Einstellungen'));
+    await tester.pumpAndSettle();
+    // ensureVisible statt scrollUntilVisible: Das Namensfeld hat einen
+    // eigenen Scrollbereich, ".last" würde den erwischen.
+    await tester.ensureVisible(find.text('Einführung erneut ansehen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Einführung erneut ansehen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hoi, ich bin Pfiff!'), findsOneWidget);
+    await tester.tap(find.text('Los gehts'));
+    await tester.pumpAndSettle();
+    expect(find.text('20.0'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Anna Muster');
+    await tester.tap(find.text('Weiter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zur App'));
+    await tester.pumpAndSettle();
+
+    // Zurück im Profil (die Einstellungen wurden ersetzt).
+    expect(find.text('Anna Muster'), findsOneWidget);
+    expect(find.text('Einstellungen'), findsNothing);
   });
 
   testWidgets('Standort freigeben zeigt die Entfernung', (tester) async {

@@ -51,6 +51,7 @@ class AppShell extends StatefulWidget {
     required this.courseRepository,
     required this.clubRepository,
     this.tileSource,
+    this.onAnimationsChanged,
     this.locationService,
     this.catalog,
     this.today,
@@ -74,6 +75,10 @@ class AppShell extends StatefulWidget {
   /// Woher die Luftbild-Kacheln kommen. null = swisstopo (Tests setzen
   /// eine Attrappe, damit nichts ins Internet geht).
   final TileSource? tileSource;
+
+  /// Meldet die Einstellung "Animationen" an ParloApp (beim Laden und bei
+  /// jeder Änderung).
+  final ValueChanged<bool>? onAnimationsChanged;
 
   /// Standort. null = echtes GPS.
   final LocationService? locationService;
@@ -167,6 +172,7 @@ class _AppShellState extends State<AppShell> {
       _pausedHole = paused?.holeIndex ?? 0;
       _loading = false;
     });
+    widget.onAnimationsChanged?.call(settings.animations);
     await _checkLocation();
   }
 
@@ -231,6 +237,7 @@ class _AppShellState extends State<AppShell> {
           place: summary.place,
           course: course,
           initialLayout: layoutName,
+          initialSelection: _holeSelection,
           onStart: (layout, selection) =>
               _startOnCourse(summary, course, layout, selection),
           onChooseOther: () {
@@ -421,6 +428,7 @@ class _AppShellState extends State<AppShell> {
         builder: (_) => CourseDetailScreen(
           summary: summary,
           distanceUnit: _settings.distanceUnit,
+          initialSelection: _holeSelection,
           load: () => repo.details(name: summary.name, osmIds: summary.osmIds),
           onSave: (course) => unawaited(repo.save(summary.osmIds, course)),
           onStartRound: (course, layout, selection) =>
@@ -458,9 +466,32 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  /// Vorwahl der Löcher auf 18-Loch-Plätzen, aus der Einstellung.
+  HoleSelection get _holeSelection =>
+      _settings.nineHoles ? HoleSelection.front : HoleSelection.all;
+
   void _saveSettings(Settings settings) {
     setState(() => _settings = settings);
+    widget.onAnimationsChanged?.call(settings.animations);
     unawaited(widget.settingsRepository.save(settings));
+  }
+
+  /// Einführung nochmals zeigen, mit dem heutigen Profil vorausgefüllt.
+  /// Ersetzt den Einstellungs-Bildschirm: Der hätte sonst beim Zurückkehren
+  /// noch den alten Namen im Feld.
+  void _replayOnboarding() {
+    final navigator = Navigator.of(context);
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => OnboardingScreen(
+          initialProfile: _profile,
+          onDone: (profile) {
+            _saveProfile(profile);
+            navigator.pop();
+          },
+        ),
+      ),
+    );
   }
 
   void _openSettings() {
@@ -471,6 +502,7 @@ class _AppShellState extends State<AppShell> {
           onChanged: _saveSettings,
           profile: _profile ?? const Profile(),
           onProfileChanged: _saveProfile,
+          onReplayOnboarding: _replayOnboarding,
         ),
       ),
     );

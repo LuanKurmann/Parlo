@@ -32,9 +32,9 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 
 **Platzdaten:** aus OpenStreetMap (Overpass API). Lizenz ODbL, Quellenangabe „© OpenStreetMap-Mitwirkende“ in der App nötig. Datenqualität je Platz unterschiedlich.
 
-**Reihenfolge (erledigt):** 1. Theme, 2. Datenmodell + Tests, 3. Runde erfassen (Scorecard), 4. Zusammenfassung, 5. Home + Tab-Navigation, 6. lokales Speichern, 7. Runden/Statistik/Profil/XP/Abzeichen, 8. Onboarding + Pfiff, 9. GPS-Karte mit OSM-Daten (Distanz zum Grün, Lochkarte, Schläge, Bag, Schlägerdistanzen und -tipp, Fairway-Erkennung), 10. swisstopo-Luftbild, 11. Strafschläge mit Art und Drop.
+**Reihenfolge (erledigt):** 1. Theme, 2. Datenmodell + Tests, 3. Runde erfassen (Scorecard), 4. Zusammenfassung, 5. Home + Tab-Navigation, 6. lokales Speichern, 7. Runden/Statistik/Profil/XP/Abzeichen, 8. Onboarding + Pfiff, 9. GPS-Karte mit OSM-Daten (Distanz zum Grün, Lochkarte, Schläge, Bag, Schlägerdistanzen und -tipp, Fairway-Erkennung), 10. swisstopo-Luftbild, 11. Strafschläge mit Art und Drop, 12. Einstellungen (Profil, Start mit, Löcher, Animationen, Einführung).
 
-**Offen:** Platzdaten „Neu laden“; restliche Einstellungen (Name/Handicap, 9/18 Löcher, Schalter für die Standardansicht, Animationen).
+**Offen:** Platzdaten „Neu laden“.
 
 ## Befehle
 
@@ -48,7 +48,7 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 
 ## Speichern
 
-Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaVersion` 10). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`, `CourseRepository`, `ClubRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/` und melden Änderungen per Callback an `AppShell`, das speichert.
+Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaVersion` 11). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`, `CourseRepository`, `ClubRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/` und melden Änderungen per Callback an `AppShell`, das speichert.
 
 - Bei Tabellenänderungen `schemaVersion` erhöhen, eine Migration schreiben und einen Migrationstest mit dem alten SQL-Schema (`PRAGMA user_version = N`) ergänzen.
 - `createTable` legt eine Tabelle immer nach dem *heutigen* Bauplan an. Ein späteres `addColumn` auf dieselbe Tabelle nur ausführen, wenn sie vorher schon existierte (sonst „duplicate column“).

@@ -21,6 +21,7 @@ class StartRoundScreen extends StatefulWidget {
     required this.place,
     required this.course,
     required this.initialLayout,
+    this.initialSelection = HoleSelection.all,
     required this.onStart,
     required this.onChooseOther,
   });
@@ -31,6 +32,9 @@ class StartRoundScreen extends StatefulWidget {
 
   /// Name des zuletzt gespielten Platzes der Anlage, z. B. "18 Loch".
   final String? initialLayout;
+
+  /// Vorgewählte Löcher auf 18-Loch-Plätzen (Einstellung "Löcher").
+  final HoleSelection initialSelection;
 
   final void Function(CourseLayout layout, HoleSelection selection) onStart;
   final VoidCallback onChooseOther;
@@ -46,7 +50,7 @@ class _StartRoundScreenState extends State<StartRoundScreen> {
     -1 => 0,
     final i => i,
   };
-  HoleSelection _selection = HoleSelection.all;
+  late HoleSelection _selection = widget.initialSelection;
 
   @override
   Widget build(BuildContext context) {

@@ -18,6 +18,8 @@ class Settings {
     this.distanceUnit = DistanceUnit.meters,
     this.startWithMap = false,
     this.aerial = false,
+    this.nineHoles = false,
+    this.animations = true,
   });
 
   final DistanceUnit distanceUnit;
@@ -29,15 +31,25 @@ class Settings {
   /// Auf der Karte das Luftbild (swisstopo) statt der gezeichneten Karte.
   final bool aerial;
 
+  /// Auf 18-Loch-Plätzen "Löcher 1–9" vorwählen statt alle 18.
+  final bool nineHoles;
+
+  /// Pfiff bewegt sich, Bildschirme gleiten ein. Aus = alles ruhig.
+  final bool animations;
+
   /// Kopie mit geänderten Werten. Settings ist unveränderlich (alle Felder
   /// `final`), deshalb entsteht bei jeder Änderung ein neues Objekt.
   Settings copyWith({
     DistanceUnit? distanceUnit,
     bool? startWithMap,
     bool? aerial,
+    bool? nineHoles,
+    bool? animations,
   }) => Settings(
     distanceUnit: distanceUnit ?? this.distanceUnit,
     startWithMap: startWithMap ?? this.startWithMap,
     aerial: aerial ?? this.aerial,
+    nineHoles: nineHoles ?? this.nineHoles,
+    animations: animations ?? this.animations,
   );
 }

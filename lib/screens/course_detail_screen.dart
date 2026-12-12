@@ -30,6 +30,7 @@ class CourseDetailScreen extends StatefulWidget {
     required this.onSave,
     this.onStartRound,
     this.distanceUnit = DistanceUnit.meters,
+    this.initialSelection = HoleSelection.all,
   });
 
   final CourseSummary summary;
@@ -48,6 +49,9 @@ class CourseDetailScreen extends StatefulWidget {
   onStartRound;
   final DistanceUnit distanceUnit;
 
+  /// Vorgewählte Löcher auf 18-Loch-Plätzen (Einstellung "Löcher").
+  final HoleSelection initialSelection;
+
   @override
   State<CourseDetailScreen> createState() => _CourseDetailScreenState();
 }
@@ -61,7 +65,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   /// Gewählter Platz der Anlage (18 Loch / 9 Loch).
   int _layoutIndex = 0;
 
-  HoleSelection _selection = HoleSelection.all;
+  late HoleSelection _selection = widget.initialSelection;
 
   @override
   void initState() {

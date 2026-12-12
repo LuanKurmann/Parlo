@@ -3,7 +3,6 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../models/penalty.dart';
 import '../models/settings.dart';
-import '../models/shot.dart';
 
 // Diese Datei erzeugt `build_runner` aus den Tabellen unten.
 // Neu erzeugen nach jeder Änderung: dart run build_runner build
@@ -63,8 +62,28 @@ class Shots extends Table {
   RealColumn get fromLon => real()();
   RealColumn get toLat => real()();
   RealColumn get toLon => real()();
-  TextColumn get club => textEnum<Club>().nullable()();
+
+  /// Schlüssel des Schlägers ([Club.key]), z. B. "iron7" oder "custom:3".
+  /// Früher textEnum; in SQLite ist beides einfach TEXT.
+  TextColumn get club => text().nullable()();
   BoolColumn get onGreen => boolean()();
+}
+
+/// Eigene Schläger mit selbst eingetragener Distanz.
+class CustomClubs extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  IntColumn get meters => integer()();
+}
+
+/// Schläger im Bag, in Reihenfolge. Leer = noch nie eingerichtet, dann
+/// gilt der Standard-Bag.
+class BagClubs extends Table {
+  TextColumn get clubKey => text()();
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column> get primaryKey => {clubKey};
 }
 
 class Penalties extends Table {
@@ -118,7 +137,17 @@ class Courses extends Table {
 }
 
 @DriftDatabase(
-  tables: [Rounds, Holes, Penalties, Shots, Profiles, AppSettings, Courses],
+  tables: [
+    Rounds,
+    Holes,
+    Penalties,
+    Shots,
+    Profiles,
+    AppSettings,
+    Courses,
+    CustomClubs,
+    BagClubs,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   /// [executor] ist austauschbar: In der App eine Datei auf dem Gerät,
@@ -135,7 +164,7 @@ class AppDatabase extends _$AppDatabase {
   /// Version 4: dazu die Tabelle Courses (Plätze aus OpenStreetMap).
   /// Version 5: Runden merken sich Anlage und Platz (course_key, layout_name).
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -161,6 +190,10 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 6) {
         await m.createTable(shots);
+      }
+      if (from < 7) {
+        await m.createTable(customClubs);
+        await m.createTable(bagClubs);
       }
     },
     beforeOpen: (details) async {

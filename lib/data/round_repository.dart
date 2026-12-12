@@ -4,6 +4,7 @@ import '../models/hole_score.dart';
 import '../models/geo_point.dart';
 import '../models/penalty.dart';
 import '../models/shot.dart';
+import 'club_repository.dart';
 import '../models/round.dart';
 import 'database.dart';
 
@@ -132,7 +133,7 @@ class RoundRepository {
                 fromLon: shot.from.lon,
                 toLat: shot.to.lat,
                 toLon: shot.to.lon,
-                club: Value(shot.club),
+                club: Value(shot.club?.key),
                 onGreen: shot.onGreen,
               ),
             );
@@ -174,13 +175,17 @@ class RoundRepository {
               ..where((s) => s.holeId.isIn(holeIds))
               ..orderBy([(s) => OrderingTerm.asc(s.position)]))
             .get();
+    final resolveClub = await clubResolver(_db);
     final shotsByHole = <int, List<Shot>>{};
     for (final s in shotRows) {
       (shotsByHole[s.holeId] ??= []).add(
         Shot(
           from: GeoPoint(s.fromLat, s.fromLon),
           to: GeoPoint(s.toLat, s.toLon),
-          club: s.club,
+          club: switch (s.club) {
+            final key? => resolveClub(key),
+            null => null,
+          },
           onGreen: s.onGreen,
         ),
       );

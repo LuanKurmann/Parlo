@@ -1004,7 +1004,7 @@ class _ClubSheet extends StatelessWidget {
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: [for (final c in Club.values) chip(c), chip(null)],
+              children: [for (final c in Club.standard) chip(c), chip(null)],
             ),
           ],
         ),

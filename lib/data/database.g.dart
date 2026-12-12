@@ -1373,15 +1373,15 @@ class $ShotsTable extends Shots with TableInfo<$ShotsTable, PenaltyRow> {
     type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _clubMeta = const VerificationMeta('club');
   @override
-  late final GeneratedColumnWithTypeConverter<Club?, String> club =
-      GeneratedColumn<String>(
-        'club',
-        aliasedName,
-        true,
-        type: DriftSqlType.string,
-        requiredDuringInsert: false,
-      ).withConverter<Club?>($ShotsTable.$converterclubn);
+  late final GeneratedColumn<String> club = GeneratedColumn<String>(
+    'club',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _onGreenMeta = const VerificationMeta(
     'onGreen',
   );
@@ -1471,6 +1471,12 @@ class $ShotsTable extends Shots with TableInfo<$ShotsTable, PenaltyRow> {
     } else if (isInserting) {
       context.missing(_toLonMeta);
     }
+    if (data.containsKey('club')) {
+      context.handle(
+        _clubMeta,
+        club.isAcceptableOrUnknown(data['club']!, _clubMeta),
+      );
+    }
     if (data.containsKey('on_green')) {
       context.handle(
         _onGreenMeta,
@@ -1516,11 +1522,9 @@ class $ShotsTable extends Shots with TableInfo<$ShotsTable, PenaltyRow> {
         DriftSqlType.double,
         data['${effectivePrefix}to_lon'],
       )!,
-      club: $ShotsTable.$converterclubn.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}club'],
-        ),
+      club: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}club'],
       ),
       onGreen: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
@@ -1533,11 +1537,6 @@ class $ShotsTable extends Shots with TableInfo<$ShotsTable, PenaltyRow> {
   $ShotsTable createAlias(String alias) {
     return $ShotsTable(attachedDatabase, alias);
   }
-
-  static JsonTypeConverter2<Club, String, String> $converterclub =
-      const EnumNameConverter<Club>(Club.values);
-  static JsonTypeConverter2<Club?, String?, String?> $converterclubn =
-      JsonTypeConverter2.asNullable($converterclub);
 }
 
 class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
@@ -1548,7 +1547,10 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
   final double fromLon;
   final double toLat;
   final double toLon;
-  final Club? club;
+
+  /// Schlüssel des Schlägers ([Club.key]), z. B. "iron7" oder "custom:3".
+  /// Früher textEnum; in SQLite ist beides einfach TEXT.
+  final String? club;
   final bool onGreen;
   const PenaltyRow({
     required this.id,
@@ -1572,7 +1574,7 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
     map['to_lat'] = Variable<double>(toLat);
     map['to_lon'] = Variable<double>(toLon);
     if (!nullToAbsent || club != null) {
-      map['club'] = Variable<String>($ShotsTable.$converterclubn.toSql(club));
+      map['club'] = Variable<String>(club);
     }
     map['on_green'] = Variable<bool>(onGreen);
     return map;
@@ -1605,9 +1607,7 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
       fromLon: serializer.fromJson<double>(json['fromLon']),
       toLat: serializer.fromJson<double>(json['toLat']),
       toLon: serializer.fromJson<double>(json['toLon']),
-      club: $ShotsTable.$converterclubn.fromJson(
-        serializer.fromJson<String?>(json['club']),
-      ),
+      club: serializer.fromJson<String?>(json['club']),
       onGreen: serializer.fromJson<bool>(json['onGreen']),
     );
   }
@@ -1622,9 +1622,7 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
       'fromLon': serializer.toJson<double>(fromLon),
       'toLat': serializer.toJson<double>(toLat),
       'toLon': serializer.toJson<double>(toLon),
-      'club': serializer.toJson<String?>(
-        $ShotsTable.$converterclubn.toJson(club),
-      ),
+      'club': serializer.toJson<String?>(club),
       'onGreen': serializer.toJson<bool>(onGreen),
     };
   }
@@ -1637,7 +1635,7 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
     double? fromLon,
     double? toLat,
     double? toLon,
-    Value<Club?> club = const Value.absent(),
+    Value<String?> club = const Value.absent(),
     bool? onGreen,
   }) => PenaltyRow(
     id: id ?? this.id,
@@ -1715,7 +1713,7 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
   final Value<double> fromLon;
   final Value<double> toLat;
   final Value<double> toLon;
-  final Value<Club?> club;
+  final Value<String?> club;
   final Value<bool> onGreen;
   const ShotsCompanion({
     this.id = const Value.absent(),
@@ -1777,7 +1775,7 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
     Value<double>? fromLon,
     Value<double>? toLat,
     Value<double>? toLon,
-    Value<Club?>? club,
+    Value<String?>? club,
     Value<bool>? onGreen,
   }) {
     return ShotsCompanion(
@@ -1818,9 +1816,7 @@ class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
       map['to_lon'] = Variable<double>(toLon.value);
     }
     if (club.present) {
-      map['club'] = Variable<String>(
-        $ShotsTable.$converterclubn.toSql(club.value),
-      );
+      map['club'] = Variable<String>(club.value);
     }
     if (onGreen.present) {
       map['on_green'] = Variable<bool>(onGreen.value);
@@ -2657,6 +2653,468 @@ class CoursesCompanion extends UpdateCompanion<CourseRow> {
   }
 }
 
+class $CustomClubsTable extends CustomClubs
+    with TableInfo<$CustomClubsTable, CustomClub> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomClubsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _metersMeta = const VerificationMeta('meters');
+  @override
+  late final GeneratedColumn<int> meters = GeneratedColumn<int>(
+    'meters',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, meters];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'custom_clubs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomClub> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('meters')) {
+      context.handle(
+        _metersMeta,
+        meters.isAcceptableOrUnknown(data['meters']!, _metersMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_metersMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomClub map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomClub(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      meters: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}meters'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomClubsTable createAlias(String alias) {
+    return $CustomClubsTable(attachedDatabase, alias);
+  }
+}
+
+class CustomClub extends DataClass implements Insertable<CustomClub> {
+  final int id;
+  final String name;
+  final int meters;
+  const CustomClub({
+    required this.id,
+    required this.name,
+    required this.meters,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['meters'] = Variable<int>(meters);
+    return map;
+  }
+
+  CustomClubsCompanion toCompanion(bool nullToAbsent) {
+    return CustomClubsCompanion(
+      id: Value(id),
+      name: Value(name),
+      meters: Value(meters),
+    );
+  }
+
+  factory CustomClub.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomClub(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      meters: serializer.fromJson<int>(json['meters']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'meters': serializer.toJson<int>(meters),
+    };
+  }
+
+  CustomClub copyWith({int? id, String? name, int? meters}) => CustomClub(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    meters: meters ?? this.meters,
+  );
+  CustomClub copyWithCompanion(CustomClubsCompanion data) {
+    return CustomClub(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      meters: data.meters.present ? data.meters.value : this.meters,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomClub(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('meters: $meters')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, meters);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomClub &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.meters == this.meters);
+}
+
+class CustomClubsCompanion extends UpdateCompanion<CustomClub> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<int> meters;
+  const CustomClubsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.meters = const Value.absent(),
+  });
+  CustomClubsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required int meters,
+  }) : name = Value(name),
+       meters = Value(meters);
+  static Insertable<CustomClub> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<int>? meters,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (meters != null) 'meters': meters,
+    });
+  }
+
+  CustomClubsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<int>? meters,
+  }) {
+    return CustomClubsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      meters: meters ?? this.meters,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (meters.present) {
+      map['meters'] = Variable<int>(meters.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomClubsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('meters: $meters')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BagClubsTable extends BagClubs with TableInfo<$BagClubsTable, BagClub> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BagClubsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _clubKeyMeta = const VerificationMeta(
+    'clubKey',
+  );
+  @override
+  late final GeneratedColumn<String> clubKey = GeneratedColumn<String>(
+    'club_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [clubKey, position];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bag_clubs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BagClub> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('club_key')) {
+      context.handle(
+        _clubKeyMeta,
+        clubKey.isAcceptableOrUnknown(data['club_key']!, _clubKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_clubKeyMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {clubKey};
+  @override
+  BagClub map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BagClub(
+      clubKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}club_key'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+    );
+  }
+
+  @override
+  $BagClubsTable createAlias(String alias) {
+    return $BagClubsTable(attachedDatabase, alias);
+  }
+}
+
+class BagClub extends DataClass implements Insertable<BagClub> {
+  final String clubKey;
+  final int position;
+  const BagClub({required this.clubKey, required this.position});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['club_key'] = Variable<String>(clubKey);
+    map['position'] = Variable<int>(position);
+    return map;
+  }
+
+  BagClubsCompanion toCompanion(bool nullToAbsent) {
+    return BagClubsCompanion(
+      clubKey: Value(clubKey),
+      position: Value(position),
+    );
+  }
+
+  factory BagClub.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BagClub(
+      clubKey: serializer.fromJson<String>(json['clubKey']),
+      position: serializer.fromJson<int>(json['position']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'clubKey': serializer.toJson<String>(clubKey),
+      'position': serializer.toJson<int>(position),
+    };
+  }
+
+  BagClub copyWith({String? clubKey, int? position}) => BagClub(
+    clubKey: clubKey ?? this.clubKey,
+    position: position ?? this.position,
+  );
+  BagClub copyWithCompanion(BagClubsCompanion data) {
+    return BagClub(
+      clubKey: data.clubKey.present ? data.clubKey.value : this.clubKey,
+      position: data.position.present ? data.position.value : this.position,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BagClub(')
+          ..write('clubKey: $clubKey, ')
+          ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(clubKey, position);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BagClub &&
+          other.clubKey == this.clubKey &&
+          other.position == this.position);
+}
+
+class BagClubsCompanion extends UpdateCompanion<BagClub> {
+  final Value<String> clubKey;
+  final Value<int> position;
+  final Value<int> rowid;
+  const BagClubsCompanion({
+    this.clubKey = const Value.absent(),
+    this.position = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BagClubsCompanion.insert({
+    required String clubKey,
+    required int position,
+    this.rowid = const Value.absent(),
+  }) : clubKey = Value(clubKey),
+       position = Value(position);
+  static Insertable<BagClub> custom({
+    Expression<String>? clubKey,
+    Expression<int>? position,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (clubKey != null) 'club_key': clubKey,
+      if (position != null) 'position': position,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BagClubsCompanion copyWith({
+    Value<String>? clubKey,
+    Value<int>? position,
+    Value<int>? rowid,
+  }) {
+    return BagClubsCompanion(
+      clubKey: clubKey ?? this.clubKey,
+      position: position ?? this.position,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (clubKey.present) {
+      map['club_key'] = Variable<String>(clubKey.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BagClubsCompanion(')
+          ..write('clubKey: $clubKey, ')
+          ..write('position: $position, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2667,6 +3125,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ProfilesTable profiles = $ProfilesTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final $CoursesTable courses = $CoursesTable(this);
+  late final $CustomClubsTable customClubs = $CustomClubsTable(this);
+  late final $BagClubsTable bagClubs = $BagClubsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2679,6 +3139,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     profiles,
     appSettings,
     courses,
+    customClubs,
+    bagClubs,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3887,7 +4349,7 @@ typedef $$ShotsTableCreateCompanionBuilder = ShotsCompanion Function({
   required double fromLon,
   required double toLat,
   required double toLon,
-  Value<Club?> club,
+  Value<String?> club,
   required bool onGreen,
 });
 typedef $$ShotsTableUpdateCompanionBuilder = ShotsCompanion Function({
@@ -3898,7 +4360,7 @@ typedef $$ShotsTableUpdateCompanionBuilder = ShotsCompanion Function({
   Value<double> fromLon,
   Value<double> toLat,
   Value<double> toLon,
-  Value<Club?> club,
+  Value<String?> club,
   Value<bool> onGreen,
 });
 
@@ -3962,11 +4424,10 @@ class $$ShotsTableFilterComposer extends Composer<_$AppDatabase, $ShotsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<Club?, Club, String> get club =>
-      $composableBuilder(
-        column: $table.club,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnFilters<String> get club => $composableBuilder(
+    column: $table.club,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<bool> get onGreen => $composableBuilder(
     column: $table.onGreen,
@@ -4097,7 +4558,7 @@ class $$ShotsTableAnnotationComposer
   GeneratedColumn<double> get toLon =>
       $composableBuilder(column: $table.toLon, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<Club?, String> get club =>
+  GeneratedColumn<String> get club =>
       $composableBuilder(column: $table.club, builder: (column) => column);
 
   GeneratedColumn<bool> get onGreen =>
@@ -4162,7 +4623,7 @@ class $$ShotsTableTableManager
                 Value<double> fromLon = const Value.absent(),
                 Value<double> toLat = const Value.absent(),
                 Value<double> toLon = const Value.absent(),
-                Value<Club?> club = const Value.absent(),
+                Value<String?> club = const Value.absent(),
                 Value<bool> onGreen = const Value.absent(),
               }) => ShotsCompanion(
                 id: id,
@@ -4184,7 +4645,7 @@ class $$ShotsTableTableManager
                 required double fromLon,
                 required double toLat,
                 required double toLon,
-                Value<Club?> club = const Value.absent(),
+                Value<String?> club = const Value.absent(),
                 required bool onGreen,
               }) => ShotsCompanion.insert(
                 id: id,
@@ -4755,6 +5216,305 @@ typedef $$CoursesTableProcessedTableManager =
       CourseRow,
       PrefetchHooks Function()
     >;
+typedef $$CustomClubsTableCreateCompanionBuilder =
+    CustomClubsCompanion Function({
+      Value<int> id,
+      required String name,
+      required int meters,
+    });
+typedef $$CustomClubsTableUpdateCompanionBuilder =
+    CustomClubsCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<int> meters,
+    });
+
+class $$CustomClubsTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomClubsTable> {
+  $$CustomClubsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get meters => $composableBuilder(
+    column: $table.meters,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CustomClubsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomClubsTable> {
+  $$CustomClubsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get meters => $composableBuilder(
+    column: $table.meters,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CustomClubsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomClubsTable> {
+  $$CustomClubsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get meters =>
+      $composableBuilder(column: $table.meters, builder: (column) => column);
+}
+
+class $$CustomClubsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CustomClubsTable,
+          CustomClub,
+          $$CustomClubsTableFilterComposer,
+          $$CustomClubsTableOrderingComposer,
+          $$CustomClubsTableAnnotationComposer,
+          $$CustomClubsTableCreateCompanionBuilder,
+          $$CustomClubsTableUpdateCompanionBuilder,
+          (
+            CustomClub,
+            BaseReferences<_$AppDatabase, $CustomClubsTable, CustomClub>,
+          ),
+          CustomClub,
+          PrefetchHooks Function()
+        > {
+  $$CustomClubsTableTableManager(_$AppDatabase db, $CustomClubsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomClubsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomClubsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomClubsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<int> meters = const Value.absent(),
+          }) => CustomClubsCompanion(id: id, name: name, meters: meters),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String name,
+            required int meters,
+          }) => CustomClubsCompanion.insert(id: id, name: name, meters: meters),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CustomClubsTable, CustomClub>(table),
+                  BaseReferences<_$AppDatabase, $CustomClubsTable, CustomClub>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CustomClubsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CustomClubsTable,
+      CustomClub,
+      $$CustomClubsTableFilterComposer,
+      $$CustomClubsTableOrderingComposer,
+      $$CustomClubsTableAnnotationComposer,
+      $$CustomClubsTableCreateCompanionBuilder,
+      $$CustomClubsTableUpdateCompanionBuilder,
+      (
+        CustomClub,
+        BaseReferences<_$AppDatabase, $CustomClubsTable, CustomClub>,
+      ),
+      CustomClub,
+      PrefetchHooks Function()
+    >;
+typedef $$BagClubsTableCreateCompanionBuilder = BagClubsCompanion Function({
+  required String clubKey,
+  required int position,
+  Value<int> rowid,
+});
+typedef $$BagClubsTableUpdateCompanionBuilder = BagClubsCompanion Function({
+  Value<String> clubKey,
+  Value<int> position,
+  Value<int> rowid,
+});
+
+class $$BagClubsTableFilterComposer
+    extends Composer<_$AppDatabase, $BagClubsTable> {
+  $$BagClubsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get clubKey => $composableBuilder(
+    column: $table.clubKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BagClubsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BagClubsTable> {
+  $$BagClubsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get clubKey => $composableBuilder(
+    column: $table.clubKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BagClubsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BagClubsTable> {
+  $$BagClubsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get clubKey =>
+      $composableBuilder(column: $table.clubKey, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+}
+
+class $$BagClubsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BagClubsTable,
+          BagClub,
+          $$BagClubsTableFilterComposer,
+          $$BagClubsTableOrderingComposer,
+          $$BagClubsTableAnnotationComposer,
+          $$BagClubsTableCreateCompanionBuilder,
+          $$BagClubsTableUpdateCompanionBuilder,
+          (BagClub, BaseReferences<_$AppDatabase, $BagClubsTable, BagClub>),
+          BagClub,
+          PrefetchHooks Function()
+        > {
+  $$BagClubsTableTableManager(_$AppDatabase db, $BagClubsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BagClubsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BagClubsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BagClubsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> clubKey = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BagClubsCompanion(
+                clubKey: clubKey,
+                position: position,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String clubKey,
+                required int position,
+                Value<int> rowid = const Value.absent(),
+              }) => BagClubsCompanion.insert(
+                clubKey: clubKey,
+                position: position,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BagClubsTable, BagClub>(table),
+                  BaseReferences<_$AppDatabase, $BagClubsTable, BagClub>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BagClubsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BagClubsTable,
+      BagClub,
+      $$BagClubsTableFilterComposer,
+      $$BagClubsTableOrderingComposer,
+      $$BagClubsTableAnnotationComposer,
+      $$BagClubsTableCreateCompanionBuilder,
+      $$BagClubsTableUpdateCompanionBuilder,
+      (BagClub, BaseReferences<_$AppDatabase, $BagClubsTable, BagClub>),
+      BagClub,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4773,4 +5533,8 @@ class $AppDatabaseManager {
       $$AppSettingsTableTableManager(_db, _db.appSettings);
   $$CoursesTableTableManager get courses =>
       $$CoursesTableTableManager(_db, _db.courses);
+  $$CustomClubsTableTableManager get customClubs =>
+      $$CustomClubsTableTableManager(_db, _db.customClubs);
+  $$BagClubsTableTableManager get bagClubs =>
+      $$BagClubsTableTableManager(_db, _db.bagClubs);
 }

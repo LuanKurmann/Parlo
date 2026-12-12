@@ -17,6 +17,7 @@ void main() {
           round: DemoCourse.newRound(holeCount: holes),
           onFinish: finished.add,
           onPause: (_, _) {},
+          onChanged: (_, _) {},
         ),
       ),
     );
@@ -86,6 +87,7 @@ void main() {
           round: DemoCourse.newRound(),
           onFinish: (_) {},
           onPause: (round, hole) => paused = (round, hole),
+          onChanged: (_, _) {},
         ),
       ),
     );
@@ -111,10 +113,39 @@ void main() {
           initialHoleIndex: 4,
           onFinish: (_) {},
           onPause: (_, _) {},
+          onChanged: (_, _) {},
         ),
       ),
     );
 
     expect(find.text('Loch 5'), findsOneWidget);
+  });
+
+  testWidgets('meldet jede Änderung, aber nicht ohne Änderung', (tester) async {
+    final changes = <(int strokes, int hole)>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: RoundScreen(
+          round: DemoCourse.newRound(),
+          onFinish: (_) {},
+          onPause: (_, _) {},
+          onChanged: (round, hole) =>
+              changes.add((round.holes[hole].strokes, hole)),
+        ),
+      ),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Schlag mehr'));
+    await tester.pump();
+    await tester.tap(find.text('Nächstes Loch'));
+    await tester.pump();
+    // Keine Strafschläge da: "−" ändert nichts und wird nicht gemeldet.
+    await tester.tap(find.bySemanticsLabel('Strafschläge weniger'));
+    await tester.pump();
+    await tester.tap(find.text('Zurück'));
+    await tester.pump();
+
+    expect(changes, [(5, 0), (3, 1), (5, 0)]);
   });
 }

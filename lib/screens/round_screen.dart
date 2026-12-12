@@ -17,6 +17,7 @@ class RoundScreen extends StatefulWidget {
     required this.round,
     required this.onFinish,
     required this.onPause,
+    required this.onChanged,
     this.initialHoleIndex = 0,
   });
 
@@ -33,6 +34,11 @@ class RoundScreen extends StatefulWidget {
   /// aufgerufen, damit die Runde später fortgesetzt werden kann.
   final void Function(Round round, int holeIndex) onPause;
 
+  /// Wird nach jeder Änderung aufgerufen (Schläge, Putts, Loch gewechselt).
+  /// So kann die Runde laufend gespeichert werden und geht nicht verloren,
+  /// wenn das Handy die App im Hintergrund beendet.
+  final void Function(Round round, int holeIndex) onChanged;
+
   @override
   State<RoundScreen> createState() => _RoundScreenState();
 }
@@ -48,9 +54,15 @@ class _RoundScreenState extends State<RoundScreen> {
   /// Ändert das aktuelle Loch. `setState` sagt Flutter: "Daten haben sich
   /// geändert, bitte build() nochmal aufrufen und neu zeichnen."
   void _updateHole(HoleScore Function(HoleScore hole) change) {
+    final updated = change(_hole);
+    // Gibt die Methode dasselbe Objekt zurück (z. B. "−" bei den
+    // Strafschlägen, wenn es keine gibt), hat sich nichts geändert, und wir
+    // müssen weder neu zeichnen noch speichern.
+    if (identical(updated, _hole)) return;
     setState(() {
-      _round = _round.updateHole(_holeIndex, change(_hole));
+      _round = _round.updateHole(_holeIndex, updated);
     });
+    _notifyChanged();
   }
 
   void _next() {
@@ -58,10 +70,16 @@ class _RoundScreenState extends State<RoundScreen> {
       widget.onFinish(_round);
     } else {
       setState(() => _holeIndex++);
+      _notifyChanged();
     }
   }
 
-  void _previous() => setState(() => _holeIndex--);
+  void _previous() {
+    setState(() => _holeIndex--);
+    _notifyChanged();
+  }
+
+  void _notifyChanged() => widget.onChanged(_round, _holeIndex);
 
   void _pause() => widget.onPause(_round, _holeIndex);
 

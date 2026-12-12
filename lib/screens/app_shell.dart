@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/demo_course.dart';
+import '../data/round_repository.dart';
 import '../models/round.dart';
 import '../theme/app_colors.dart';
 import 'home_screen.dart';
@@ -15,7 +18,10 @@ import 'summary_screen.dart';
 /// "State nach oben heben" (lifting state up): Der gemeinsame Zustand wohnt
 /// beim nächsten gemeinsamen Eltern-Widget und wird nach unten weitergegeben.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.today});
+  const AppShell({super.key, required this.repository, this.today});
+
+  /// Speichert und lädt Runden (Datenbank).
+  final RoundRepository repository;
 
   /// Nur für Tests: festes "heute" statt der aktuellen Zeit.
   final DateTime? today;
@@ -29,15 +35,41 @@ class _AppShellState extends State<AppShell> {
 
   int _tab = _home;
 
-  /// Gespielte Runden, neueste zuerst. Noch nur im Speicher:
-  /// Beim Schliessen der App sind sie weg (Speichern kommt in Schritt 6).
-  final List<Round> _rounds = [];
+  /// true, bis die Runden aus der Datenbank geladen sind.
+  bool _loading = true;
+
+  /// Gespielte Runden, neueste zuerst. Eine Kopie der Datenbank im Speicher,
+  /// damit die Bildschirme nicht bei jedem Zeichnen neu laden müssen.
+  List<Round> _rounds = [];
 
   /// Pausierte Runde und auf welchem Loch sie steht (null = keine).
   Round? _pausedRound;
   int _pausedHole = 0;
 
   DateTime get _now => widget.today ?? DateTime.now();
+
+  RoundRepository get _repo => widget.repository;
+
+  /// initState läuft genau einmal, wenn das Widget entsteht.
+  /// Hier starten wir das Laden. initState selbst darf nicht `async` sein,
+  /// deshalb steckt das Laden in einer eigenen Methode.
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final rounds = await _repo.loadFinishedRounds();
+    final paused = await _repo.loadPausedRound();
+    if (!mounted) return;
+    setState(() {
+      _rounds = rounds;
+      _pausedRound = paused?.round;
+      _pausedHole = paused?.holeIndex ?? 0;
+      _loading = false;
+    });
+  }
 
   void _selectTab(int index) => setState(() => _tab = index);
 
@@ -48,6 +80,8 @@ class _AppShellState extends State<AppShell> {
       // Nach einem `await` kann der Bildschirm schon weg sein. `mounted`
       // prüft, ob dieses Widget noch angezeigt wird.
       if (!discard || !mounted) return;
+      setState(() => _pausedRound = null);
+      unawaited(_repo.clearPausedRound());
     }
     _openRound(DemoCourse.newRound(date: _now), 0);
   }
@@ -64,18 +98,19 @@ class _AppShellState extends State<AppShell> {
         builder: (_) => RoundScreen(
           round: round,
           initialHoleIndex: holeIndex,
+          // Jede Änderung sofort als "pausierte Runde" speichern. Wird die
+          // App unerwartet beendet, kann man beim nächsten Start fortsetzen.
+          onChanged: _keepPaused,
           onPause: (round, holeIndex) {
-            setState(() {
-              _pausedRound = round;
-              _pausedHole = holeIndex;
-            });
+            _keepPaused(round, holeIndex);
             navigator.pop();
           },
           onFinish: (round) {
             setState(() {
-              _rounds.insert(0, round);
+              _rounds = [round, ..._rounds];
               _pausedRound = null;
             });
+            unawaited(_repo.saveFinishedRound(round));
             navigator.pushReplacement(
               MaterialPageRoute<void>(
                 builder: (_) =>
@@ -86,6 +121,19 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
     );
+  }
+
+  /// Merkt sich die laufende Runde im Speicher und in der Datenbank.
+  void _keepPaused(Round round, int holeIndex) {
+    setState(() {
+      _pausedRound = round;
+      _pausedHole = holeIndex;
+    });
+    // Speichern läuft im Hintergrund weiter. `unawaited` sagt bewusst:
+    // Wir warten nicht darauf, die Oberfläche reagiert sofort.
+    // Drift führt die Speichervorgänge der Reihe nach aus, deshalb gewinnt
+    // immer der neueste Stand.
+    unawaited(_repo.savePausedRound(round, holeIndex));
   }
 
   /// Dialog "Pausierte Runde verwerfen?". Gibt true zurück bei "Verwerfen".
@@ -116,6 +164,10 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
     return Scaffold(
       // Inhalt läuft hinter der schwebenden Tab-Leiste weiter.
       extendBody: true,

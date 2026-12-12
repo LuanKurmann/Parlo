@@ -1,16 +1,37 @@
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parlo/data/database.dart';
+import 'package:parlo/data/round_repository.dart';
 import 'package:parlo/screens/app_shell.dart';
 import 'package:parlo/theme/app_theme.dart';
 
 void main() {
+  late RoundRepository repository;
+
+  // Jeder Test bekommt eine eigene, leere Datenbank im Arbeitsspeicher.
+  setUp(() {
+    final db = AppDatabase(NativeDatabase.memory());
+    repository = RoundRepository(db);
+    addTearDown(db.close);
+  });
+
   Future<void> pumpApp(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: AppShell(today: DateTime(2026, 12, 12)),
+        home: AppShell(repository: repository, today: DateTime(2026, 12, 12)),
       ),
     );
+    // Warten, bis die Runden aus der Datenbank geladen sind.
+    await tester.pumpAndSettle();
+  }
+
+  /// Simuliert einen Neustart: App komplett entfernen und neu aufbauen,
+  /// mit derselben Datenbank.
+  Future<void> restartApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester);
   }
 
   testWidgets('startet auf Home', (tester) async {
@@ -151,5 +172,71 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Deine Runde läuft noch: Loch 2 von 9.'), findsOneWidget);
+  });
+
+  testWidgets('fertige Runde ist nach einem Neustart noch da', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(find.text('Nächstes Loch'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Runde beenden'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fertig'));
+    await tester.pumpAndSettle();
+
+    await restartApp(tester);
+
+    expect(find.text('Golfclub Sonnenberg'), findsOneWidget);
+    expect(find.text('Heute · 9 Loch'), findsOneWidget);
+  });
+
+  testWidgets('pausierte Runde ist nach einem Neustart noch da', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nächstes Loch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nächstes Loch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Schlag mehr'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Runde pausieren'));
+    await tester.pumpAndSettle();
+
+    await restartApp(tester);
+
+    expect(find.text('Deine Runde läuft noch: Loch 3 von 9.'), findsOneWidget);
+    await tester.tap(find.text('Runde fortsetzen  →'));
+    await tester.pumpAndSettle();
+    expect(find.text('Loch 3'), findsOneWidget);
+    expect(find.text('6'), findsOneWidget); // Par 5 + 1 Schlag
+  });
+
+  testWidgets('laufende Runde ohne Pause überlebt einen Neustart', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nächstes Loch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Schlag mehr'));
+    await tester.pumpAndSettle();
+
+    // Kein × und keine Zurück-Geste: Die App "stürzt einfach ab".
+    await restartApp(tester);
+
+    expect(find.text('Deine Runde läuft noch: Loch 2 von 9.'), findsOneWidget);
+    await tester.tap(find.text('Runde fortsetzen  →'));
+    await tester.pumpAndSettle();
+    expect(find.text('4'), findsOneWidget); // Par 3 + 1
   });
 }

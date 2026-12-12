@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../data/osm/overpass_client.dart';
 import '../models/course.dart';
 import '../models/course_summary.dart';
+import '../models/round_start.dart';
 import '../models/settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -11,6 +12,7 @@ import '../utils/format.dart';
 import '../widgets/app_card.dart';
 import '../widgets/circle_back_button.dart';
 import '../widgets/course_overview.dart';
+import '../widgets/hole_selection_choice.dart';
 import '../widgets/pfiff.dart';
 import '../widgets/segmented_choice.dart';
 import '../widgets/speech_bubble.dart';
@@ -26,6 +28,7 @@ class CourseDetailScreen extends StatefulWidget {
     required this.summary,
     required this.load,
     required this.onSave,
+    this.onStartRound,
     this.distanceUnit = DistanceUnit.meters,
   });
 
@@ -34,6 +37,15 @@ class CourseDetailScreen extends StatefulWidget {
 
   /// Wird nach dem Ergänzen eines Lochs mit dem neuen Stand aufgerufen.
   final ValueChanged<CourseDetails> onSave;
+
+  /// "Runde hier starten": Anlage, gewählter Platz und Löcher.
+  /// null = kein Start-Knopf.
+  final void Function(
+    CourseDetails course,
+    CourseLayout layout,
+    HoleSelection selection,
+  )?
+  onStartRound;
   final DistanceUnit distanceUnit;
 
   @override
@@ -48,6 +60,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
 
   /// Gewählter Platz der Anlage (18 Loch / 9 Loch).
   int _layoutIndex = 0;
+
+  HoleSelection _selection = HoleSelection.all;
 
   @override
   void initState() {
@@ -212,6 +226,31 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           ),
         ),
       ),
+      if (widget.onStartRound case final onStart?) ...[
+        const SizedBox(height: 22),
+        if (layout.isComplete && layout.expectedHoles == 18) ...[
+          HoleSelectionChoice(
+            selected: _selection,
+            onChanged: (s) => setState(() => _selection = s),
+          ),
+          const SizedBox(height: 14),
+        ],
+        FilledButton(
+          // null = ausgegraut: Erst wenn alle Löcher ein Par haben.
+          onPressed: layout.isComplete
+              ? () => onStart(course, layout, _selection)
+              : null,
+          child: const Text('Runde hier starten'),
+        ),
+        if (!layout.isComplete) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'Ergänze zuerst die fehlenden Löcher.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, color: AppColors.textMuted),
+          ),
+        ],
+      ],
     ];
   }
 }

@@ -7,9 +7,20 @@ class Round {
     required this.courseName,
     required this.date,
     required this.holes,
+    this.courseKey,
+    this.layoutName,
   });
 
+  /// Anzeigename, z. B. "Golfpark Moossee · 18 Loch".
   final String courseName;
+
+  /// Welche Anlage aus OSM (wie in CourseRepository.keyFor), z. B.
+  /// "way/164019638,way/335066640". null bei Runden auf dem Demo-Platz.
+  final String? courseKey;
+
+  /// Welcher Platz der Anlage, z. B. "18 Loch". null wie oben.
+  final String? layoutName;
+
   final DateTime date;
   final List<HoleScore> holes;
 
@@ -29,6 +40,8 @@ class Round {
   Round updateHole(int index, HoleScore hole) {
     return Round(
       courseName: courseName,
+      courseKey: courseKey,
+      layoutName: layoutName,
       date: date,
       holes: [...holes]..[index] = hole,
     );

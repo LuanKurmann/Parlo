@@ -67,6 +67,28 @@ class $RoundsTable extends Rounds with TableInfo<$RoundsTable, RoundRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _courseKeyMeta = const VerificationMeta(
+    'courseKey',
+  );
+  @override
+  late final GeneratedColumn<String> courseKey = GeneratedColumn<String>(
+    'course_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _layoutNameMeta = const VerificationMeta(
+    'layoutName',
+  );
+  @override
+  late final GeneratedColumn<String> layoutName = GeneratedColumn<String>(
+    'layout_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -74,6 +96,8 @@ class $RoundsTable extends Rounds with TableInfo<$RoundsTable, RoundRow> {
     date,
     finished,
     currentHole,
+    courseKey,
+    layoutName,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -123,6 +147,18 @@ class $RoundsTable extends Rounds with TableInfo<$RoundsTable, RoundRow> {
         ),
       );
     }
+    if (data.containsKey('course_key')) {
+      context.handle(
+        _courseKeyMeta,
+        courseKey.isAcceptableOrUnknown(data['course_key']!, _courseKeyMeta),
+      );
+    }
+    if (data.containsKey('layout_name')) {
+      context.handle(
+        _layoutNameMeta,
+        layoutName.isAcceptableOrUnknown(data['layout_name']!, _layoutNameMeta),
+      );
+    }
     return context;
   }
 
@@ -152,6 +188,14 @@ class $RoundsTable extends Rounds with TableInfo<$RoundsTable, RoundRow> {
         DriftSqlType.int,
         data['${effectivePrefix}current_hole'],
       )!,
+      courseKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}course_key'],
+      ),
+      layoutName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}layout_name'],
+      ),
     );
   }
 
@@ -169,12 +213,19 @@ class RoundRow extends DataClass implements Insertable<RoundRow> {
 
   /// Aktuelles Loch (ab 0), nur für pausierte Runden wichtig.
   final int currentHole;
+
+  /// Auf welcher OSM-Anlage und welchem Platz gespielt wurde.
+  /// null bei älteren Runden auf dem Demo-Platz.
+  final String? courseKey;
+  final String? layoutName;
   const RoundRow({
     required this.id,
     required this.courseName,
     required this.date,
     required this.finished,
     required this.currentHole,
+    this.courseKey,
+    this.layoutName,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -184,6 +235,12 @@ class RoundRow extends DataClass implements Insertable<RoundRow> {
     map['date'] = Variable<DateTime>(date);
     map['finished'] = Variable<bool>(finished);
     map['current_hole'] = Variable<int>(currentHole);
+    if (!nullToAbsent || courseKey != null) {
+      map['course_key'] = Variable<String>(courseKey);
+    }
+    if (!nullToAbsent || layoutName != null) {
+      map['layout_name'] = Variable<String>(layoutName);
+    }
     return map;
   }
 
@@ -194,6 +251,12 @@ class RoundRow extends DataClass implements Insertable<RoundRow> {
       date: Value(date),
       finished: Value(finished),
       currentHole: Value(currentHole),
+      courseKey: courseKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(courseKey),
+      layoutName: layoutName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(layoutName),
     );
   }
 
@@ -208,6 +271,8 @@ class RoundRow extends DataClass implements Insertable<RoundRow> {
       date: serializer.fromJson<DateTime>(json['date']),
       finished: serializer.fromJson<bool>(json['finished']),
       currentHole: serializer.fromJson<int>(json['currentHole']),
+      courseKey: serializer.fromJson<String?>(json['courseKey']),
+      layoutName: serializer.fromJson<String?>(json['layoutName']),
     );
   }
   @override
@@ -219,6 +284,8 @@ class RoundRow extends DataClass implements Insertable<RoundRow> {
       'date': serializer.toJson<DateTime>(date),
       'finished': serializer.toJson<bool>(finished),
       'currentHole': serializer.toJson<int>(currentHole),
+      'courseKey': serializer.toJson<String?>(courseKey),
+      'layoutName': serializer.toJson<String?>(layoutName),
     };
   }
 
@@ -228,12 +295,16 @@ class RoundRow extends DataClass implements Insertable<RoundRow> {
     DateTime? date,
     bool? finished,
     int? currentHole,
+    Value<String?> courseKey = const Value.absent(),
+    Value<String?> layoutName = const Value.absent(),
   }) => RoundRow(
     id: id ?? this.id,
     courseName: courseName ?? this.courseName,
     date: date ?? this.date,
     finished: finished ?? this.finished,
     currentHole: currentHole ?? this.currentHole,
+    courseKey: courseKey.present ? courseKey.value : this.courseKey,
+    layoutName: layoutName.present ? layoutName.value : this.layoutName,
   );
   RoundRow copyWithCompanion(RoundsCompanion data) {
     return RoundRow(
@@ -246,6 +317,10 @@ class RoundRow extends DataClass implements Insertable<RoundRow> {
       currentHole: data.currentHole.present
           ? data.currentHole.value
           : this.currentHole,
+      courseKey: data.courseKey.present ? data.courseKey.value : this.courseKey,
+      layoutName: data.layoutName.present
+          ? data.layoutName.value
+          : this.layoutName,
     );
   }
 
@@ -256,13 +331,23 @@ class RoundRow extends DataClass implements Insertable<RoundRow> {
           ..write('courseName: $courseName, ')
           ..write('date: $date, ')
           ..write('finished: $finished, ')
-          ..write('currentHole: $currentHole')
+          ..write('currentHole: $currentHole, ')
+          ..write('courseKey: $courseKey, ')
+          ..write('layoutName: $layoutName')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, courseName, date, finished, currentHole);
+  int get hashCode => Object.hash(
+    id,
+    courseName,
+    date,
+    finished,
+    currentHole,
+    courseKey,
+    layoutName,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -271,7 +356,9 @@ class RoundRow extends DataClass implements Insertable<RoundRow> {
           other.courseName == this.courseName &&
           other.date == this.date &&
           other.finished == this.finished &&
-          other.currentHole == this.currentHole);
+          other.currentHole == this.currentHole &&
+          other.courseKey == this.courseKey &&
+          other.layoutName == this.layoutName);
 }
 
 class RoundsCompanion extends UpdateCompanion<RoundRow> {
@@ -280,12 +367,16 @@ class RoundsCompanion extends UpdateCompanion<RoundRow> {
   final Value<DateTime> date;
   final Value<bool> finished;
   final Value<int> currentHole;
+  final Value<String?> courseKey;
+  final Value<String?> layoutName;
   const RoundsCompanion({
     this.id = const Value.absent(),
     this.courseName = const Value.absent(),
     this.date = const Value.absent(),
     this.finished = const Value.absent(),
     this.currentHole = const Value.absent(),
+    this.courseKey = const Value.absent(),
+    this.layoutName = const Value.absent(),
   });
   RoundsCompanion.insert({
     this.id = const Value.absent(),
@@ -293,6 +384,8 @@ class RoundsCompanion extends UpdateCompanion<RoundRow> {
     required DateTime date,
     required bool finished,
     this.currentHole = const Value.absent(),
+    this.courseKey = const Value.absent(),
+    this.layoutName = const Value.absent(),
   }) : courseName = Value(courseName),
        date = Value(date),
        finished = Value(finished);
@@ -302,6 +395,8 @@ class RoundsCompanion extends UpdateCompanion<RoundRow> {
     Expression<DateTime>? date,
     Expression<bool>? finished,
     Expression<int>? currentHole,
+    Expression<String>? courseKey,
+    Expression<String>? layoutName,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -309,6 +404,8 @@ class RoundsCompanion extends UpdateCompanion<RoundRow> {
       if (date != null) 'date': date,
       if (finished != null) 'finished': finished,
       if (currentHole != null) 'current_hole': currentHole,
+      if (courseKey != null) 'course_key': courseKey,
+      if (layoutName != null) 'layout_name': layoutName,
     });
   }
 
@@ -318,6 +415,8 @@ class RoundsCompanion extends UpdateCompanion<RoundRow> {
     Value<DateTime>? date,
     Value<bool>? finished,
     Value<int>? currentHole,
+    Value<String?>? courseKey,
+    Value<String?>? layoutName,
   }) {
     return RoundsCompanion(
       id: id ?? this.id,
@@ -325,6 +424,8 @@ class RoundsCompanion extends UpdateCompanion<RoundRow> {
       date: date ?? this.date,
       finished: finished ?? this.finished,
       currentHole: currentHole ?? this.currentHole,
+      courseKey: courseKey ?? this.courseKey,
+      layoutName: layoutName ?? this.layoutName,
     );
   }
 
@@ -346,6 +447,12 @@ class RoundsCompanion extends UpdateCompanion<RoundRow> {
     if (currentHole.present) {
       map['current_hole'] = Variable<int>(currentHole.value);
     }
+    if (courseKey.present) {
+      map['course_key'] = Variable<String>(courseKey.value);
+    }
+    if (layoutName.present) {
+      map['layout_name'] = Variable<String>(layoutName.value);
+    }
     return map;
   }
 
@@ -356,7 +463,9 @@ class RoundsCompanion extends UpdateCompanion<RoundRow> {
           ..write('courseName: $courseName, ')
           ..write('date: $date, ')
           ..write('finished: $finished, ')
-          ..write('currentHole: $currentHole')
+          ..write('currentHole: $currentHole, ')
+          ..write('courseKey: $courseKey, ')
+          ..write('layoutName: $layoutName')
           ..write(')'))
         .toString();
   }
@@ -2045,6 +2154,8 @@ typedef $$RoundsTableCreateCompanionBuilder = RoundsCompanion Function({
   required DateTime date,
   required bool finished,
   Value<int> currentHole,
+  Value<String?> courseKey,
+  Value<String?> layoutName,
 });
 typedef $$RoundsTableUpdateCompanionBuilder = RoundsCompanion Function({
   Value<int> id,
@@ -2052,6 +2163,8 @@ typedef $$RoundsTableUpdateCompanionBuilder = RoundsCompanion Function({
   Value<DateTime> date,
   Value<bool> finished,
   Value<int> currentHole,
+  Value<String?> courseKey,
+  Value<String?> layoutName,
 });
 
 final class $$RoundsTableReferences
@@ -2109,6 +2222,16 @@ class $$RoundsTableFilterComposer
 
   ColumnFilters<int> get currentHole => $composableBuilder(
     column: $table.currentHole,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get courseKey => $composableBuilder(
+    column: $table.courseKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get layoutName => $composableBuilder(
+    column: $table.layoutName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2171,6 +2294,16 @@ class $$RoundsTableOrderingComposer
     column: $table.currentHole,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get courseKey => $composableBuilder(
+    column: $table.courseKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get layoutName => $composableBuilder(
+    column: $table.layoutName,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RoundsTableAnnotationComposer
@@ -2198,6 +2331,14 @@ class $$RoundsTableAnnotationComposer
 
   GeneratedColumn<int> get currentHole => $composableBuilder(
     column: $table.currentHole,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get courseKey =>
+      $composableBuilder(column: $table.courseKey, builder: (column) => column);
+
+  GeneratedColumn<String> get layoutName => $composableBuilder(
+    column: $table.layoutName,
     builder: (column) => column,
   );
 
@@ -2260,12 +2401,16 @@ class $$RoundsTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<bool> finished = const Value.absent(),
                 Value<int> currentHole = const Value.absent(),
+                Value<String?> courseKey = const Value.absent(),
+                Value<String?> layoutName = const Value.absent(),
               }) => RoundsCompanion(
                 id: id,
                 courseName: courseName,
                 date: date,
                 finished: finished,
                 currentHole: currentHole,
+                courseKey: courseKey,
+                layoutName: layoutName,
               ),
           createCompanionCallback:
               ({
@@ -2274,12 +2419,16 @@ class $$RoundsTableTableManager
                 required DateTime date,
                 required bool finished,
                 Value<int> currentHole = const Value.absent(),
+                Value<String?> courseKey = const Value.absent(),
+                Value<String?> layoutName = const Value.absent(),
               }) => RoundsCompanion.insert(
                 id: id,
                 courseName: courseName,
                 date: date,
                 finished: finished,
                 currentHole: currentHole,
+                courseKey: courseKey,
+                layoutName: layoutName,
               ),
           withReferenceMapper: (p0) => p0
               .map(

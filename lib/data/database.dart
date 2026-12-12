@@ -23,6 +23,11 @@ class Rounds extends Table {
 
   /// Aktuelles Loch (ab 0), nur für pausierte Runden wichtig.
   IntColumn get currentHole => integer().withDefault(const Constant(0))();
+
+  /// Auf welcher OSM-Anlage und welchem Platz gespielt wurde.
+  /// null bei älteren Runden auf dem Demo-Platz.
+  TextColumn get courseKey => text().nullable()();
+  TextColumn get layoutName => text().nullable()();
 }
 
 /// Ein Loch einer Runde.
@@ -113,8 +118,9 @@ class AppDatabase extends _$AppDatabase {
   /// Version 2: dazu die Tabelle Profiles (Name, Handicap).
   /// Version 3: dazu die Tabelle AppSettings (Meter/Yards).
   /// Version 4: dazu die Tabelle Courses (Plätze aus OpenStreetMap).
+  /// Version 5: Runden merken sich Anlage und Platz (course_key, layout_name).
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -131,6 +137,12 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 4) {
         await m.createTable(courses);
+      }
+      if (from < 5) {
+        // Neue Spalten an eine bestehende Tabelle anhängen. Alte Zeilen
+        // bekommen null, deshalb müssen die Spalten nullable sein.
+        await m.addColumn(rounds, rounds.courseKey);
+        await m.addColumn(rounds, rounds.layoutName);
       }
     },
     beforeOpen: (details) async {

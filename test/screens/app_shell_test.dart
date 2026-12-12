@@ -63,6 +63,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Startet eine Runde auf Moossee (18 Loch, Löcher 1–9).
+  /// Beim ersten Mal über den Tab "Plätze" und die Platz-Seite, danach
+  /// über "Wieder auf diesem Platz?".
+  Future<void> startRound(WidgetTester tester) async {
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    final again = find.text('Anderen Platz wählen').evaluate().isNotEmpty;
+    if (!again) {
+      await tester.tap(find.text('Golfpark Moossee'));
+      await tester.pumpAndSettle();
+    }
+    final start = find.text(again ? 'Runde starten' : 'Runde hier starten');
+    // Die Liste baut nur, was nahe am sichtbaren Bereich liegt. Deshalb
+    // schrittweise scrollen, bis der Knopf existiert und sichtbar ist.
+    await tester.scrollUntilVisible(
+      start,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('1–9'));
+    await tester.pump();
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+  }
+
   /// Simuliert einen Neustart: App komplett entfernen und neu aufbauen,
   /// mit derselben Datenbank.
   Future<void> restartApp(WidgetTester tester) async {
@@ -103,9 +128,8 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Runde starten  →'));
-    // pumpAndSettle wartet, bis die Übergangs-Animation fertig ist.
-    await tester.pumpAndSettle();
+    // Erste Runde: Platz über den Tab "Plätze" wählen.
+    await startRound(tester);
     expect(find.text('Loch 1'), findsOneWidget);
 
     // Alle 9 Löcher mit den Startwerten durchspielen.
@@ -120,6 +144,22 @@ void main() {
     await tester.tap(find.text('Fertig'));
     await tester.pumpAndSettle();
     expect(find.text('Hoi.'), findsOneWidget);
+
+    // Zweite Runde: Die App schlägt den letzten Platz vor.
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wieder auf Golfpark Moossee?'), findsOneWidget);
+    expect(find.text('18 Loch'), findsOneWidget);
+
+    // "Anderen Platz wählen" führt zum Tab "Plätze".
+    await tester.scrollUntilVisible(
+      find.text('Anderen Platz wählen'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Anderen Platz wählen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Platz oder Ort suchen'), findsOneWidget);
   });
 
   testWidgets('ohne Runden: Hinweis statt Liste', (tester) async {
@@ -134,8 +174,7 @@ void main() {
   testWidgets('fertige Runde erscheint unter "Letzte Runde"', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Runde starten  →'));
-    await tester.pumpAndSettle();
+    await startRound(tester);
     for (var i = 0; i < 8; i++) {
       await tester.tap(find.text('Nächstes Loch'));
       await tester.pumpAndSettle();
@@ -145,7 +184,7 @@ void main() {
     await tester.tap(find.text('Fertig'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Golfclub Sonnenberg'), findsOneWidget);
+    expect(find.text('Golfpark Moossee · 18 Loch'), findsOneWidget);
     expect(find.text('Heute · 9 Loch'), findsOneWidget);
     expect(find.text('36'), findsOneWidget); // alles Par: 36 Schläge
   });
@@ -153,8 +192,7 @@ void main() {
   testWidgets('pausieren und fortsetzen', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Runde starten  →'));
-    await tester.pumpAndSettle();
+    await startRound(tester);
     await tester.tap(find.text('Nächstes Loch'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Runde pausieren'));
@@ -170,8 +208,7 @@ void main() {
   testWidgets('Neue Runde bei pausierter Runde fragt nach', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Runde starten  →'));
-    await tester.pumpAndSettle();
+    await startRound(tester);
     await tester.tap(find.text('Nächstes Loch'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Runde pausieren'));
@@ -185,12 +222,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Runde fortsetzen  →'), findsOneWidget);
 
-    // Verwerfen: Neue Runde startet auf Loch 1.
+    // Verwerfen: Noch keine fertige Runde auf einem echten Platz, also
+    // geht es zur Platzwahl.
     await tester.tap(find.text('Neue Runde'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Verwerfen'));
     await tester.pumpAndSettle();
-    expect(find.text('Loch 1'), findsOneWidget);
+    expect(find.text('Platz oder Ort suchen'), findsOneWidget);
   });
 
   testWidgets('Zurück-Geste pausiert statt die Runde zu verlieren', (
@@ -198,8 +236,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Runde starten  →'));
-    await tester.pumpAndSettle();
+    await startRound(tester);
     await tester.tap(find.text('Nächstes Loch'));
     await tester.pumpAndSettle();
 
@@ -213,8 +250,7 @@ void main() {
   testWidgets('fertige Runde ist nach einem Neustart noch da', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Runde starten  →'));
-    await tester.pumpAndSettle();
+    await startRound(tester);
     for (var i = 0; i < 8; i++) {
       await tester.tap(find.text('Nächstes Loch'));
       await tester.pumpAndSettle();
@@ -226,7 +262,7 @@ void main() {
 
     await restartApp(tester);
 
-    expect(find.text('Golfclub Sonnenberg'), findsOneWidget);
+    expect(find.text('Golfpark Moossee · 18 Loch'), findsOneWidget);
     expect(find.text('Heute · 9 Loch'), findsOneWidget);
   });
 
@@ -235,8 +271,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Runde starten  →'));
-    await tester.pumpAndSettle();
+    await startRound(tester);
     await tester.tap(find.text('Nächstes Loch'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nächstes Loch'));
@@ -260,8 +295,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Runde starten  →'));
-    await tester.pumpAndSettle();
+    await startRound(tester);
     await tester.tap(find.text('Nächstes Loch'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Schlag mehr'));
@@ -273,7 +307,7 @@ void main() {
     expect(find.text('Deine Runde läuft noch: Loch 2 von 9.'), findsOneWidget);
     await tester.tap(find.text('Runde fortsetzen  →'));
     await tester.pumpAndSettle();
-    expect(find.text('4'), findsOneWidget); // Par 3 + 1
+    expect(find.text('5'), findsOneWidget); // Par 4 + 1
   });
 
   testWidgets('Letzte Runde und "Alle Runden" öffnen die Details', (
@@ -281,8 +315,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Runde starten  →'));
-    await tester.pumpAndSettle();
+    await startRound(tester);
     for (var i = 0; i < 8; i++) {
       await tester.tap(find.text('Nächstes Loch'));
       await tester.pumpAndSettle();
@@ -293,7 +326,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Letzte Runde antippen -> Detail
-    await tester.tap(find.text('Golfclub Sonnenberg'));
+    await tester.tap(find.text('Golfpark Moossee · 18 Loch'));
     await tester.pumpAndSettle();
     expect(find.text('ERGEBNIS'), findsOneWidget);
 
@@ -306,7 +339,7 @@ void main() {
     expect(find.text('Meine Runden'), findsOneWidget);
     expect(find.text('1 RUNDE'), findsOneWidget);
 
-    await tester.tap(find.text('Golfclub Sonnenberg'));
+    await tester.tap(find.text('Golfpark Moossee · 18 Loch'));
     await tester.pumpAndSettle();
     expect(find.text('ERGEBNIS'), findsOneWidget);
   });
@@ -316,9 +349,8 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Runde starten  →'));
-    await tester.pumpAndSettle();
-    expect(find.text('Par 4 · 342 m'), findsOneWidget);
+    await startRound(tester);
+    expect(find.text('Par 4 · 321 m'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Runde pausieren'));
     await tester.pumpAndSettle();
 
@@ -335,7 +367,7 @@ void main() {
     await restartApp(tester);
     await tester.tap(find.text('Runde fortsetzen  →'));
     await tester.pumpAndSettle();
-    expect(find.text('Par 4 · 374 yd'), findsOneWidget);
+    expect(find.text('Par 4 · 351 yd'), findsOneWidget); // 321 / 0.9144
   });
 
   testWidgets('Platz öffnen lädt die Details aus OSM', (tester) async {
@@ -364,8 +396,7 @@ void main() {
 
     await tester.tap(find.text('Home'));
     await tester.pump();
-    await tester.tap(find.text('Runde starten  →'));
-    await tester.pumpAndSettle();
+    await startRound(tester);
     for (var i = 0; i < 8; i++) {
       await tester.tap(find.text('Nächstes Loch'));
       await tester.pumpAndSettle();

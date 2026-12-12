@@ -87,6 +87,8 @@ class RoundRepository {
             date: round.date,
             finished: finished,
             currentHole: Value(currentHole),
+            courseKey: Value(round.courseKey),
+            layoutName: Value(round.layoutName),
           ),
         );
 
@@ -167,6 +169,8 @@ class RoundRepository {
       for (final r in rows)
         Round(
           courseName: r.courseName,
+          courseKey: r.courseKey,
+          layoutName: r.layoutName,
           date: r.date,
           holes: holesByRound[r.id] ?? const [],
         ),

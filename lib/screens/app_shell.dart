@@ -4,14 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../data/course_catalog.dart';
 import '../data/course_repository.dart';
-import '../data/demo_course.dart';
 import '../data/profile_repository.dart';
 import '../data/round_repository.dart';
 import '../data/settings_repository.dart';
+import '../models/course.dart';
 import '../models/course_summary.dart';
 import '../models/profile.dart';
 import '../models/progress.dart';
 import '../models/round.dart';
+import '../models/round_start.dart';
 import '../models/settings.dart';
 import '../theme/app_colors.dart';
 import 'course_detail_screen.dart';
@@ -23,6 +24,7 @@ import 'round_detail_screen.dart';
 import 'round_screen.dart';
 import 'rounds_screen.dart';
 import 'settings_screen.dart';
+import 'start_round_screen.dart';
 import 'stats_screen.dart';
 import 'summary_screen.dart';
 
@@ -66,7 +68,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  static const _homeTab = 0, _statsTab = 2, _profileTab = 3;
+  static const _homeTab = 0, _coursesTab = 1, _statsTab = 2, _profileTab = 3;
 
   int _tab = _homeTab;
 
@@ -127,17 +129,94 @@ class _AppShellState extends State<AppShell> {
 
   void _selectTab(int index) => setState(() => _tab = index);
 
-  /// "Neue Runde": Gibt es eine pausierte Runde, erst nachfragen.
+  /// "Neue Runde" auf Home: Wieder auf dem letzten Platz oder einen
+  /// anderen wählen. Wurde noch nie auf einem echten Platz gespielt, geht
+  /// es direkt zum Tab "Plätze".
   Future<void> _startNewRound() async {
-    if (_pausedRound != null) {
-      final discard = await _confirmDiscard();
-      // Nach einem `await` kann der Bildschirm schon weg sein. `mounted`
-      // prüft, ob dieses Widget noch angezeigt wird.
-      if (!discard || !mounted) return;
-      setState(() => _pausedRound = null);
-      unawaited(_repo.clearPausedRound());
+    if (!await _replacePausedRound()) return;
+    final last = await _lastCourse();
+    // Nach einem `await` kann der Bildschirm schon weg sein. `mounted`
+    // prüft, ob dieses Widget noch angezeigt wird.
+    if (!mounted) return;
+    if (last == null) {
+      _selectTab(_coursesTab);
+      return;
     }
-    _openRound(DemoCourse.newRound(date: _now), 0);
+    final (summary, course, layoutName) = last;
+    final navigator = Navigator.of(context);
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => StartRoundScreen(
+          courseName: summary.name,
+          place: summary.place,
+          course: course,
+          initialLayout: layoutName,
+          onStart: (layout, selection) =>
+              _startOnCourse(summary, course, layout, selection),
+          onChooseOther: () {
+            navigator.pop();
+            _selectTab(_coursesTab);
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Gibt es eine pausierte Runde, erst fragen, ob sie verworfen werden
+  /// soll. true = es darf eine neue Runde starten.
+  Future<bool> _replacePausedRound() async {
+    if (_pausedRound == null) return true;
+    final discard = await _confirmDiscard();
+    if (!discard || !mounted) return false;
+    setState(() => _pausedRound = null);
+    unawaited(_repo.clearPausedRound());
+    return true;
+  }
+
+  /// Anlage der letzten Runde auf einem echten Platz, oder null.
+  /// Gibt (Listeneintrag, Details, Name des Platzes) zurück.
+  Future<(CourseSummary, CourseDetails, String?)?> _lastCourse() async {
+    final last = _rounds.where((r) => r.courseKey != null).firstOrNull;
+    if (last == null) return null;
+    final osmIds = last.courseKey!.split(',');
+    final course = await widget.courseRepository.loadSaved(osmIds);
+    if (course == null || course.layouts.isEmpty) return null;
+    final summary =
+        _courses
+            .where((c) => CourseRepository.keyFor(c.osmIds) == last.courseKey)
+            .firstOrNull ??
+        CourseSummary(
+          name: course.name,
+          place: '',
+          latitude: 0,
+          longitude: 0,
+          osmIds: osmIds,
+        );
+    return (summary, course, last.layoutName);
+  }
+
+  /// Startet eine Runde auf einem Platz. Schliesst vorher alle offenen
+  /// Bildschirme (z. B. Platz-Detail), damit "Pause" und "Fertig" danach
+  /// wieder auf Home landen.
+  Future<void> _startOnCourse(
+    CourseSummary summary,
+    CourseDetails course,
+    CourseLayout layout,
+    HoleSelection selection,
+  ) async {
+    if (!await _replacePausedRound()) return;
+    if (!mounted) return;
+    final round = startRound(
+      courseName: summary.name,
+      courseKey: CourseRepository.keyFor(summary.osmIds),
+      course: course,
+      layout: layout,
+      selection: selection,
+      date: _now,
+    );
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _tab = _homeTab);
+    _openRound(round, 0);
   }
 
   void _resumeRound() => _openRound(_pausedRound!, _pausedHole);
@@ -215,6 +294,8 @@ class _AppShellState extends State<AppShell> {
           distanceUnit: _settings.distanceUnit,
           load: () => repo.details(name: summary.name, osmIds: summary.osmIds),
           onSave: (course) => unawaited(repo.save(summary.osmIds, course)),
+          onStartRound: (course, layout, selection) =>
+              _startOnCourse(summary, course, layout, selection),
         ),
       ),
     );

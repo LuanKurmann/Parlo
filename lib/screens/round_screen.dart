@@ -152,8 +152,11 @@ class _RoundScreenState extends State<RoundScreen> {
                             style: text.headlineMedium,
                           ),
                           Text(
-                            'Par ${hole.par} · '
-                            '${formatDistance(hole.lengthMeters, widget.distanceUnit)}',
+                            // Länge 0 = unbekannt (von Hand ergänztes Loch).
+                            hole.lengthMeters > 0
+                                ? 'Par ${hole.par} · '
+                                      '${formatDistance(hole.lengthMeters, widget.distanceUnit)}'
+                                : 'Par ${hole.par}',
                             style: text.labelLarge?.copyWith(
                               color: AppColors.textMuted,
                             ),

@@ -1,0 +1,58 @@
+import 'course.dart';
+import 'hole_score.dart';
+import 'round.dart';
+
+/// Welche Löcher eines 18-Loch-Platzes gespielt werden.
+enum HoleSelection {
+  all('18 Löcher'),
+  front('Löcher 1–9'),
+  back('Löcher 10–18');
+
+  // Ein "enhanced enum": Jeder Wert trägt seine Beschriftung mit.
+  const HoleSelection(this.label);
+
+  final String label;
+
+  /// Kurze Beschriftung für den Umschalter.
+  String get shortLabel => switch (this) {
+    all => '18',
+    front => '1–9',
+    back => '10–18',
+  };
+}
+
+/// Neue Runde auf [layout] einer Anlage.
+///
+/// [courseName] ist der Name der Anlage; hat sie mehrere Plätze, wird der
+/// Platz angehängt ("Golfpark Moossee · 9 Loch").
+/// Löcher ohne bekannte Länge bekommen 0 (die Scorecard zeigt dann keine).
+Round startRound({
+  required String courseName,
+  required String courseKey,
+  required CourseDetails course,
+  required CourseLayout layout,
+  HoleSelection selection = HoleSelection.all,
+  required DateTime date,
+}) {
+  assert(layout.isComplete, 'Nur vollständige Plätze sind spielbar');
+  // Auf einem 9-Loch-Platz gibt es nur Loch 1–9, egal was gewählt ist.
+  final eighteen = layout.expectedHoles == 18;
+  final first = eighteen && selection == HoleSelection.back ? 10 : 1;
+  final count = eighteen && selection == HoleSelection.all ? 18 : 9;
+  return Round(
+    courseName: course.layouts.length > 1
+        ? '$courseName · ${layout.name}'
+        : courseName,
+    courseKey: courseKey,
+    layoutName: layout.name,
+    date: date,
+    holes: [
+      for (var n = first; n < first + count; n++)
+        HoleScore.start(
+          number: n,
+          par: layout.hole(n)!.par!,
+          lengthMeters: layout.hole(n)!.lengthMeters ?? 0,
+        ),
+    ],
+  );
+}

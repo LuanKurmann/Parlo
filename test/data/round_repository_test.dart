@@ -107,4 +107,50 @@ void main() {
     expect(await db.select(db.holes).get(), isEmpty);
     expect(await db.select(db.penalties).get(), isEmpty);
   });
+
+  test('Runde merkt sich Anlage und Platz', () async {
+    final demo = sampleRound();
+    final round = Round(
+      courseName: 'Golfpark Moossee · 18 Loch',
+      courseKey: 'way/164019638,way/335066640',
+      layoutName: '18 Loch',
+      date: demo.date,
+      holes: demo.holes,
+    );
+    await repo.savePausedRound(round, 3);
+    final paused = (await repo.loadPausedRound())!.round;
+    expect(paused.courseKey, 'way/164019638,way/335066640');
+    expect(paused.layoutName, '18 Loch');
+
+    // Auch nach einer Änderung (updateHole) bleibt der Platz erhalten.
+    final changed = paused.updateHole(0, paused.holes[0].addStroke());
+    await repo.saveFinishedRound(changed);
+    final finished = (await repo.loadFinishedRounds()).single;
+    expect(finished.layoutName, '18 Loch');
+  });
+
+  test('Migration von Version 4: alte Runden ohne Platz', () async {
+    final executor = NativeDatabase.memory(
+      setup: (raw) {
+        raw.execute('''
+          CREATE TABLE "rounds" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "course_name" TEXT NOT NULL, "date" INTEGER NOT NULL, "finished" INTEGER NOT NULL CHECK ("finished" IN (0, 1)), "current_hole" INTEGER NOT NULL DEFAULT 0);
+          CREATE TABLE "holes" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "round_id" INTEGER NOT NULL REFERENCES rounds (id) ON DELETE CASCADE, "number" INTEGER NOT NULL, "par" INTEGER NOT NULL, "length_meters" INTEGER NOT NULL, "strokes" INTEGER NOT NULL, "putts" INTEGER NOT NULL, "fairway" TEXT NULL);
+          CREATE TABLE "penalties" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "hole_id" INTEGER NOT NULL REFERENCES holes (id) ON DELETE CASCADE, "type" TEXT NOT NULL, "position" INTEGER NOT NULL);
+          CREATE TABLE "profiles" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "name" TEXT NOT NULL, "handicap" REAL NULL);
+          CREATE TABLE "app_settings" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "distance_unit" TEXT NOT NULL);
+          CREATE TABLE "courses" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "osm_key" TEXT NOT NULL UNIQUE, "name" TEXT NOT NULL, "data" TEXT NOT NULL, "fetched_at" INTEGER NOT NULL);
+          INSERT INTO rounds VALUES (1, 'Golfclub Sonnenberg', 1765530000, 1, 0);
+          INSERT INTO holes VALUES (1, 1, 1, 4, 342, 5, 2, 'hit');
+          PRAGMA user_version = 4;
+        ''');
+      },
+    );
+    final old = AppDatabase(executor);
+    addTearDown(old.close);
+
+    final rounds = await RoundRepository(old).loadFinishedRounds();
+    expect(rounds.single.courseName, 'Golfclub Sonnenberg');
+    expect(rounds.single.courseKey, isNull);
+    expect(rounds.single.holes.single.strokes, 5);
+  });
 }

@@ -5,14 +5,11 @@
 /// Datenschutzerklärung hier angepasst werden.
 library;
 
-/// Verantwortlich für die App.
+/// Verantwortlich für die App (erscheint auch auf der Webseite, siehe
+/// tool/build_legal_site.dart).
 const legalName = 'Luan Kurmann';
 const legalEmail = 'luan@kurmann.dev';
-
-// TODO(luan): Postadresse vor der Veröffentlichung eintragen. Für
-// kommerzielle Angebote verlangen das Schweizer UWG (Art. 3 Abs. 1
-// lit. s) und das deutsche DDG (§ 5) eine ladungsfähige Anschrift.
-const legalAddress = '[Strasse Nr., PLZ Ort, Schweiz]';
+const legalAddress = 'Bridelstrasse 4, 3008 Bern, Schweiz';
 
 /// Stand der Datenschutzerklärung.
 const privacyDate = 'Dezember 2026';

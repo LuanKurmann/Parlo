@@ -1,0 +1,49 @@
+name: Webseite (Datenschutz, Impressum)
+
+# Veröffentlicht den Ordner site/ auf GitHub Pages:
+# https://luankurmann.github.io/Parlo/
+# Die Seiten erzeugt `dart run tool/build_legal_site.dart` (committet);
+# ein Test in der CI prüft, dass sie zu den Texten der App passen.
+on:
+  push:
+    branches: [main]
+    paths: [site/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Nie zwei Veröffentlichungen gleichzeitig.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Eigener Checkout statt actions/checkout, weil das Repo SHA-256 nutzt.
+      - name: Code auschecken (SHA-256)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+
+      - name: Seiten hochladen
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4

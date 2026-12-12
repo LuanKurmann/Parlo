@@ -43,6 +43,7 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 - `flutter test`: Tests ausführen
 - `flutter pub get`: Abhängigkeiten aus `pubspec.yaml` installieren
 - `dart run build_runner build`: Code neu erzeugen (z. B. `lib/data/database.g.dart`), nötig nach jeder Änderung an den Drift-Tabellen. Erzeugte `.g.dart`-Dateien werden mit committet.
+- `dart run tool/build_legal_site.dart`: Webseiten Datenschutz/Impressum in `site/` neu erzeugen
 - `dart run tool/fetch_swiss_courses.dart`: Liste der Schweizer Plätze aus OSM neu erzeugen (`assets/courses_ch.json`, wird mit der App ausgeliefert)
 - `flutter test integration_test`: Integrationstests auf Simulator/Gerät. **Achtung:** deinstalliert die App und löscht ihre Daten, vorher nachfragen.
 
@@ -68,7 +69,7 @@ Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaV
 
 ## Rechtliches
 
-- Datenschutzerklärung und Impressum: `lib/legal/legal_texts.dart`, angezeigt unter Einstellungen → Rechtliches. **Anpassen, sobald die App neue Daten speichert oder einen neuen Server kontaktiert.** Postadresse (`legalAddress`) ist noch ein Platzhalter.
+- Datenschutzerklärung und Impressum: `lib/legal/legal_texts.dart`, angezeigt unter Einstellungen → Rechtliches. **Anpassen, sobald die App neue Daten speichert oder einen neuen Server kontaktiert.** Dieselben Texte als Webseite (für die Stores): `dart run tool/build_legal_site.dart` schreibt `site/`, der Workflow `pages.yml` veröffentlicht sie auf https://luankurmann.github.io/Parlo/. Nach jeder Textänderung neu erzeugen, sonst schlägt `legal_site_test` fehl.
 - Lizenzseite: Schrift (OFL), OSM (ODbL) und swisstopo werden in `lib/legal/licenses.dart` angemeldet.
 - Jede Karte zeigt `MapAttribution` (© OpenStreetMap, mit Luftbild zusätzlich © swisstopo).
 - Overpass nur über Private.coffee (erlaubt kommerzielle Nutzung; overpass-api.de bittet kommerzielle Apps, es nicht zu nutzen), mit erkennbarem User-Agent.

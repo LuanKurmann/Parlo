@@ -14,6 +14,7 @@ import '../theme/app_colors.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
 import '../widgets/hole_map.dart';
+import '../widgets/hole_sheet.dart';
 import '../widgets/pfiff.dart';
 import '../widgets/segmented_choice.dart';
 import '../widgets/speech_bubble.dart';
@@ -229,7 +230,7 @@ class _RoundScreenState extends State<RoundScreen> {
   /// Auf kleinen Handys (iPhone SE) bliebe für die Karte kaum Platz. Dann
   /// bekommt die Ansicht eine Mindesthöhe und wird scrollbar.
   Widget _buildMap(HoleScore hole, CourseHole mapHole) {
-    const minHeight = 470.0;
+    const minHeight = 420.0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final content = _mapContent(hole, mapHole);
@@ -260,14 +261,49 @@ class _RoundScreenState extends State<RoundScreen> {
                 ),
                 const SizedBox(height: 10),
                 Expanded(
-                  child: HoleMap(
-                    target: _target,
-                    onTargetChanged: (t) => setState(() => _target = t),
-                    shots: hole.shots,
-                    course: widget.course!,
-                    hole: mapHole,
-                    position: _position,
-                    unit: widget.distanceUnit,
+                  // Stack: Der Verlauf-Knopf schwebt oben rechts über der
+                  // Karte.
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: HoleMap(
+                          target: _target,
+                          onTargetChanged: (t) => setState(() => _target = t),
+                          shots: hole.shots,
+                          course: widget.course!,
+                          hole: mapHole,
+                          position: _position,
+                          unit: widget.distanceUnit,
+                        ),
+                      ),
+                      if (hole.shots.isNotEmpty)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: FilledButton(
+                            onPressed: () => showHoleSheet(
+                              context,
+                              hole,
+                              unit: widget.distanceUnit,
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppColors.text,
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                            ),
+                            child: Text(
+                              'Verlauf · ${hole.shots.length}',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 8),

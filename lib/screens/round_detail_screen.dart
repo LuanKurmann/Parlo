@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../models/round.dart';
+import '../models/settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
 import '../widgets/circle_back_button.dart';
+import '../widgets/hole_sheet.dart';
 import '../widgets/score_cell.dart';
 
 /// Bildschirm "Runden-Detail": Ergebnis, Kennzahlen und Scorekarte.
@@ -14,10 +16,14 @@ class RoundDetailScreen extends StatelessWidget {
     super.key,
     required this.round,
     required this.today,
+    this.distanceUnit = DistanceUnit.meters,
   });
 
   final Round round;
   final DateTime today;
+
+  /// Für die Distanzen im Loch-Verlauf.
+  final DistanceUnit distanceUnit;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +87,12 @@ class RoundDetailScreen extends StatelessWidget {
                 crossAxisSpacing: 6,
               ),
               itemCount: round.holes.length,
-              itemBuilder: (context, i) => ScoreCell(hole: round.holes[i]),
+              // Antippen öffnet den Loch-Verlauf.
+              itemBuilder: (context, i) => ScoreCell(
+                hole: round.holes[i],
+                onTap: () =>
+                    showHoleSheet(context, round.holes[i], unit: distanceUnit),
+              ),
             ),
           ],
         ),

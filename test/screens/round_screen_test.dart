@@ -386,6 +386,15 @@ void main() {
       expect(find.text('4'), findsOneWidget);
       expect(find.text('Par'), findsOneWidget);
 
+      // Verlauf zeigt beide Schläge.
+      await tester.tap(find.text('Verlauf · 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Loch 1 · Par 4'), findsOneWidget);
+      expect(find.text('Driver'), findsOneWidget);
+      expect(find.textContaining('aufs Grün'), findsOneWidget);
+      await tester.tapAt(const Offset(20, 20)); // Blatt schliessen
+      await tester.pumpAndSettle();
+
       await tester.tap(find.bySemanticsLabel('Letzten Schlag rückgängig'));
       await tester.pump();
       expect(find.text('1'), findsOneWidget);

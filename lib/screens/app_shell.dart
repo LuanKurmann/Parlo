@@ -357,7 +357,11 @@ class _AppShellState extends State<AppShell> {
   void _openRoundDetail(Round round) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => RoundDetailScreen(round: round, today: _now),
+        builder: (_) => RoundDetailScreen(
+          round: round,
+          today: _now,
+          distanceUnit: _settings.distanceUnit,
+        ),
       ),
     );
   }

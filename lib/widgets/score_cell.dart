@@ -7,9 +7,12 @@ import '../theme/app_colors.dart';
 /// Die Farbe zeigt das Ergebnis: grün unter Par, hellgrün Par,
 /// gelblich Bogey, rötlich Doppelbogey und schlechter.
 class ScoreCell extends StatelessWidget {
-  const ScoreCell({super.key, required this.hole});
+  const ScoreCell({super.key, required this.hole, this.onTap});
 
   final HoleScore hole;
+
+  /// Optional: antippbar (z. B. für den Loch-Verlauf).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -21,8 +24,9 @@ class ScoreCell extends StatelessWidget {
       _ => (AppColors.dangerTint, AppColors.danger, AppColors.textMuted),
     };
 
-    return Semantics(
+    final cell = Semantics(
       label: 'Loch ${hole.number}: ${hole.strokes} Schläge, ${hole.scoreName}',
+      button: onTap != null,
       excludeSemantics: true,
       child: Container(
         decoration: BoxDecoration(
@@ -53,5 +57,7 @@ class ScoreCell extends StatelessWidget {
         ),
       ),
     );
+    if (onTap == null) return cell;
+    return GestureDetector(onTap: onTap, child: cell);
   }
 }

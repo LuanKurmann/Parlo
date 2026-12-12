@@ -51,6 +51,16 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('Loch antippen öffnet den Verlauf', (tester) async {
+      await tester.pumpWidget(
+        app(RoundDetailScreen(round: played(), today: today)),
+      );
+      await tester.tap(find.bySemanticsLabel(RegExp(r'^Loch 2: ')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Loch 2 · Par'), findsOneWidget);
+      expect(find.text('Wasser'), findsOneWidget);
+    });
   });
 
   group('RoundsScreen', () {

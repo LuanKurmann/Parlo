@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/models/course.dart';
 import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/settings.dart';
+import 'package:parlo/models/shot.dart';
 import 'package:parlo/theme/app_theme.dart';
 import 'package:parlo/widgets/hole_map.dart';
 
@@ -23,25 +24,36 @@ void main() {
     WidgetTester tester, {
     GeoPoint? position,
     DistanceUnit unit = DistanceUnit.meters,
-  }) => tester.pumpWidget(
-    MaterialApp(
-      theme: AppTheme.light,
-      home: Scaffold(
-        body: Center(
-          child: SizedBox(
-            width: 300,
-            height: 460,
-            child: HoleMap(
-              course: course,
-              hole: hole,
-              position: position,
-              unit: unit,
+    List<Shot> shots = const [],
+  }) {
+    // Das Ziel gehört dem Aufrufer. StatefulBuilder spielt hier den
+    // Aufrufer: ein kleiner State mit setState, ohne eigene Klasse.
+    GeoPoint? target;
+    return tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 300,
+              height: 460,
+              child: StatefulBuilder(
+                builder: (context, setState) => HoleMap(
+                  course: course,
+                  hole: hole,
+                  position: position,
+                  unit: unit,
+                  shots: shots,
+                  target: target,
+                  onTargetChanged: (t) => setState(() => target = t),
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Finder map() => find.bySemanticsLabel('Karte von Loch 1');
 
@@ -58,7 +70,7 @@ void main() {
   testWidgets('ohne Ziel: Hinweis zum Antippen', (tester) async {
     await pumpMap(tester);
     expect(
-      find.text('Tippe auf die Karte, um ein Ziel zu setzen.'),
+      find.text('Tippe, wo dein Ball liegt, oder orte ihn per GPS.'),
       findsOneWidget,
     );
   });
@@ -110,5 +122,25 @@ void main() {
     await tester.tapAt(tester.getCenter(map()));
     await tester.pump();
     expect(find.textContaining('Vom Abschlag:'), findsOneWidget);
+  });
+
+  testWidgets('mit Schlägen: Zählung im Hinweis, gemessen ab Ball', (
+    tester,
+  ) async {
+    // Ein Schlag 100 m Richtung Grün (0.0009 Grad).
+    await pumpMap(
+      tester,
+      shots: const [Shot(from: tee, to: GeoPoint(47.0009, 7.5))],
+    );
+    expect(
+      find.text('1 Schlag erfasst. Tippe, wo der Ball jetzt liegt.'),
+      findsOneWidget,
+    );
+
+    await tester.tapAt(tester.getCenter(map()));
+    await tester.pump();
+    expect(find.textContaining('Vom Abschlag'), findsNothing);
+    final (toTarget, toGreen) = distances(tester);
+    expect(toTarget + toGreen, inInclusiveRange(99, 101)); // Rest ab Ball
   });
 }

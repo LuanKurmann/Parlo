@@ -13,6 +13,11 @@ class Green {
   /// Rand des Grüns. Leer, wenn OSM keinen hat.
   final List<GeoPoint> outline;
 
+  /// Liegt [p] auf dem Grün? Ohne Umriss: höchstens 10 m von der Mitte.
+  bool contains(GeoPoint p) => outline.length > 2
+      ? containsPoint(outline, p)
+      : p.distanceTo(center) <= 10;
+
   /// Distanzen in Metern von [from] zu Grünanfang, Mitte und Grünende.
   ///
   /// Vorne = nächster Punkt des Rands, hinten = weitester. Das stimmt

@@ -5,24 +5,39 @@ import 'package:flutter/material.dart';
 import '../models/course.dart';
 import '../models/geo_point.dart';
 import '../models/settings.dart';
+import '../models/shot.dart';
 import '../theme/app_colors.dart';
 import '../utils/format.dart';
 import 'hole_projection.dart';
 import 'map_painting.dart';
 
+/// Weiter als das vom Grün entfernt zählt eine Position nicht als "auf
+/// diesem Loch" (z. B. zu Hause oder auf einem anderen Loch).
+bool isOnHole(GeoPoint position, CourseHole hole) =>
+    position.distanceTo(hole.green) <= 1000;
+
+/// Wo der Ball liegt: Ende des letzten Schlags, sonst der Abschlag.
+GeoPoint ballPosition(CourseHole hole, List<Shot> shots) =>
+    shots.isEmpty ? hole.tee : shots.last.to;
+
 /// Karte eines Lochs: Abschlag unten, Grün oben, mit allen Elementen aus
-/// OpenStreetMap und (falls bekannt) der eigenen Position.
+/// OpenStreetMap, den erfassten Schlägen und (falls bekannt) der eigenen
+/// Position.
 ///
 /// Antippen setzt ein Ziel; darunter steht die Distanz zum Ziel und vom
 /// Ziel bis zum Grün. Nochmals aufs Ziel tippen entfernt es.
 ///
-/// Stateful, weil das Ziel nur hier lebt. Beim Lochwechsel gibt der
-/// Aufrufer einen neuen `key`, dann beginnt das Loch ohne Ziel.
-class HoleMap extends StatefulWidget {
+/// Das Ziel gehört dem Aufrufer ([target], [onTargetChanged]): Er braucht
+/// es für "Ball liegt hier". Man nennt so ein Widget "kontrolliert" (wie
+/// ein Textfeld mit Controller).
+class HoleMap extends StatelessWidget {
   const HoleMap({
     super.key,
     required this.course,
     required this.hole,
+    required this.onTargetChanged,
+    this.target,
+    this.shots = const [],
     this.position,
     this.unit = DistanceUnit.meters,
   });
@@ -31,55 +46,49 @@ class HoleMap extends StatefulWidget {
 
   /// Muss eine Spiellinie haben ([CourseHole.hasLine]).
   final CourseHole hole;
+  final GeoPoint? target;
+  final ValueChanged<GeoPoint?> onTargetChanged;
+  final List<Shot> shots;
   final GeoPoint? position;
   final DistanceUnit unit;
 
-  @override
-  State<HoleMap> createState() => _HoleMapState();
-}
-
-class _HoleMapState extends State<HoleMap> {
-  GeoPoint? _target;
-
-  /// Weiter weg vom Grün zählt die Position nicht als "auf diesem Loch".
-  static const _maxMeters = 1000;
-
-  /// Von wo gemessen wird: eigene Position, sonst der Abschlag.
+  /// Eigene Position, falls auf diesem Loch.
   GeoPoint? get _player {
-    final p = widget.position;
-    return p != null && p.distanceTo(widget.hole.green) <= _maxMeters
-        ? p
-        : null;
+    final p = position;
+    return p != null && isOnHole(p, hole) ? p : null;
   }
 
   void _tap(Offset local, HoleProjection projection) {
-    final target = _target;
-    setState(() {
-      // Nahe beim bisherigen Ziel getippt: Ziel weg.
-      if (target != null &&
-          (projection.toScreen(target) - local).distance < 24) {
-        _target = null;
-      } else {
-        _target = projection.toGeo(local);
-      }
-    });
+    final target = this.target;
+    // Nahe beim bisherigen Ziel getippt: Ziel weg.
+    if (target != null && (projection.toScreen(target) - local).distance < 24) {
+      onTargetChanged(null);
+    } else {
+      onTargetChanged(projection.toGeo(local));
+    }
   }
 
   String get _note {
-    final target = _target;
-    if (target == null) return 'Tippe auf die Karte, um ein Ziel zu setzen.';
+    final target = this.target;
+    if (target == null) {
+      return switch (shots.length) {
+        0 => 'Tippe, wo dein Ball liegt, oder orte ihn per GPS.',
+        1 => '1 Schlag erfasst. Tippe, wo der Ball jetzt liegt.',
+        final n => '$n Schläge erfasst. Tippe, wo der Ball jetzt liegt.',
+      };
+    }
     final player = _player;
-    final from = player ?? widget.hole.tee;
-    String fmt(double m) => formatDistance(m.round(), widget.unit);
+    final from = player ?? ballPosition(hole, shots);
+    String fmt(double m) => formatDistance(m.round(), unit);
     final text =
         '${fmt(from.distanceTo(target))} zum Ziel, danach '
-        '${fmt(target.distanceTo(widget.hole.green))} bis Grün.';
-    return player == null ? 'Vom Abschlag: $text' : text;
+        '${fmt(target.distanceTo(hole.green))} bis Grün.';
+    return player == null && shots.isEmpty ? 'Vom Abschlag: $text' : text;
   }
 
   @override
   Widget build(BuildContext context) {
-    final hole = widget.hole;
+    final player = _player;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -110,20 +119,17 @@ class _HoleMapState extends State<HoleMap> {
                           // Ebene 1: Platz. Ändert sich nur beim Lochwechsel.
                           RepaintBoundary(
                             child: CustomPaint(
-                              painter: _HolePainter(
-                                widget.course,
-                                hole,
-                                projection,
-                              ),
+                              painter: _HolePainter(course, hole, projection),
                             ),
                           ),
-                          // Ebene 2: Ziel, Position. Ändert sich laufend.
+                          // Ebene 2: Schläge, Ziel, Position.
                           CustomPaint(
                             painter: _OverlayPainter(
                               projection: projection,
-                              player: _player,
-                              start: _player ?? hole.tee,
-                              target: _target,
+                              shots: shots,
+                              player: player,
+                              start: player ?? ballPosition(hole, shots),
+                              target: target,
                               green: hole.green,
                             ),
                           ),
@@ -216,6 +222,7 @@ class _HolePainter extends CustomPainter {
 class _OverlayPainter extends CustomPainter {
   _OverlayPainter({
     required this.projection,
+    required this.shots,
     required this.player,
     required this.start,
     required this.target,
@@ -223,6 +230,7 @@ class _OverlayPainter extends CustomPainter {
   });
 
   final HoleProjection projection;
+  final List<Shot> shots;
   final GeoPoint? player;
 
   /// Anfang der Ziel-Linie (Position oder Abschlag).
@@ -232,6 +240,27 @@ class _OverlayPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Erfasste Schläge: dunkelgrüne Linien, Punkte an den Landestellen.
+    if (shots.isNotEmpty) {
+      final trail = Paint()
+        ..color = const Color(0xFF0B5D2E).withValues(alpha: 0.85)
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      for (final shot in shots) {
+        canvas.drawLine(
+          projection.toScreen(shot.from),
+          projection.toScreen(shot.to),
+          trail,
+        );
+      }
+      for (final shot in shots) {
+        final p = projection.toScreen(shot.to);
+        canvas.drawCircle(p, 5, Paint()..color = const Color(0xFF0B5D2E));
+        canvas.drawCircle(p, 3, Paint()..color = Colors.white);
+      }
+    }
+
     final target = this.target;
     if (target != null) {
       final t = projection.toScreen(target);
@@ -273,6 +302,7 @@ class _OverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_OverlayPainter old) =>
+      old.shots != shots ||
       old.player != player ||
       old.target != target ||
       old.start != start ||

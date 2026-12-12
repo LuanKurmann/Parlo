@@ -109,6 +109,10 @@ class HoleScore {
     );
   }
 
+  /// Läuft das Loch noch? Schläge erfasst, aber der Ball ist noch nicht
+  /// auf dem Grün. Dann ist [strokes] ein Zwischenstand, kein Ergebnis.
+  bool get inPlay => shots.isNotEmpty && !shots.last.onGreen;
+
   /// Wo der Ball gerade liegt: Ende des letzten Schlags. null = noch auf
   /// dem Abschlag.
   Shot? get lastShot => shots.isEmpty ? null : shots.last;

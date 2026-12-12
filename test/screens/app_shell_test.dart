@@ -16,6 +16,7 @@ import 'package:parlo/data/settings_repository.dart';
 import 'package:parlo/models/course_summary.dart';
 import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/profile.dart';
+import 'package:parlo/models/shot.dart';
 import 'package:parlo/screens/app_shell.dart';
 import 'package:parlo/services/location_service.dart';
 import 'package:parlo/theme/app_theme.dart';
@@ -438,6 +439,39 @@ void main() {
     await tester.tap(find.text('Scorecard'));
     await tester.pump();
     expect(find.text('Putts'), findsOneWidget);
+  });
+
+  testWidgets('Schlag per Ziel erfassen und speichern', (tester) async {
+    // Höher als 800×600, damit die Kartenansicht nicht scrollt. Breit
+    // bleibt sie, weil die Testschrift (jeder Buchstabe ein Quadrat)
+    // breiter ist als die echte Schrift.
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    await startRound(tester);
+    await tester.tap(find.text('Karte'));
+    await tester.pump();
+
+    // Ziel mitten auf dem Fairway, Schläger wählen, Ball liegt hier.
+    await tester.tapAt(
+      tester.getCenter(find.bySemanticsLabel('Karte von Loch 1')),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Schläger'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eisen 7'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ball liegt hier'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Ball liegt hier'), findsNothing); // Ziel weg
+
+    // Laufend gespeichert: Die pausierte Runde enthält den Schlag.
+    final saved = (await repository.loadPausedRound())!.round.holes.first;
+    expect(saved.shots.single.club, Club.iron7);
+    expect(saved.shots.single.meters, greaterThan(50));
   });
 
   testWidgets('Platz öffnen lädt die Details aus OSM', (tester) async {

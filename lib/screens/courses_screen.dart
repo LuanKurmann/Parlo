@@ -312,22 +312,36 @@ class _LocationCard extends StatelessWidget {
         color: AppColors.greenTint,
         borderRadius: BorderRadius.circular(20),
       ),
+      // Knopf unter dem Text statt daneben: Auf schmalen Handys reicht
+      // die Breite sonst nicht (Text und Knopf sind beide lang).
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.near_me_rounded, color: AppColors.green),
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.near_me_rounded, color: AppColors.green),
+          ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.greenDark,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  text,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.greenDark,
+                  ),
+                ),
+                if (button case final label?)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(onPressed: onTap, child: Text(label)),
+                  ),
+              ],
             ),
           ),
-          if (button case final label?)
-            TextButton(onPressed: onTap, child: Text(label)),
         ],
       ),
     );

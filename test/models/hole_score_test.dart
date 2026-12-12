@@ -133,12 +133,14 @@ void main() {
     test('unterwegs zählen nur die Schläge, auf dem Grün die Putts dazu', () {
       var hole = par4().addShot(drive);
       expect(hole.strokes, 1);
+      expect(hole.inPlay, isTrue); // kein "Eagle" mitten im Loch
       expect(hole.putts, 2); // bleibt für später
       expect(hole.lastShot, drive);
 
       hole = hole.addShot(approach);
       expect(hole.strokes, 4); // 2 Schläge + 2 Putts
       expect(hole.scoreName, 'Par');
+      expect(hole.inPlay, isFalse);
     });
 
     test('Strafschläge zählen mit', () {

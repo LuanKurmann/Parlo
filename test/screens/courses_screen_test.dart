@@ -141,4 +141,13 @@ void main() {
     await pumpCourses(tester, access: LocationAccess.deniedForever);
     expect(find.text('Einstellungen öffnen'), findsOneWidget);
   });
+
+  testWidgets('Standort-Hinweis passt aufs iPhone SE', (tester) async {
+    tester.view.physicalSize = const Size(320, 568); // kleinstes iPhone
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpCourses(tester, access: LocationAccess.deniedForever);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Golfpark Moossee'), findsOneWidget);
+  });
 }

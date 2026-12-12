@@ -9,6 +9,7 @@ import '../models/hole_score.dart';
 import '../models/penalty.dart';
 import '../models/round.dart';
 import '../models/settings.dart';
+import '../models/shot.dart';
 import '../theme/app_colors.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
@@ -80,6 +81,8 @@ class RoundScreen extends StatefulWidget {
 
 /// Was Pfiff zum Ergebnis eines Lochs sagt: Stimmung und Satz.
 (PfiffMood, String) _reaction(HoleScore hole) => switch (hole.toPar) {
+  // Unterwegs ist der Zählerstand noch kein Ergebnis.
+  _ when hole.inPlay => (PfiffMood.happy, 'Ich zähle mit. Weiter gehts!'),
   <= -2 => (PfiffMood.cheer, 'Eagle! Ich flipp aus!'),
   -1 => (PfiffMood.cheer, 'Birdie! Stark gespielt!'),
   0 => (PfiffMood.happy, 'Par. Sauber gemacht.'),
@@ -117,6 +120,12 @@ class _RoundScreenState extends State<RoundScreen> {
   /// Karte statt Scorecard? Gilt für alle Löcher, bis man umschaltet.
   late bool _showMap = widget.startWithMap;
 
+  /// Angetipptes Ziel auf der Karte (gilt nur fürs aktuelle Loch).
+  GeoPoint? _target;
+
+  /// Gewählter Schläger für den nächsten Schlag.
+  Club? _club;
+
   HoleScore get _hole => _round.holes[_holeIndex];
 
   /// Das OSM-Loch zum aktuellen Loch, falls es eine Spiellinie hat.
@@ -149,14 +158,51 @@ class _RoundScreenState extends State<RoundScreen> {
     if (_isLastHole) {
       widget.onFinish(_round);
     } else {
-      setState(() => _holeIndex++);
+      setState(() {
+        _holeIndex++;
+        _resetMapInput();
+      });
       _notifyChanged();
     }
   }
 
   void _previous() {
-    setState(() => _holeIndex--);
+    setState(() {
+      _holeIndex--;
+      _resetMapInput();
+    });
     _notifyChanged();
+  }
+
+  /// Neues Loch: kein Ziel, kein Schläger.
+  void _resetMapInput() {
+    _target = null;
+    _club = null;
+  }
+
+  /// Schlag erfassen: vom Ball bis [to] (Ziel oder GPS-Position).
+  void _recordShot(CourseHole mapHole, GeoPoint to) {
+    final green = widget.greens[mapHole.number];
+    final shot = Shot(
+      from: ballPosition(mapHole, _hole.shots),
+      to: to,
+      club: _club,
+      onGreen: green?.contains(to) ?? false,
+    );
+    _updateHole((h) => h.addShot(shot));
+    setState(_resetMapInput);
+  }
+
+  /// Schläger wählen in einem Bottom Sheet (Blatt von unten).
+  Future<void> _pickClub() async {
+    final picked = await showModalBottomSheet<(Club?,)>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => _ClubSheet(selected: _club),
+    );
+    // Ein Record (Club?,) unterscheidet "nichts gewählt (Blatt
+    // weggewischt)" = null von "ohne Schläger" = (null,).
+    if (picked != null) setState(() => _club = picked.$1);
   }
 
   void _notifyChanged() => widget.onChanged(_round, _holeIndex);
@@ -179,7 +225,23 @@ class _RoundScreenState extends State<RoundScreen> {
   }
 
   /// Ansicht Karte: Distanzen, kompakte Schläge und die Lochkarte.
+  ///
+  /// Auf kleinen Handys (iPhone SE) bliebe für die Karte kaum Platz. Dann
+  /// bekommt die Ansicht eine Mindesthöhe und wird scrollbar.
   Widget _buildMap(HoleScore hole, CourseHole mapHole) {
+    const minHeight = 470.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final content = _mapContent(hole, mapHole);
+        if (constraints.maxHeight >= minHeight) return content;
+        return SingleChildScrollView(
+          child: SizedBox(height: minHeight, child: content),
+        );
+      },
+    );
+  }
+
+  Widget _mapContent(HoleScore hole, CourseHole mapHole) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -199,16 +261,85 @@ class _RoundScreenState extends State<RoundScreen> {
                 const SizedBox(height: 10),
                 Expanded(
                   child: HoleMap(
-                    // Neuer Key pro Loch: Flutter baut einen frischen
-                    // State, das Ziel vom letzten Loch ist weg.
-                    key: ValueKey(mapHole.number),
+                    target: _target,
+                    onTargetChanged: (t) => setState(() => _target = t),
+                    shots: hole.shots,
                     course: widget.course!,
                     hole: mapHole,
                     position: _position,
                     unit: widget.distanceUnit,
                   ),
                 ),
+                const SizedBox(height: 8),
+                _shotActions(hole, mapHole),
               ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Knöpfe unter der Karte: Schläger, Ball hier, Rückgängig.
+  Widget _shotActions(HoleScore hole, CourseHole mapHole) {
+    final target = _target;
+    final position = _position;
+    final gps = position != null && isOnHole(position, mapHole)
+        ? position
+        : null;
+    // Ziel gesetzt: dort liegt der Ball. Sonst: GPS-Position.
+    final (label, to) = target != null
+        ? ('Ball liegt hier', target)
+        : ('Ball hier (GPS)', gps);
+
+    return Row(
+      children: [
+        if (hole.shots.isNotEmpty) ...[
+          SquareButton(
+            label: '↶',
+            semanticLabel: 'Letzten Schlag rückgängig',
+            size: 48,
+            onPressed: () => _updateHole((h) => h.removeLastShot()),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Expanded(
+          child: OutlinedButton(
+            onPressed: _pickClub,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              side: const BorderSide(color: AppColors.surfaceMuted, width: 2),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: Text(
+              _club?.label ?? 'Schläger',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: _club == null ? AppColors.textMuted : AppColors.text,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 2,
+          child: FilledButton(
+            // null = ausgegraut (kein Ziel und kein GPS auf diesem Loch).
+            onPressed: to == null ? null : () => _recordShot(mapHole, to),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ),
@@ -456,7 +587,9 @@ class _StrokeCounter extends StatelessWidget {
   /// Kleine Zeile über der Karte statt der grossen Zahl.
   final bool compact;
 
-  Color get _color => hole.toPar < 0
+  Color get _color => hole.inPlay
+      ? AppColors.text
+      : hole.toPar < 0
       ? AppColors.green
       : hole.toPar > 1
       ? AppColors.overPar
@@ -481,7 +614,7 @@ class _StrokeCounter extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  hole.scoreName,
+                  hole.inPlay ? 'Unterwegs' : hole.scoreName,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -540,7 +673,7 @@ class _StrokeCounter extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              hole.scoreName,
+              hole.inPlay ? 'Unterwegs' : hole.scoreName,
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
@@ -775,6 +908,67 @@ class _GreenValue extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Auswahl des Schlägers: alle Schläger des Standard-Bags plus "ohne".
+/// Gibt `(club,)` zurück, siehe [_RoundScreenState._pickClub].
+class _ClubSheet extends StatelessWidget {
+  const _ClubSheet({required this.selected});
+
+  final Club? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chip(Club? club) {
+      final isSelected = club == selected;
+      return SizedBox(
+        width: 100,
+        height: 48,
+        child: FilledButton(
+          onPressed: () => Navigator.pop(context, (club,)),
+          style: FilledButton.styleFrom(
+            padding: EdgeInsets.zero,
+            backgroundColor: isSelected
+                ? AppColors.green
+                : AppColors.surfaceMuted,
+            foregroundColor: isSelected ? Colors.white : AppColors.text,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          child: Text(
+            club?.label ?? 'Ohne',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+    }
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Schläger',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 14),
+            // Wrap bricht Kinder in neue Zeilen um, wenn die Breite nicht
+            // reicht (wie Wörter in einem Text).
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [for (final c in Club.values) chip(c), chip(null)],
             ),
           ],
         ),

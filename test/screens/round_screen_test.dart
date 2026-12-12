@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/demo_course.dart';
+import 'package:parlo/models/course.dart';
 import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/green.dart';
 import 'package:parlo/models/round.dart';
@@ -271,6 +272,123 @@ void main() {
       // Nicht auf close() warten: Ohne Zuhörer käme das Ende nie an, und
       // der Test würde ewig hängen.
       unawaited(gps.close());
+    });
+  });
+
+  group('Schläge auf der Karte', () {
+    // Loch 1 des Demo-Platzes (Par 4) mit einer Linie nach Norden aufs
+    // Grün von oben.
+    const green = Green(
+      center: GeoPoint(47.0001, 7.5),
+      outline: [
+        GeoPoint(47.0000, 7.49985),
+        GeoPoint(47.0000, 7.50015),
+        GeoPoint(47.0002, 7.50015),
+        GeoPoint(47.0002, 7.49985),
+      ],
+    );
+    const tee = GeoPoint(46.9973, 7.5); // ≈ 311 m vor der Mitte
+    const hole = CourseHole(number: 1, line: [tee, GeoPoint(47.0001, 7.5)]);
+    const course = CourseDetails(
+      name: 'Testplatz',
+      layouts: [
+        CourseLayout(name: '9 Loch', holes: [hole], boundary: []),
+      ],
+      features: [],
+    );
+
+    /// Bildschirmgrösse eines Handys (logische Pixel) statt 800×600.
+    void phone(WidgetTester tester, Size size) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    for (final (name, size) in const [
+      ('iPhone SE', Size(375, 667)),
+      ('iPhone 16', Size(393, 852)),
+    ]) {
+      testWidgets('Kartenansicht passt auf $name', (tester) async {
+        phone(tester, size);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: RoundScreen(
+              round: DemoCourse.newRound(),
+              onFinish: (_) {},
+              onPause: (_, _) {},
+              onChanged: (_, _) {},
+              greens: const {1: green},
+              positions: const Stream.empty(),
+              course: course,
+              layout: course.layouts.first,
+              startWithMap: true,
+            ),
+          ),
+        );
+        // Überlauf würde als Fehler gemeldet; die Karte muss sichtbar sein.
+        expect(tester.takeException(), isNull);
+        final map = tester.getSize(find.bySemanticsLabel('Karte von Loch 1'));
+        expect(map.height, greaterThan(120));
+      });
+    }
+
+    testWidgets('GPS-Schläge mit Schläger, Rückgängig', (tester) async {
+      phone(tester, const Size(393, 852));
+      // sync: Positionen kommen sofort an, nicht erst ein Bild später.
+      final gps = StreamController<GeoPoint>(sync: true);
+      addTearDown(gps.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RoundScreen(
+            round: DemoCourse.newRound(),
+            onFinish: (_) {},
+            onPause: (_, _) {},
+            onChanged: (_, _) {},
+            greens: const {1: green},
+            positions: gps.stream,
+            course: course,
+            layout: course.layouts.first,
+            startWithMap: true,
+          ),
+        ),
+      );
+
+      // Ohne GPS-Position ist der Knopf ausgegraut.
+      final button = find.widgetWithText(FilledButton, 'Ball hier (GPS)');
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+
+      // Abschlag mit dem Driver, Ball liegt 200 m weiter.
+      await tester.tap(find.text('Schläger'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Driver'));
+      await tester.pumpAndSettle();
+      expect(find.text('Driver'), findsOneWidget); // im Knopf
+      gps.add(const GeoPoint(46.9991, 7.5));
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pump();
+      expect(find.text('1'), findsOneWidget); // Schläge
+      expect(find.text('Schläger'), findsOneWidget); // wieder leer
+      expect(find.text('Unterwegs'), findsOneWidget);
+      expect(find.text('Ich zähle mit. Weiter gehts!'), findsOneWidget);
+      expect(
+        find.text('1 Schlag erfasst. Tippe, wo der Ball jetzt liegt.'),
+        findsOneWidget,
+      );
+
+      // Zweiter Schlag aufs Grün: 2 Schläge + 2 Putts = Par.
+      gps.add(const GeoPoint(47.0001, 7.5001));
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pump();
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('Par'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Letzten Schlag rückgängig'));
+      await tester.pump();
+      expect(find.text('1'), findsOneWidget);
     });
   });
 }

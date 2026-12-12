@@ -94,6 +94,11 @@ class SwisstopoTileSource implements TileSource {
 
   final http.Client _client;
 
+  /// Erkennbar machen, wer die Kacheln abruft (gute Sitte bei
+  /// öffentlichen Diensten).
+  static const userAgent =
+      'Parlo/1.0 (Golf-App; +https://github.com/LuanKurmann/Parlo)';
+
   static Uri urlFor(TileKey k) => Uri.parse(
     'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/'
     'current/3857/${k.z}/${k.x}/${k.y}.jpeg',
@@ -103,7 +108,7 @@ class SwisstopoTileSource implements TileSource {
   Future<Uint8List?> fetch(TileKey key) async {
     try {
       final response = await _client
-          .get(urlFor(key))
+          .get(urlFor(key), headers: const {'User-Agent': userAgent})
           .timeout(const Duration(seconds: 15));
       return response.statusCode == 200 ? response.bodyBytes : null;
     } on Exception {

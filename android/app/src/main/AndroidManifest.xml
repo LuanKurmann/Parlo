@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Internet für Platzdaten (OpenStreetMap) und Luftbilder (swisstopo).
+         Ohne diese Zeile funktioniert das Netz nur in Debug-Builds. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Standort für Plätze in der Nähe und Distanz zum Grün.
          FINE = GPS-genau, COARSE = ungefähr (Android verlangt beide). -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

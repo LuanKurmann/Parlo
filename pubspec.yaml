@@ -29,6 +29,8 @@ flutter:
   # Liste der Schweizer Golfplätze (© OpenStreetMap-Mitwirkende, ODbL).
   assets:
     - assets/courses_ch.json
+    # Lizenz der Schrift, erscheint auf der Lizenzseite der App.
+    - assets/fonts/OFL.txt
 
   fonts:
     - family: PlusJakartaSans

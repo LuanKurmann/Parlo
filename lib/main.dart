@@ -6,11 +6,13 @@ import 'data/database.dart';
 import 'data/profile_repository.dart';
 import 'data/round_repository.dart';
 import 'data/settings_repository.dart';
+import 'legal/licenses.dart';
 import 'screens/app_shell.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_motion.dart';
 
 void main() {
+  registerLicenses();
   // Die Datenbank wird genau einmal beim Start erzeugt und dann
   // weitergereicht. Die Datei liegt im privaten Speicher der App.
   final db = AppDatabase();

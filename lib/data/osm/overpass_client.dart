@@ -31,10 +31,16 @@ class OverpassClient {
   }) : _client = client ?? http.Client(),
        _wait = wait ?? Future<void>.delayed;
 
+  /// Nur Server, deren Betreiber kommerzielle Apps erlauben. overpass-api.de
+  /// (FOSSGIS) bittet kommerzielle Nutzer, einen anderen Server zu nehmen;
+  /// Private.coffee erlaubt es ausdrücklich.
   static const defaultServers = [
-    'https://overpass-api.de/api/interpreter',
     'https://overpass.private.coffee/api/interpreter',
   ];
+
+  /// Die Betreiber verlangen einen User-Agent, der die App erkennbar macht.
+  static const userAgent =
+      'Parlo/1.0 (Golf-App; +https://github.com/LuanKurmann/Parlo)';
 
   final http.Client _client;
   final List<String> servers;
@@ -69,7 +75,7 @@ class OverpassClient {
       final response = await _client
           .post(
             Uri.parse(server),
-            headers: const {'User-Agent': 'Parlo-Golf-App/1.0'},
+            headers: const {'User-Agent': userAgent},
             // Als Formular senden: data=<Abfrage>
             body: {'data': query},
           )

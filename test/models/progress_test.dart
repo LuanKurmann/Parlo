@@ -122,4 +122,32 @@ void main() {
       expect(b.progressText, 'Bester Wert: 1.6 Putts pro Loch');
     });
   });
+
+  group('RoundReward', () {
+    test('erste Runde: XP und zwei neue Abzeichen', () {
+      final reward = RoundReward.of(play(), earlier: []);
+
+      expect(reward.xp, 180);
+      expect(reward.levelUp, isFalse);
+      expect(reward.newBadges.map((b) => b.name), ['Erste Runde', 'Par-Serie']);
+    });
+
+    test('zweite gleiche Runde: Level-Up, aber nichts Neues', () {
+      final reward = RoundReward.of(play(day: 2), earlier: [play()]);
+
+      expect(reward.before.xp, 180);
+      expect(reward.after.xp, 360);
+      expect(reward.levelUp, isTrue);
+      expect(reward.newBadges, isEmpty);
+    });
+
+    test('Birdie in späterer Runde gibt "Erster Birdie"', () {
+      final reward = RoundReward.of(
+        play(day: 2, extraStrokes: {0: -1}),
+        earlier: [play()],
+      );
+
+      expect(reward.newBadges.map((b) => b.name), ['Erster Birdie']);
+    });
+  });
 }

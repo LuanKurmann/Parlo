@@ -35,6 +35,8 @@ abstract final class AppColors {
   static const bogeyText = Color(0xFF7A5200); // Bogey auf der Scorekarte
 
   // Fortschritt (Punkte über den Löchern)
+  static const limeTint = Color(0xFFEEF8D6); // XP-Karte
+  static const limeText = Color(0xFF33500A); // Text auf limeTint
   static const progressTodo = Color(0xFFDEDCD3);
 
   /// Weicher Schatten unter Karten, wie im Prototyp.

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_course.dart';
 import '../data/round_repository.dart';
+import '../models/progress.dart';
 import '../models/round.dart';
 import '../theme/app_colors.dart';
 import 'home_screen.dart';
@@ -110,6 +111,9 @@ class _AppShellState extends State<AppShell> {
             navigator.pop();
           },
           onFinish: (round) {
+            // Belohnung berechnen, bevor die Runde in _rounds landet:
+            // _rounds enthält hier noch nur die früheren Runden.
+            final reward = RoundReward.of(round, earlier: _rounds);
             setState(() {
               _rounds = [round, ..._rounds];
               _pausedRound = null;
@@ -117,8 +121,11 @@ class _AppShellState extends State<AppShell> {
             unawaited(_repo.saveFinishedRound(round));
             navigator.pushReplacement(
               MaterialPageRoute<void>(
-                builder: (_) =>
-                    SummaryScreen(round: round, onDone: navigator.pop),
+                builder: (_) => SummaryScreen(
+                  round: round,
+                  reward: reward,
+                  onDone: navigator.pop,
+                ),
               ),
             );
           },

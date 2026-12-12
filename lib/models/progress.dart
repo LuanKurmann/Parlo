@@ -152,3 +152,33 @@ int _parStreak(Round round) {
   }
   return best;
 }
+
+/// Was eine eben beendete Runde gebracht hat: XP, neue Abzeichen, Level-Up.
+///
+/// Rechnet den Fortschritt zweimal: ohne und mit der neuen Runde.
+/// Der Unterschied ist die Belohnung.
+class RoundReward {
+  RoundReward._(this.xp, this.before, this.after);
+
+  /// [earlier]: alle Runden, die vorher schon beendet waren.
+  factory RoundReward.of(Round round, {required List<Round> earlier}) =>
+      RoundReward._(
+        Progress.xpForRound(round),
+        Progress.from(earlier),
+        Progress.from([round, ...earlier]),
+      );
+
+  final int xp;
+  final Progress before;
+  final Progress after;
+
+  bool get levelUp => after.level > before.level;
+
+  /// Abzeichen, die vorher gesperrt waren und jetzt verdient sind.
+  /// Die Liste der Abzeichen hat immer dieselbe Reihenfolge, deshalb
+  /// lässt sich Position i vorher und nachher vergleichen.
+  List<Achievement> get newBadges => [
+    for (var i = 0; i < after.badges.length; i++)
+      if (after.badges[i].earned && !before.badges[i].earned) after.badges[i],
+  ];
+}

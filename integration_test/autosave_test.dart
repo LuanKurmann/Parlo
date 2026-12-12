@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:parlo/data/course_repository.dart';
 import 'package:parlo/data/database.dart';
 import 'package:parlo/data/profile_repository.dart';
 import 'package:parlo/data/round_repository.dart';
@@ -33,6 +34,7 @@ void main() {
         repository: repository,
         profileRepository: profiles,
         settingsRepository: SettingsRepository(db),
+        courseRepository: CourseRepository(db),
       ),
     );
     await tester.pumpAndSettle();

@@ -1,0 +1,151 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parlo/data/osm/overpass_client.dart';
+import 'package:parlo/models/course.dart';
+import 'package:parlo/models/course_summary.dart';
+import 'package:parlo/models/geo_point.dart';
+import 'package:parlo/models/settings.dart';
+import 'package:parlo/screens/course_detail_screen.dart';
+import 'package:parlo/theme/app_theme.dart';
+
+void main() {
+  const summary = CourseSummary(
+    name: 'Testplatz',
+    place: 'Bern',
+    latitude: 47,
+    longitude: 7.5,
+    osmIds: ['way/1'],
+  );
+
+  /// Ein kleiner 9-Loch-Platz, bei dem Loch 2 fehlt und Loch 3 kein Par hat.
+  CourseDetails course() {
+    CourseHole hole(int n, int? par) => CourseHole(
+      number: n,
+      par: par,
+      line: [GeoPoint(47, 7.5), GeoPoint(47.003, 7.5)], // ca. 334 m
+    );
+    return CourseDetails(
+      name: 'Testplatz',
+      features: const [],
+      layouts: [
+        CourseLayout(
+          name: 'Testplatz',
+          boundary: const [
+            GeoPoint(46.99, 7.49),
+            GeoPoint(46.99, 7.51),
+            GeoPoint(47.01, 7.51),
+            GeoPoint(47.01, 7.49),
+          ],
+          holes: [
+            hole(1, 4),
+            hole(3, null),
+            for (var n = 4; n <= 9; n++) hole(n, 4),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Text nur im unteren Fenster suchen, nicht in der Liste dahinter.
+  Finder inSheet(String text) =>
+      find.descendant(of: find.byType(BottomSheet), matching: find.text(text));
+
+  Future<List<CourseDetails>> pump(
+    WidgetTester tester,
+    Future<CourseDetails> Function() load, {
+    DistanceUnit unit = DistanceUnit.meters,
+  }) async {
+    final saved = <CourseDetails>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: CourseDetailScreen(
+          summary: summary,
+          load: load,
+          onSave: saved.add,
+          distanceUnit: unit,
+        ),
+      ),
+    );
+    return saved;
+  }
+
+  testWidgets('zeigt Ladeanzeige, dann die Löcher', (tester) async {
+    final completer = Completer<CourseDetails>();
+    await pump(tester, () => completer.future);
+
+    expect(find.text('Ich hole die Platzdaten …'), findsOneWidget);
+
+    completer.complete(course());
+    await tester.pumpAndSettle();
+    expect(find.text('Testplatz'), findsOneWidget);
+    expect(find.text('Par 4 · 334 m'), findsWidgets);
+    expect(find.textContaining('Bei 2 Löchern fehlen Angaben'), findsOneWidget);
+    // Par ist unbekannt, solange Löcher fehlen.
+    expect(find.text('–'), findsNWidgets(2));
+  });
+
+  testWidgets('Yards-Einstellung gilt auch hier', (tester) async {
+    await pump(tester, () async => course(), unit: DistanceUnit.yards);
+    await tester.pumpAndSettle();
+    expect(find.text('Par 4 · 365 yd'), findsWidgets);
+  });
+
+  testWidgets('Fehler: Meldung und nochmals versuchen', (tester) async {
+    var calls = 0;
+    await pump(tester, () async {
+      calls++;
+      if (calls == 1) throw const OverpassException('Server ausgelastet.');
+      return course();
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text('Server ausgelastet.'), findsOneWidget);
+    await tester.tap(find.text('Nochmals versuchen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Testplatz'), findsOneWidget);
+    expect(calls, 2);
+  });
+
+  testWidgets('fehlende Löcher ergänzen und speichern', (tester) async {
+    final saved = await pump(tester, () async => course());
+    await tester.pumpAndSettle();
+
+    // Loch 2 fehlt ganz: Par 3 und Länge eintragen.
+    // ensureVisible scrollt, bis die Zeile sichtbar ist (Testbildschirm
+    // ist nur 800×600 gross).
+    await tester.ensureVisible(find.text('Angaben fehlen').first);
+    await tester.pump();
+    await tester.tap(find.text('Angaben fehlen').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Loch 2'), findsOneWidget);
+    await tester.tap(inSheet('3'));
+    await tester.enterText(find.byType(TextField), '150');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+
+    // Loch 3 hat eine Spiellinie, dort wird keine Länge abgefragt.
+    await tester.ensureVisible(find.text('Angaben fehlen'));
+    await tester.pump();
+    await tester.tap(find.text('Angaben fehlen'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(inSheet('5'));
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Angaben fehlen'), findsNothing);
+    expect(find.textContaining('fehlen Angaben'), findsNothing);
+    expect(find.text('Par 3 · 150 m'), findsOneWidget);
+    await tester.ensureVisible(find.text('Par'));
+    await tester.pump();
+    expect(find.text('36'), findsOneWidget); // 4·7 + 3 + 5
+
+    final layout = saved.last.layouts.single;
+    expect(layout.isComplete, isTrue);
+    expect(layout.hole(2)!.lengthMeters, 150);
+    expect(layout.hole(3)!.par, 5);
+  });
+}

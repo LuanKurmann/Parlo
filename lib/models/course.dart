@@ -27,9 +27,38 @@ enum FeatureKind {
   pin, // Fahnenposition auf dem Grün
 }
 
+/// Punkte als JSON: [Breite, Länge], auf 7 Stellen gerundet (ca. 1 cm).
+/// Kürzer als {"lat": …, "lon": …}, das spart bei Tausenden Punkten Platz.
+List<double> _pointToJson(GeoPoint p) => [
+  double.parse(p.lat.toStringAsFixed(7)),
+  double.parse(p.lon.toStringAsFixed(7)),
+];
+
+GeoPoint _pointFromJson(Object? json) {
+  final [lat, lon] = (json as List).cast<num>();
+  return GeoPoint(lat.toDouble(), lon.toDouble());
+}
+
+List<GeoPoint> _lineFromJson(Object? json) => [
+  for (final p in json as List) _pointFromJson(p),
+];
+
 /// Ein Element der Karte: eine Fläche, eine Linie oder ein Punkt.
 class MapFeature {
   const MapFeature({required this.kind, required this.rings});
+
+  factory MapFeature.fromJson(Map<String, dynamic> json) => MapFeature(
+    // `byName`: aus dem Text "tree" wird wieder FeatureKind.tree.
+    kind: FeatureKind.values.byName(json['k'] as String),
+    rings: [for (final r in json['r'] as List) _lineFromJson(r)],
+  );
+
+  Map<String, dynamic> toJson() => {
+    'k': kind.name,
+    'r': [
+      for (final r in rings) [for (final p in r) _pointToJson(p)],
+    ],
+  };
 
   final FeatureKind kind;
 
@@ -43,10 +72,27 @@ class MapFeature {
 class CourseHole {
   const CourseHole({
     required this.number,
-    required this.line,
+    this.line = const [],
     this.par,
     this.handicap,
+    this.manualLengthMeters,
   });
+
+  factory CourseHole.fromJson(Map<String, dynamic> json) => CourseHole(
+    number: json['n'] as int,
+    par: json['par'] as int?,
+    handicap: json['hcp'] as int?,
+    manualLengthMeters: json['len'] as int?,
+    line: _lineFromJson(json['line']),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'n': number,
+    'par': par,
+    'hcp': handicap,
+    'len': manualLengthMeters,
+    'line': [for (final p in line) _pointToJson(p)],
+  };
 
   final int number;
 
@@ -57,13 +103,31 @@ class CourseHole {
   final int? handicap;
 
   /// Spiellinie: erster Punkt Abschlag, letzter Punkt Grün.
+  /// Leer bei Löchern, die man von Hand ergänzt hat.
   final List<GeoPoint> line;
+
+  /// Von Hand eingetragene Länge. Hat Vorrang vor der Spiellinie.
+  final int? manualLengthMeters;
+
+  /// Hat das Loch eine Spiellinie aus OSM (also eine Karte)?
+  bool get hasLine => line.length >= 2;
 
   GeoPoint get tee => line.first;
   GeoPoint get green => line.last;
 
-  /// Länge entlang der Spiellinie in Metern.
-  int get lengthMeters => pathLength(line).round();
+  /// Länge in Metern: von Hand eingetragen oder entlang der Spiellinie.
+  /// null = unbekannt.
+  int? get lengthMeters =>
+      manualLengthMeters ?? (hasLine ? pathLength(line).round() : null);
+
+  /// Kopie mit neuem Par und neuer Länge (beim Ergänzen).
+  CourseHole withPar(int par, {int? lengthMeters}) => CourseHole(
+    number: number,
+    line: line,
+    par: par,
+    handicap: handicap,
+    manualLengthMeters: lengthMeters ?? manualLengthMeters,
+  );
 }
 
 /// Ein Platz innerhalb einer Anlage, z. B. "18 Loch" und "9 Loch" beim
@@ -74,6 +138,21 @@ class CourseLayout {
     required this.holes,
     required this.boundary,
   });
+
+  factory CourseLayout.fromJson(Map<String, dynamic> json) => CourseLayout(
+    name: json['name'] as String,
+    boundary: _lineFromJson(json['boundary']),
+    holes: [
+      for (final h in json['holes'] as List)
+        CourseHole.fromJson(h as Map<String, dynamic>),
+    ],
+  );
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'boundary': [for (final p in boundary) _pointToJson(p)],
+    'holes': [for (final h in holes) h.toJson()],
+  };
 
   final String name;
 
@@ -98,6 +177,38 @@ class CourseLayout {
         if (!known.contains(n)) n,
     ];
   }
+
+  /// Löcher, die man vor dem Spielen ergänzen muss: fehlende und solche
+  /// ohne Par.
+  List<int> get holesToComplete => [
+    ...missingHoles,
+    for (final h in holes)
+      if (h.par == null) h.number,
+  ]..sort();
+
+  /// Bereit zum Spielen: alle Löcher da, jedes mit Par.
+  bool get isComplete => holesToComplete.isEmpty;
+
+  /// Gesamt-Par, wenn alle Löcher ein Par haben.
+  int? get par => isComplete ? holes.fold<int>(0, (s, h) => s + h.par!) : null;
+
+  /// Gesamtlänge in Metern, wenn alle Längen bekannt sind.
+  int? get lengthMeters {
+    if (!isComplete || holes.any((h) => h.lengthMeters == null)) return null;
+    return holes.fold<int>(0, (s, h) => s + h.lengthMeters!);
+  }
+
+  /// Das Loch mit Nummer [number], oder null, wenn es (noch) fehlt.
+  CourseHole? hole(int number) =>
+      holes.where((h) => h.number == number).firstOrNull;
+
+  /// Kopie, in der [hole] ersetzt oder neu eingefügt ist.
+  CourseLayout withHole(CourseHole hole) => CourseLayout(
+    name: name,
+    boundary: boundary,
+    holes: [...holes.where((h) => h.number != hole.number), hole]
+      ..sort((a, b) => a.number.compareTo(b.number)),
+  );
 }
 
 /// Alles, was wir aus OSM über eine Anlage wissen.
@@ -107,6 +218,31 @@ class CourseDetails {
     required this.layouts,
     required this.features,
   });
+
+  factory CourseDetails.fromJson(Map<String, dynamic> json) => CourseDetails(
+    name: json['name'] as String,
+    layouts: [
+      for (final l in json['layouts'] as List)
+        CourseLayout.fromJson(l as Map<String, dynamic>),
+    ],
+    features: [
+      for (final f in json['features'] as List)
+        MapFeature.fromJson(f as Map<String, dynamic>),
+    ],
+  );
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'layouts': [for (final l in layouts) l.toJson()],
+    'features': [for (final f in features) f.toJson()],
+  };
+
+  /// Kopie, in der der Platz an Stelle [index] ersetzt ist.
+  CourseDetails withLayout(int index, CourseLayout layout) => CourseDetails(
+    name: name,
+    layouts: [for (final (i, l) in layouts.indexed) i == index ? layout : l],
+    features: features,
+  );
 
   final String name;
   final List<CourseLayout> layouts;

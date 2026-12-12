@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/course_catalog.dart';
+import '../data/course_repository.dart';
 import '../data/demo_course.dart';
 import '../data/profile_repository.dart';
 import '../data/round_repository.dart';
@@ -13,6 +14,7 @@ import '../models/progress.dart';
 import '../models/round.dart';
 import '../models/settings.dart';
 import '../theme/app_colors.dart';
+import 'course_detail_screen.dart';
 import 'courses_screen.dart';
 import 'home_screen.dart';
 import 'onboarding_screen.dart';
@@ -36,6 +38,7 @@ class AppShell extends StatefulWidget {
     required this.repository,
     required this.profileRepository,
     required this.settingsRepository,
+    required this.courseRepository,
     this.catalog,
     this.today,
   });
@@ -48,6 +51,9 @@ class AppShell extends StatefulWidget {
 
   /// Speichert und lädt die Einstellungen (z. B. Meter/Yards).
   final SettingsRepository settingsRepository;
+
+  /// Plätze aus OpenStreetMap, einmal geladen und gespeichert.
+  final CourseRepository courseRepository;
 
   /// Liste der Schweizer Golfplätze. null = die mitgelieferte Datei.
   final CourseCatalog? catalog;
@@ -199,6 +205,21 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  /// Platz-Detail als eigener Bildschirm über den Tabs.
+  void _openCourse(CourseSummary summary) {
+    final repo = widget.courseRepository;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CourseDetailScreen(
+          summary: summary,
+          distanceUnit: _settings.distanceUnit,
+          load: () => repo.details(name: summary.name, osmIds: summary.osmIds),
+          onSave: (course) => unawaited(repo.save(summary.osmIds, course)),
+        ),
+      ),
+    );
+  }
+
   void _openSettings() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -282,7 +303,7 @@ class _AppShellState extends State<AppShell> {
             onOpenRounds: _openRounds,
             onOpenRound: _openRoundDetail,
           ),
-          CoursesScreen(courses: _courses),
+          CoursesScreen(courses: _courses, onOpenCourse: _openCourse),
           StatsScreen(rounds: _rounds, today: _now),
           ProfileScreen(
             profile: _profile!,

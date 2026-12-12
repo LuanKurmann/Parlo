@@ -1,8 +1,15 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:parlo/data/course_catalog.dart';
+import 'package:parlo/data/course_repository.dart';
 import 'package:parlo/data/database.dart';
+import 'package:parlo/data/osm/overpass_client.dart';
 import 'package:parlo/data/profile_repository.dart';
 import 'package:parlo/data/round_repository.dart';
 import 'package:parlo/data/settings_repository.dart';
@@ -38,6 +45,16 @@ void main() {
           profileRepository: profiles,
           settingsRepository: settings,
           catalog: _TestCatalog(),
+          courseRepository: CourseRepository(
+            db,
+            overpass: OverpassClient(
+              // Statt Internet: die gespeicherten Moossee-Daten.
+              client: MockClient(
+                (_) async => http.Response.bytes(utf8.encode(_moossee), 200),
+              ),
+              wait: (_) async {},
+            ),
+          ),
           today: DateTime(2026, 12, 12),
         ),
       ),
@@ -321,6 +338,23 @@ void main() {
     expect(find.text('Par 4 · 374 yd'), findsOneWidget);
   });
 
+  testWidgets('Platz öffnen lädt die Details aus OSM', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Plätze'));
+    await tester.pump();
+    await tester.tap(find.text('Golfpark Moossee'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('18 Loch'), findsOneWidget);
+    expect(find.text('72'), findsOneWidget); // Par
+
+    // Zweiter Platz der Anlage.
+    await tester.tap(find.text('9 Loch'));
+    await tester.pump();
+    expect(find.text('35'), findsOneWidget); // 5+4+3+4+3+4+5+3+4
+  });
+
   testWidgets('Statistik zählt beendete Runden mit', (tester) async {
     await pumpApp(tester);
 
@@ -452,7 +486,9 @@ class _TestCatalog extends CourseCatalog {
       place: 'Münchenbuchsee',
       latitude: 47.02,
       longitude: 7.46,
-      osmIds: ['way/164019638'],
+      osmIds: ['way/164019638', 'way/335066640'],
     ),
   ];
 }
+
+final _moossee = File('test/fixtures/moossee_overpass.json').readAsStringSync();

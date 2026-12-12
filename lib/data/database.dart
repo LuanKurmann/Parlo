@@ -78,7 +78,28 @@ class AppSettings extends Table {
   TextColumn get distanceUnit => textEnum<DistanceUnit>()();
 }
 
-@DriftDatabase(tables: [Rounds, Holes, Penalties, Profiles, AppSettings])
+/// Ein aus OpenStreetMap geladener Platz (eine Anlage), damit er nur
+/// einmal aus dem Internet geholt werden muss und offline verfügbar ist.
+@DataClassName('CourseRow')
+class Courses extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// OSM-Umrisse, z. B. "way/164019638,way/335066640". Eindeutig:
+  /// Jede Anlage gibt es nur einmal.
+  TextColumn get osmKey => text().unique()();
+  TextColumn get name => text()();
+
+  /// Alle Details als JSON-Text (Löcher, Formen, Bäume …).
+  ///
+  /// Ein Textfeld statt vieler Tabellen: Die Kartendaten werden immer als
+  /// Ganzes gelesen und nie einzeln durchsucht. So bleibt es einfach.
+  TextColumn get data => text()();
+  DateTimeColumn get fetchedAt => dateTime()();
+}
+
+@DriftDatabase(
+  tables: [Rounds, Holes, Penalties, Profiles, AppSettings, Courses],
+)
 class AppDatabase extends _$AppDatabase {
   /// [executor] ist austauschbar: In der App eine Datei auf dem Gerät,
   /// in Tests eine Datenbank nur im Arbeitsspeicher.
@@ -91,8 +112,9 @@ class AppDatabase extends _$AppDatabase {
   /// Version 1: Runden, Löcher, Strafschläge.
   /// Version 2: dazu die Tabelle Profiles (Name, Handicap).
   /// Version 3: dazu die Tabelle AppSettings (Meter/Yards).
+  /// Version 4: dazu die Tabelle Courses (Plätze aus OpenStreetMap).
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -106,6 +128,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 3) {
         await m.createTable(appSettings);
+      }
+      if (from < 4) {
+        await m.createTable(courses);
       }
     },
     beforeOpen: (details) async {

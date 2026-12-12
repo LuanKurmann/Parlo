@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'data/course_repository.dart';
 import 'data/database.dart';
 import 'data/profile_repository.dart';
 import 'data/round_repository.dart';
@@ -16,6 +17,7 @@ void main() {
       repository: RoundRepository(db),
       profileRepository: ProfileRepository(db),
       settingsRepository: SettingsRepository(db),
+      courseRepository: CourseRepository(db),
     ),
   );
 }
@@ -26,11 +28,13 @@ class ParloApp extends StatelessWidget {
     required this.repository,
     required this.profileRepository,
     required this.settingsRepository,
+    required this.courseRepository,
   });
 
   final RoundRepository repository;
   final ProfileRepository profileRepository;
   final SettingsRepository settingsRepository;
+  final CourseRepository courseRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +46,7 @@ class ParloApp extends StatelessWidget {
         repository: repository,
         profileRepository: profileRepository,
         settingsRepository: settingsRepository,
+        courseRepository: courseRepository,
       ),
     );
   }

@@ -1,0 +1,541 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/osm/overpass_client.dart';
+import '../models/course.dart';
+import '../models/course_summary.dart';
+import '../models/settings.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../utils/format.dart';
+import '../widgets/app_card.dart';
+import '../widgets/circle_back_button.dart';
+import '../widgets/course_overview.dart';
+import '../widgets/pfiff.dart';
+import '../widgets/segmented_choice.dart';
+import '../widgets/speech_bubble.dart';
+
+/// Bildschirm "Platz": Übersicht, Kennzahlen und alle Löcher.
+///
+/// Lädt die Details beim Öffnen über [load] (aus der Datenbank oder aus
+/// OSM). Der Bildschirm kennt die Datenbank nicht, er bekommt nur
+/// Funktionen zum Laden und Speichern.
+class CourseDetailScreen extends StatefulWidget {
+  const CourseDetailScreen({
+    super.key,
+    required this.summary,
+    required this.load,
+    required this.onSave,
+    this.distanceUnit = DistanceUnit.meters,
+  });
+
+  final CourseSummary summary;
+  final Future<CourseDetails> Function() load;
+
+  /// Wird nach dem Ergänzen eines Lochs mit dem neuen Stand aufgerufen.
+  final ValueChanged<CourseDetails> onSave;
+  final DistanceUnit distanceUnit;
+
+  @override
+  State<CourseDetailScreen> createState() => _CourseDetailScreenState();
+}
+
+class _CourseDetailScreenState extends State<CourseDetailScreen> {
+  CourseDetails? _course;
+
+  /// Fehlermeldung, wenn das Laden nicht geklappt hat.
+  String? _error;
+
+  /// Gewählter Platz der Anlage (18 Loch / 9 Loch).
+  int _layoutIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final course = await widget.load();
+      if (!mounted) return;
+      setState(() => _course = course);
+    } on OverpassException catch (e) {
+      // `on … catch`: fängt nur diesen Fehlertyp. Andere Fehler (z. B.
+      // Programmierfehler) sollen nicht still verschluckt werden.
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    }
+  }
+
+  Future<void> _editHole(CourseLayout layout, int number) async {
+    final result = await showModalBottomSheet<(int, int?)>(
+      context: context,
+      isScrollControlled: true, // Sheet darf über die Tastatur wachsen
+      showDragHandle: true,
+      builder: (_) => _HoleSheet(
+        number: number,
+        hole: layout.hole(number),
+        unit: widget.distanceUnit,
+      ),
+    );
+    if (result == null || !mounted) return;
+    final (par, length) = result;
+    final hole = layout.hole(number) ?? CourseHole(number: number);
+    final course = _course!.withLayout(
+      _layoutIndex,
+      layout.withHole(hole.withPar(par, lengthMeters: length)),
+    );
+    setState(() => _course = course);
+    widget.onSave(course);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final course = _course;
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+          children: [
+            const Row(
+              children: [
+                CircleBackButton(),
+                SizedBox(width: 12),
+                Text('PLATZ', style: AppTheme.overline),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (course == null)
+              _error == null
+                  ? const _Loading()
+                  : _LoadError(message: _error!, onRetry: _load)
+            else
+              ..._content(course),
+            const SizedBox(height: 16),
+            const Text(
+              'Platzdaten © OpenStreetMap-Mitwirkende',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: AppColors.textSubtle),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _content(CourseDetails course) {
+    final summary = widget.summary;
+    if (course.layouts.isEmpty) {
+      return [
+        _Title(summary: summary, subtitle: summary.place),
+        const SizedBox(height: 16),
+        const _Hint(
+          text:
+              'In OpenStreetMap sind für diesen Platz noch keine Löcher '
+              'eingetragen.',
+        ),
+      ];
+    }
+    final layout = course.layouts[_layoutIndex];
+    final unit = widget.distanceUnit;
+    final toComplete = layout.holesToComplete;
+
+    return [
+      SizedBox(
+        height: 190,
+        child: CourseOverview(course: course, focus: layout.boundary),
+      ),
+      const SizedBox(height: 16),
+      _Title(
+        summary: summary,
+        subtitle: course.layouts.length > 1
+            ? '${summary.place} · ${course.layouts.length} Plätze'
+            : summary.place,
+      ),
+      if (course.layouts.length > 1) ...[
+        const SizedBox(height: 14),
+        SegmentedChoice(
+          width: double.infinity,
+          options: [for (final (i, l) in course.layouts.indexed) (i, l.name)],
+          selected: _layoutIndex,
+          onChanged: (i) => setState(() => _layoutIndex = i),
+        ),
+      ],
+      const SizedBox(height: 14),
+      Row(
+        children: [
+          _Stat(value: '${layout.expectedHoles}', label: 'Löcher'),
+          const SizedBox(width: 8),
+          _Stat(value: layout.par?.toString() ?? '–', label: 'Par'),
+          const SizedBox(width: 8),
+          _Stat(
+            value: switch (layout.lengthMeters) {
+              final m? => formatDistance(m, unit),
+              null => '–',
+            },
+            label: 'Länge',
+          ),
+        ],
+      ),
+      if (toComplete.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        _Hint(
+          text: toComplete.length == 1
+              ? 'Bei Loch ${toComplete.single} fehlt das Par. '
+                    'Tippe darauf, um es zu ergänzen.'
+              : 'Bei ${toComplete.length} Löchern fehlen Angaben. '
+                    'Tippe auf ein Loch, um es zu ergänzen.',
+        ),
+      ],
+      const SizedBox(height: 22),
+      const Text('LÖCHER', style: AppTheme.overline),
+      const SizedBox(height: 10),
+      AppCard(
+        padding: EdgeInsets.zero,
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var n = 1; n <= layout.expectedHoles; n++)
+                _HoleRow(
+                  number: n,
+                  hole: layout.hole(n),
+                  unit: unit,
+                  last: n == layout.expectedHoles,
+                  onTap: () => _editHole(layout, n),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title({required this.summary, required this.subtitle});
+
+  final CourseSummary summary;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(summary.name, style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 6),
+        Text(
+          subtitle,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textMuted,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: AppCard(
+        radius: 20,
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Hint extends StatelessWidget {
+  const _Hint({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.amberTint,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.edit_note_rounded, color: AppColors.bogeyText),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+                color: AppColors.bogeyText,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HoleRow extends StatelessWidget {
+  const _HoleRow({
+    required this.number,
+    required this.hole,
+    required this.unit,
+    required this.last,
+    required this.onTap,
+  });
+
+  final int number;
+  final CourseHole? hole;
+  final DistanceUnit unit;
+  final bool last;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final par = hole?.par;
+    final length = hole?.lengthMeters;
+    final incomplete = par == null;
+
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          border: last
+              ? null
+              : const Border(bottom: BorderSide(color: AppColors.surfaceMuted)),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: Text(
+                '$number',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                incomplete
+                    ? 'Angaben fehlen'
+                    : [
+                        'Par $par',
+                        if (length != null) formatDistance(length, unit),
+                      ].join(' · '),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: incomplete ? AppColors.danger : AppColors.text,
+                ),
+              ),
+            ),
+            if (hole?.handicap case final hcp?)
+              Text(
+                'Hcp $hcp',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSubtle,
+                ),
+              ),
+            const SizedBox(width: 6),
+            Icon(
+              incomplete ? Icons.add_circle_rounded : Icons.edit_rounded,
+              size: incomplete ? 22 : 16,
+              color: incomplete ? AppColors.danger : AppColors.textSubtle,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Unteres Fenster zum Ergänzen oder Korrigieren eines Lochs.
+/// Gibt (Par, Länge in Metern oder null) zurück.
+class _HoleSheet extends StatefulWidget {
+  const _HoleSheet({
+    required this.number,
+    required this.hole,
+    required this.unit,
+  });
+
+  final int number;
+  final CourseHole? hole;
+  final DistanceUnit unit;
+
+  @override
+  State<_HoleSheet> createState() => _HoleSheetState();
+}
+
+class _HoleSheetState extends State<_HoleSheet> {
+  late int _par = widget.hole?.par ?? 4;
+
+  /// Ein Controller verwaltet den Text eines Textfelds. Er muss in
+  /// `dispose` wieder freigegeben werden.
+  late final _length = TextEditingController(
+    text: switch (widget.hole?.manualLengthMeters) {
+      final m? =>
+        widget.unit == DistanceUnit.yards ? '${(m / 0.9144).round()}' : '$m',
+      null => '',
+    },
+  );
+
+  @override
+  void dispose() {
+    _length.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final entered = int.tryParse(_length.text);
+    final meters = entered == null
+        ? null
+        : widget.unit == DistanceUnit.yards
+        ? (entered * 0.9144).round()
+        : entered;
+    Navigator.of(context).pop((_par, meters));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasLine = widget.hole?.hasLine ?? false;
+    final unitLabel = widget.unit == DistanceUnit.yards ? 'yd' : 'm';
+
+    return Padding(
+      // Platz für die Tastatur lassen.
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Loch ${widget.number}',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 16),
+          const Text('PAR', style: AppTheme.overline),
+          const SizedBox(height: 8),
+          SegmentedChoice(
+            width: double.infinity,
+            options: const [(3, '3'), (4, '4'), (5, '5'), (6, '6')],
+            selected: _par,
+            onChanged: (p) => setState(() => _par = p),
+          ),
+          // Länge nur abfragen, wenn OSM keine Spiellinie hat.
+          if (!hasLine) ...[
+            const SizedBox(height: 16),
+            Text('LÄNGE (FREIWILLIG)', style: AppTheme.overline),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _length,
+              keyboardType: TextInputType.number,
+              // Nur Ziffern zulassen.
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                hintText: 'z. B. 350',
+                suffixText: unitLabel,
+              ),
+            ),
+          ],
+          const SizedBox(height: 20),
+          FilledButton(onPressed: _save, child: const Text('Speichern')),
+        ],
+      ),
+    );
+  }
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 40),
+      child: Column(
+        children: [
+          Pfiff(mood: PfiffMood.think, size: 110),
+          SizedBox(height: 12),
+          SpeechBubble(text: 'Ich hole die Platzdaten …'),
+          SizedBox(height: 20),
+          CircularProgressIndicator(),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Column(
+        children: [
+          const Pfiff(mood: PfiffMood.sad, size: 110),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 15, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 18),
+          FilledButton(
+            onPressed: onRetry,
+            child: const Text('Nochmals versuchen'),
+          ),
+        ],
+      ),
+    );
+  }
+}

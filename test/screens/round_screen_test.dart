@@ -16,6 +16,7 @@ void main() {
         home: RoundScreen(
           round: DemoCourse.newRound(holeCount: holes),
           onFinish: finished.add,
+          onPause: (_, _) {},
         ),
       ),
     );
@@ -74,5 +75,46 @@ void main() {
     await tester.tap(find.text('Runde beenden'));
     expect(finished, hasLength(1));
     expect(finished.single.totalStrokes, 7); // Par 4 + Par 3
+  });
+
+  testWidgets('× pausiert mit aktuellem Loch und Stand', (tester) async {
+    (Round, int)? paused;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: RoundScreen(
+          round: DemoCourse.newRound(),
+          onFinish: (_) {},
+          onPause: (round, hole) => paused = (round, hole),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Nächstes Loch'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Schlag mehr'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Runde pausieren'));
+
+    expect(paused, isNotNull);
+    final (round, hole) = paused!;
+    expect(hole, 1); // Loch 2
+    expect(round.holes[1].strokes, 4); // Par 3 + 1
+  });
+
+  testWidgets('Fortsetzen startet auf dem gespeicherten Loch', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: RoundScreen(
+          round: DemoCourse.newRound(),
+          initialHoleIndex: 4,
+          onFinish: (_) {},
+          onPause: (_, _) {},
+        ),
+      ),
+    );
+
+    expect(find.text('Loch 5'), findsOneWidget);
   });
 }

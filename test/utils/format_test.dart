@@ -13,4 +13,11 @@ void main() {
     expect(formatDateLong(DateTime(2026, 3, 2)), 'Montag, 2. März');
     expect(formatDateLong(DateTime(2026, 3, 1)), 'Sonntag, 1. März');
   });
+
+  test('formatRoundDate', () {
+    final now = DateTime(2026, 3, 1, 15, 30);
+    expect(formatRoundDate(DateTime(2026, 3, 1, 8), now: now), 'Heute');
+    expect(formatRoundDate(DateTime(2026, 2, 28, 18), now: now), 'Gestern');
+    expect(formatRoundDate(DateTime(2026, 2, 27), now: now), 'Fr, 27. Feb.');
+  });
 }

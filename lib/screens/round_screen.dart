@@ -12,13 +12,26 @@ import '../widgets/square_button.dart';
 /// Ein StatefulWidget, weil sich hier Daten ändern (Schläge, aktuelles Loch).
 /// Die Daten selbst liegen in der State-Klasse darunter.
 class RoundScreen extends StatefulWidget {
-  const RoundScreen({super.key, required this.round, required this.onFinish});
+  const RoundScreen({
+    super.key,
+    required this.round,
+    required this.onFinish,
+    required this.onPause,
+    this.initialHoleIndex = 0,
+  });
 
-  /// Die Runde zu Beginn (alle Löcher mit Startwerten).
+  /// Die Runde zu Beginn (neu oder pausiert).
   final Round round;
+
+  /// Auf welchem Loch es losgeht (> 0 beim Fortsetzen).
+  final int initialHoleIndex;
 
   /// Wird nach dem letzten Loch mit der fertigen Runde aufgerufen.
   final ValueChanged<Round> onFinish;
+
+  /// Wird beim Pausieren (× oder Zurück-Geste) mit dem aktuellen Stand
+  /// aufgerufen, damit die Runde später fortgesetzt werden kann.
+  final void Function(Round round, int holeIndex) onPause;
 
   @override
   State<RoundScreen> createState() => _RoundScreenState();
@@ -27,7 +40,7 @@ class RoundScreen extends StatefulWidget {
 class _RoundScreenState extends State<RoundScreen> {
   // Der Zustand ("State") dieses Bildschirms.
   late Round _round = widget.round;
-  int _holeIndex = 0;
+  late int _holeIndex = widget.initialHoleIndex;
 
   HoleScore get _hole => _round.holes[_holeIndex];
   bool get _isLastHole => _holeIndex == _round.holes.length - 1;
@@ -50,106 +63,133 @@ class _RoundScreenState extends State<RoundScreen> {
 
   void _previous() => setState(() => _holeIndex--);
 
+  void _pause() => widget.onPause(_round, _holeIndex);
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final hole = _hole;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _HoleProgress(count: _round.holes.length, current: _holeIndex),
-              const SizedBox(height: 20),
-              Text('Loch ${hole.number}', style: text.headlineMedium),
-              Text(
-                'Par ${hole.par} · ${hole.lengthMeters} m',
-                style: text.labelLarge?.copyWith(color: AppColors.textMuted),
-              ),
-              const SizedBox(height: 16),
-              // Expanded + Scrollen: Auf kleinen Handys passt die Karte
-              // sonst nicht zwischen Kopf und Buttons.
-              Expanded(
-                child: SingleChildScrollView(
-                  child: AppCard(
-                    child: Column(
-                      children: [
-                        _StrokeCounter(
-                          hole: hole,
-                          onMinus: () => _updateHole((h) => h.removeStroke()),
-                          onPlus: () => _updateHole((h) => h.addStroke()),
-                        ),
-                        const SizedBox(height: 14),
-                        const Divider(
-                          height: 2,
-                          thickness: 2,
-                          color: AppColors.surfaceMuted,
-                        ),
-                        const SizedBox(height: 14),
-                        _CounterRow(
-                          label: 'Putts',
-                          value: hole.putts,
-                          onMinus: () => _updateHole((h) => h.removePutt()),
-                          onPlus: () => _updateHole((h) => h.addPutt()),
-                        ),
-                        const SizedBox(height: 14),
-                        _CounterRow(
-                          label: 'Strafschläge',
-                          value: hole.penaltyStrokes,
-                          onMinus: () => _updateHole(
-                            (h) => h.removePenalty(h.penalties.length - 1),
+    // PopScope fängt "Zurück" ab (Wischgeste auf iOS, Zurück-Taste auf
+    // Android). canPop: false verhindert, dass der Bildschirm einfach
+    // verschwindet; stattdessen pausieren wir die Runde sauber.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _pause();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    SquareButton(
+                      label: '×',
+                      semanticLabel: 'Runde pausieren',
+                      size: 44,
+                      onPressed: _pause,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _HoleProgress(
+                        count: _round.holes.length,
+                        current: _holeIndex,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Text('Loch ${hole.number}', style: text.headlineMedium),
+                Text(
+                  'Par ${hole.par} · ${hole.lengthMeters} m',
+                  style: text.labelLarge?.copyWith(color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 16),
+                // Expanded + Scrollen: Auf kleinen Handys passt die Karte
+                // sonst nicht zwischen Kopf und Buttons.
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: AppCard(
+                      child: Column(
+                        children: [
+                          _StrokeCounter(
+                            hole: hole,
+                            onMinus: () => _updateHole((h) => h.removeStroke()),
+                            onPlus: () => _updateHole((h) => h.addStroke()),
                           ),
-                          onPlus: () => _updateHole(
-                            (h) => h.addPenalty(PenaltyType.other),
-                          ),
-                        ),
-                        if (hole.hasFairway) ...[
                           const SizedBox(height: 14),
-                          _FairwayPicker(
-                            selected: hole.fairway,
-                            onSelect: (f) =>
-                                _updateHole((h) => h.setFairway(f)),
+                          const Divider(
+                            height: 2,
+                            thickness: 2,
+                            color: AppColors.surfaceMuted,
                           ),
+                          const SizedBox(height: 14),
+                          _CounterRow(
+                            label: 'Putts',
+                            value: hole.putts,
+                            onMinus: () => _updateHole((h) => h.removePutt()),
+                            onPlus: () => _updateHole((h) => h.addPutt()),
+                          ),
+                          const SizedBox(height: 14),
+                          _CounterRow(
+                            label: 'Strafschläge',
+                            value: hole.penaltyStrokes,
+                            onMinus: () => _updateHole(
+                              (h) => h.removePenalty(h.penalties.length - 1),
+                            ),
+                            onPlus: () => _updateHole(
+                              (h) => h.addPenalty(PenaltyType.other),
+                            ),
+                          ),
+                          if (hole.hasFairway) ...[
+                            const SizedBox(height: 14),
+                            _FairwayPicker(
+                              selected: hole.fairway,
+                              onSelect: (f) =>
+                                  _updateHole((h) => h.setFairway(f)),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  if (_holeIndex > 0) ...[
-                    FilledButton(
-                      onPressed: _previous,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 58),
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        backgroundColor: AppColors.surfaceMuted,
-                        foregroundColor: AppColors.text,
-                        textStyle: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    if (_holeIndex > 0) ...[
+                      FilledButton(
+                        onPressed: _previous,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 58),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          backgroundColor: AppColors.surfaceMuted,
+                          foregroundColor: AppColors.text,
+                          textStyle: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        child: const Text('Zurück'),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _next,
+                        child: Text(
+                          _isLastHole ? 'Runde beenden' : 'Nächstes Loch',
                         ),
                       ),
-                      child: const Text('Zurück'),
                     ),
-                    const SizedBox(width: 10),
                   ],
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _next,
-                      child: Text(
-                        _isLastHole ? 'Runde beenden' : 'Nächstes Loch',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

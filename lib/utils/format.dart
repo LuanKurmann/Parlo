@@ -32,3 +32,38 @@ const _months = [
 /// `weekday` geht in Dart von 1 (Montag) bis 7 (Sonntag), deshalb -1.
 String formatDateLong(DateTime date) =>
     '${_weekdays[date.weekday - 1]}, ${date.day}. ${_months[date.month - 1]}';
+
+const _weekdaysShort = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+const _monthsShort = [
+  'Jan.',
+  'Feb.',
+  'März',
+  'Apr.',
+  'Mai',
+  'Juni',
+  'Juli',
+  'Aug.',
+  'Sept.',
+  'Okt.',
+  'Nov.',
+  'Dez.',
+];
+
+/// Kurzes Datum für Rundenlisten: "Heute", "Gestern" oder "Sa, 5. Dez.".
+///
+/// [now] ist nur für Tests da, sonst gilt die aktuelle Zeit.
+String formatRoundDate(DateTime date, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  bool sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  if (sameDay(date, today)) return 'Heute';
+  // DateTime rechnet über Monatsgrenzen hinweg richtig: 1. März - 1 Tag
+  // ergibt den letzten Februar-Tag.
+  final yesterday = DateTime(today.year, today.month, today.day - 1);
+  if (sameDay(date, yesterday)) return 'Gestern';
+
+  return '${_weekdaysShort[date.weekday - 1]}, ${date.day}. '
+      '${_monthsShort[date.month - 1]}';
+}

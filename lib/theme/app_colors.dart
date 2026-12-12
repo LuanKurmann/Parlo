@@ -21,6 +21,7 @@ abstract final class AppColors {
   static const background = Color(0xFFF3F6F2); // Seitenhintergrund
   static const surface = Color(0xFFFFFFFF); // Karten
   static const surfaceMuted = Color(0xFFE9EEE8); // +/- Buttons, Trennlinien
+  static const borderMuted = Color(0xFFC9CFC9); // Rahmen von Hinweisen
 
   // Text
   static const text = Color(0xFF0F1F17); // Haupttext

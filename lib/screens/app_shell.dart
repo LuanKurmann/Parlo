@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/demo_course.dart';
+import '../models/round.dart';
 import '../theme/app_colors.dart';
 import 'home_screen.dart';
 import 'placeholder_screen.dart';
@@ -9,11 +10,14 @@ import 'summary_screen.dart';
 
 /// Der Rahmen der App: die vier Tabs und die Tab-Leiste unten.
 ///
-/// Stateful, weil er sich merkt, welcher Tab gerade offen ist.
+/// Hier liegen auch die Daten, die mehrere Bildschirme brauchen:
+/// die gespielten Runden und eine pausierte Runde. Das nennt man
+/// "State nach oben heben" (lifting state up): Der gemeinsame Zustand wohnt
+/// beim nächsten gemeinsamen Eltern-Widget und wird nach unten weitergegeben.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.today});
 
-  /// Nur für Tests, wird an die Home-Seite weitergegeben.
+  /// Nur für Tests: festes "heute" statt der aktuellen Zeit.
   final DateTime? today;
 
   @override
@@ -25,25 +29,89 @@ class _AppShellState extends State<AppShell> {
 
   int _tab = _home;
 
+  /// Gespielte Runden, neueste zuerst. Noch nur im Speicher:
+  /// Beim Schliessen der App sind sie weg (Speichern kommt in Schritt 6).
+  final List<Round> _rounds = [];
+
+  /// Pausierte Runde und auf welchem Loch sie steht (null = keine).
+  Round? _pausedRound;
+  int _pausedHole = 0;
+
+  DateTime get _now => widget.today ?? DateTime.now();
+
   void _selectTab(int index) => setState(() => _tab = index);
 
-  /// Startet eine Runde als eigenen Bildschirm über den Tabs.
-  /// Ablauf: Runde -> Zusammenfassung -> "Fertig" -> zurück hierher.
-  void _startRound() {
+  /// "Neue Runde": Gibt es eine pausierte Runde, erst nachfragen.
+  Future<void> _startNewRound() async {
+    if (_pausedRound != null) {
+      final discard = await _confirmDiscard();
+      // Nach einem `await` kann der Bildschirm schon weg sein. `mounted`
+      // prüft, ob dieses Widget noch angezeigt wird.
+      if (!discard || !mounted) return;
+    }
+    _openRound(DemoCourse.newRound(date: _now), 0);
+  }
+
+  void _resumeRound() => _openRound(_pausedRound!, _pausedHole);
+
+  /// Öffnet die Runde als eigenen Bildschirm über den Tabs.
+  /// Ablauf: Runde -> (Pause -> zurück hierher)
+  ///             oder -> Zusammenfassung -> "Fertig" -> zurück hierher.
+  void _openRound(Round round, int holeIndex) {
     final navigator = Navigator.of(context);
     navigator.push(
       MaterialPageRoute<void>(
         builder: (_) => RoundScreen(
-          round: DemoCourse.newRound(),
-          onFinish: (round) => navigator.pushReplacement(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  SummaryScreen(round: round, onDone: navigator.pop),
-            ),
-          ),
+          round: round,
+          initialHoleIndex: holeIndex,
+          onPause: (round, holeIndex) {
+            setState(() {
+              _pausedRound = round;
+              _pausedHole = holeIndex;
+            });
+            navigator.pop();
+          },
+          onFinish: (round) {
+            setState(() {
+              _rounds.insert(0, round);
+              _pausedRound = null;
+            });
+            navigator.pushReplacement(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    SummaryScreen(round: round, onDone: navigator.pop),
+              ),
+            );
+          },
         ),
       ),
     );
+  }
+
+  /// Dialog "Pausierte Runde verwerfen?". Gibt true zurück bei "Verwerfen".
+  Future<bool> _confirmDiscard() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Pausierte Runde verwerfen?'),
+        content: const Text(
+          'Du hast noch eine laufende Runde. Wenn du neu startest, '
+          'geht sie verloren.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Verwerfen'),
+          ),
+        ],
+      ),
+    );
+    // Tippt man neben den Dialog, kommt null zurück: wie "Abbrechen".
+    return result ?? false;
   }
 
   @override
@@ -57,8 +125,12 @@ class _AppShellState extends State<AppShell> {
         index: _tab,
         children: [
           HomeScreen(
-            today: widget.today,
-            onStartRound: _startRound,
+            today: _now,
+            pausedRound: _pausedRound,
+            pausedHole: _pausedHole,
+            lastRound: _rounds.firstOrNull,
+            onStartRound: _startNewRound,
+            onResumeRound: _resumeRound,
             onOpenStats: () => _selectTab(_stats),
             onOpenBadges: () => _selectTab(_profile),
           ),

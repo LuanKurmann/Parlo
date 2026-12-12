@@ -119,7 +119,7 @@ class HoleScore {
       return delta > 0 ? addPutt() : removePutt();
     }
     final newPutts = max(0, putts + delta);
-    final newStrokes = playedShots + penaltyStrokes + newPutts;
+    final newStrokes = shots.length + penaltyStrokes + newPutts;
     if (newPutts == putts || newStrokes > maxStrokes) return this;
     return _copy(strokes: newStrokes, putts: newPutts);
   }
@@ -132,17 +132,12 @@ class HoleScore {
   /// dem Abschlag.
   Shot? get lastShot => shots.isEmpty ? null : shots.last;
 
-  /// Gespielte Schläge auf der Karte, ohne Drops.
-  int get playedShots => _played(shots);
-
-  static int _played(List<Shot> list) => list.where((s) => !s.isDrop).length;
-
-  /// Schlag (oder Drop) erfassen. Der Schlagzähler folgt automatisch,
+  /// Schlag erfassen (auch einen mit Strafe und Drop). Der Schlagzähler folgt automatisch,
   /// siehe [_withShots].
   HoleScore addShot(Shot shot) => _withShots([...shots, shot]);
 
-  /// Letzten Eintrag rückgängig machen. Bei einem Drop verschwindet auch
-  /// die Strafe dazu (die letzte dieser Art), wie im Prototyp.
+  /// Letzten Schlag rückgängig machen. Bei einem Schlag mit Strafe
+  /// verschwindet auch die Strafe dazu (die letzte dieser Art).
   HoleScore removeLastShot() {
     if (shots.isEmpty) return this;
     final rest = shots.sublist(0, shots.length - 1);
@@ -153,7 +148,7 @@ class HoleScore {
     return base._withShots(rest);
   }
 
-  /// Setzt die Schläge passend zu [list] (Drops zählen nicht):
+  /// Setzt die Schläge passend zu [list]:
   /// - keine Schläge: Startwert (Par) plus Strafschläge,
   /// - Ball noch nicht auf dem Grün: Schläge plus Strafschläge,
   /// - Ball auf dem Grün: zusätzlich die Putts.
@@ -162,8 +157,7 @@ class HoleScore {
   /// Erreichen des Grüns noch stimmen.
   HoleScore _withShots(List<Shot> list) {
     final onGreen = list.isNotEmpty && list.last.onGreen;
-    final count = _played(list);
-    final played = count == 0 ? par : count + (onGreen ? putts : 0);
+    final played = list.isEmpty ? par : list.length + (onGreen ? putts : 0);
     final newStrokes = (played + penaltyStrokes).clamp(minStrokes, maxStrokes);
     return _copy(
       strokes: newStrokes,

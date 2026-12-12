@@ -212,8 +212,7 @@ void main() {
       (PenaltyType.water, false),
       (PenaltyType.outOfBounds, true),
     ]);
-    expect(hole.playedShots, 1);
-    expect(hole.strokes, 3);
+    expect(hole.strokes, 5); // 3 Schläge + 2 Strafen
   });
 
   test('Migration von Version 9: Schläge bekommen Drop-Spalten', () async {

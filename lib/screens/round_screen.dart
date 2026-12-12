@@ -286,8 +286,9 @@ class _RoundScreenState extends State<RoundScreen> {
     _say(shotComment(_hole, unit: widget.distanceUnit, fairway: fairway));
   }
 
-  /// Ball nach einer Strafe nach [to] versetzen. [back]: an die Stelle,
-  /// von der der letzte Schlag gespielt wurde.
+  /// Schlag mit Strafe erfassen: Der Schlag in die Strafe zählt, weiter
+  /// geht es bei [to] (Drop). [back]: von der alten Stelle, [to] ist dann
+  /// die Ballposition.
   void _drop(
     CourseHole mapHole,
     PenaltyType type,
@@ -309,18 +310,10 @@ class _RoundScreenState extends State<RoundScreen> {
     _say((
       PfiffMood.think,
       back
-          ? 'Nochmals von der alten Stelle. Noch $left. Du schaffst das!'
-          : 'Drop erfasst. Noch $left bis zum Grün.',
+          ? 'Schlag und Strafe gezählt. Nochmals von hier, noch $left. '
+                'Du schaffst das!'
+          : 'Schlag und Strafe gezählt. Noch $left bis zum Grün.',
     ));
-  }
-
-  /// "Alte Stelle": Start des letzten gespielten Schlags. null = noch
-  /// kein Schlag, der Ball liegt ohnehin auf dem Abschlag.
-  GeoPoint? _lastStroke(HoleScore hole) {
-    for (final shot in hole.shots.reversed) {
-      if (!shot.isDrop) return shot.from;
-    }
-    return null;
   }
 
   /// Schläger wählen in einem Bottom Sheet (Blatt von unten).
@@ -479,14 +472,7 @@ class _RoundScreenState extends State<RoundScreen> {
               green: mapHole.green,
               unit: widget.distanceUnit,
               onHere: (to) => _drop(mapHole, type, to),
-              onBack: () {
-                final old = _lastStroke(hole);
-                if (old == null) {
-                  setState(() => _dropFor = null);
-                } else {
-                  _drop(mapHole, type, old, back: true);
-                }
-              },
+              onBack: () => _drop(mapHole, type, ball, back: true),
               onSkip: () => setState(() => _dropFor = null),
             )
           else if (onGreen)
@@ -1591,6 +1577,16 @@ class _DropPanel extends StatelessWidget {
                       note,
                       style: const TextStyle(
                         fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _ink,
+                        height: 1.3,
+                      ),
+                    ),
+                    // Sonst erfasst man den Schlag ins Aus doppelt.
+                    const Text(
+                      'Der Schlag zählt mit, nicht extra erfassen.',
+                      style: TextStyle(
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: _ink,
                         height: 1.3,

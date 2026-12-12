@@ -126,41 +126,49 @@ void main() {
       onGreen: true,
     );
 
-    group('Drop', () {
-      const pond = GeoPoint(47.0025, 7.5);
-      const dropWater = Shot(from: pond, to: fairway, drop: PenaltyType.water);
+    group('Schlag mit Strafe', () {
+      // Abschlag ins Aus: Der Ball bleibt auf dem Abschlag.
+      const outFromTee = Shot(
+        from: tee,
+        to: tee,
+        drop: PenaltyType.outOfBounds,
+        back: true,
+      );
 
-      test('zählt nicht als Schlag, die Strafe schon', () {
+      test('Abschlag ins Aus: Schlag + Strafe, der nächste ist der dritte', () {
         var hole = par4()
-            .addShot(const Shot(from: tee, to: pond))
-            .addPenalty(PenaltyType.water)
-            .addShot(dropWater);
-        expect(hole.playedShots, 1);
-        expect(hole.strokes, 2); // 1 Schlag + 1 Strafe
+            .addPenalty(PenaltyType.outOfBounds)
+            .addShot(outFromTee);
+        expect(hole.strokes, 2);
         expect(hole.inPlay, isTrue);
 
-        hole = hole.addShot(
-          const Shot(from: fairway, to: green, onGreen: true),
-        );
-        expect(hole.strokes, 5); // 2 Schläge + 1 Strafe + 2 Putts
-        expect(hole.changeGreenPutts(-1).strokes, 4);
+        hole = hole
+            .addShot(drive)
+            .addShot(const Shot(from: fairway, to: green, onGreen: true));
+        expect(hole.strokes, 6); // 3 Schläge + 1 Strafe + 2 Putts
+        expect(hole.changeGreenPutts(-1).strokes, 5);
       });
 
-      test('Rückgängig entfernt Drop und seine Strafe', () {
+      test('ins Wasser mit Drop', () {
         final hole = par4()
-            .addShot(const Shot(from: tee, to: pond))
-            .addPenalty(PenaltyType.ruleBreach)
+            .addShot(drive)
             .addPenalty(PenaltyType.water)
-            .addShot(dropWater)
+            .addShot(
+              const Shot(from: fairway, to: green, drop: PenaltyType.water),
+            );
+        expect(hole.strokes, 3); // 2 Schläge + 1 Strafe
+      });
+
+      test('Rückgängig entfernt den Schlag und seine Strafe', () {
+        final hole = par4()
+            .addShot(drive)
+            .addPenalty(PenaltyType.ruleBreach)
+            .addPenalty(PenaltyType.outOfBounds)
+            .addShot(outFromTee)
             .removeLastShot();
         expect(hole.shots, hasLength(1));
         expect(hole.penalties, [PenaltyType.ruleBreach]);
         expect(hole.strokes, 3); // 1 Schlag + 2 Regelverstoss
-      });
-
-      test('nur ein Drop: Startwert Par plus Strafe', () {
-        final hole = par4().addPenalty(PenaltyType.water).addShot(dropWater);
-        expect(hole.strokes, 5);
       });
     });
 

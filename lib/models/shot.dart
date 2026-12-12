@@ -27,13 +27,14 @@ class Shot {
   /// nochmals rechnen muss.
   final bool onGreen;
 
-  /// Kein Schlag, sondern ein Drop nach einer Strafe dieser Art: Der Ball
-  /// wird von [from] nach [to] versetzt. Zählt nicht als Schlag (die
-  /// Strafe steht in `HoleScore.penalties`).
+  /// Schlag mit Strafe dieser Art (ins Aus, ins Wasser …): Der Schlag
+  /// selbst zählt wie jeder andere, wo der Ball landete, ist egal. [to]
+  /// ist die Stelle, von der es weitergeht (Drop). Die Strafe steht in
+  /// `HoleScore.penalties`.
   final PenaltyType? drop;
 
-  /// Drop an der alten Stelle, von wo der letzte Schlag gespielt wurde
-  /// ("Schlag und Distanz", z. B. nach Aus).
+  /// Weiter von der alten Stelle ("Schlag und Distanz", z. B. nach Aus):
+  /// [to] ist gleich [from].
   final bool back;
 
   bool get isDrop => drop != null;

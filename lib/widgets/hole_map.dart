@@ -155,7 +155,7 @@ class _HoleMapState extends State<HoleMap> {
     final target = widget.target;
     final shots = widget.shots;
     if (target == null) {
-      return switch (shots.where((s) => !s.isDrop).length) {
+      return switch (shots.length) {
         0 => 'Tippe, wo dein Ball liegt, oder orte ihn per GPS.',
         1 => '1 Schlag erfasst. Tippe, wo der Ball jetzt liegt.',
         final n => '$n Schläge erfasst. Tippe, wo der Ball jetzt liegt.',

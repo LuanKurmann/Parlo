@@ -66,15 +66,14 @@ class HoleSheet extends StatelessWidget {
               for (final (i, shot) in hole.shots.indexed)
                 if (shot.drop case final drop?)
                   _Line(
-                    number: 'D',
-                    title: 'Drop · ${drop.label}',
-                    detail: shot.back ? 'Alte Stelle' : 'Neue Stelle',
+                    number: '${i + 1}',
+                    title: drop.label,
+                    detail: shot.back ? 'von der alten Stelle' : 'mit Drop',
                     danger: true,
                   )
                 else
                   _Line(
-                    // Drops nicht mitzählen: Schlag 3 bleibt Schlag 3.
-                    number: '${_played(hole, i) + 1}',
+                    number: '${i + 1}',
                     title: shot.club?.label ?? 'Schlag',
                     detail: [
                       formatDistance(shot.meters, unit),
@@ -97,10 +96,6 @@ class HoleSheet extends StatelessWidget {
     );
   }
 }
-
-/// Gespielte Schläge vor Eintrag [index] (ohne Drops).
-int _played(HoleScore hole, int index) =>
-    hole.shots.take(index).where((s) => !s.isDrop).length;
 
 /// Eine Zeile: runde Marke links, Titel und Detail.
 class _Line extends StatelessWidget {

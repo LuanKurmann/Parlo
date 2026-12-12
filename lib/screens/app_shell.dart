@@ -275,6 +275,9 @@ class _AppShellState extends State<AppShell> {
     );
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() => _tab = _homeTab);
+    // Sofort speichern, nicht erst bei der ersten Eingabe: Wird die App
+    // gleich nach dem Start beendet, ist die Runde trotzdem noch da.
+    _keepPaused(round, 0);
     await _openRound(round, 0);
   }
 

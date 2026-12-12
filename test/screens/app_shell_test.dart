@@ -322,6 +322,16 @@ void main() {
     expect(find.text('5'), findsOneWidget); // Par 4 + 1
   });
 
+  testWidgets('frisch gestartete Runde ohne Eingabe überlebt einen Neustart', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await startRound(tester);
+    await restartApp(tester);
+
+    expect(find.text('Deine Runde läuft noch: Loch 1 von 9.'), findsOneWidget);
+  });
+
   testWidgets('Letzte Runde und "Alle Runden" öffnen die Details', (
     tester,
   ) async {

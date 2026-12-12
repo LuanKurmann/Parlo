@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../models/club_distances.dart';
 import '../models/course.dart';
 import '../models/geo_point.dart';
 import '../models/green.dart';
@@ -40,6 +41,7 @@ class RoundScreen extends StatefulWidget {
     this.layout,
     this.startWithMap = false,
     this.bag = Club.standard,
+    this.clubDistances = const [],
   });
 
   /// Die Runde zu Beginn (neu oder pausiert).
@@ -67,6 +69,9 @@ class RoundScreen extends StatefulWidget {
 
   /// Schläger zur Auswahl auf der Karte.
   final List<Club> bag;
+
+  /// Typische Distanzen für den Schlägervorschlag. Leer = Standardwerte.
+  final List<ClubDistance> clubDistances;
 
   /// Wird nach dem letzten Loch mit der fertigen Runde aufgerufen.
   final ValueChanged<Round> onFinish;
@@ -199,11 +204,15 @@ class _RoundScreenState extends State<RoundScreen> {
   }
 
   /// Schläger wählen in einem Bottom Sheet (Blatt von unten).
-  Future<void> _pickClub() async {
+  Future<void> _pickClub(Club? suggestion) async {
     final picked = await showModalBottomSheet<(Club?,)>(
       context: context,
       showDragHandle: true,
-      builder: (context) => _ClubSheet(clubs: widget.bag, selected: _club),
+      builder: (context) => _ClubSheet(
+        clubs: widget.bag,
+        selected: _club,
+        suggestion: suggestion,
+      ),
     );
     // Ein Record (Club?,) unterscheidet "nichts gewählt (Blatt
     // weggewischt)" = null von "ohne Schläger" = (null,).
@@ -332,6 +341,15 @@ class _RoundScreenState extends State<RoundScreen> {
         ? ('Ball liegt hier', target)
         : ('Ball hier (GPS)', gps);
 
+    // Vorschlag für den nächsten Schlag: vom Standort (sonst vom Ball)
+    // zum Ziel, ohne Ziel zur Grünmitte.
+    final from = gps ?? ballPosition(mapHole, hole.shots);
+    final meters = from.distanceTo(target ?? mapHole.green).round();
+    final distances = widget.clubDistances.isEmpty
+        ? clubDistances(const [], widget.bag)
+        : widget.clubDistances;
+    final suggestion = suggestClub(meters, distances, widget.bag);
+
     return Row(
       children: [
         if (hole.shots.isNotEmpty) ...[
@@ -345,7 +363,7 @@ class _RoundScreenState extends State<RoundScreen> {
         ],
         Expanded(
           child: OutlinedButton(
-            onPressed: _pickClub,
+            onPressed: () => _pickClub(suggestion),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(0, 48),
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -354,14 +372,29 @@ class _RoundScreenState extends State<RoundScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
-            child: Text(
-              _club?.label ?? 'Schläger',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: _club == null ? AppColors.textMuted : AppColors.text,
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _club?.label ?? 'Schläger',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: _club == null ? AppColors.textMuted : AppColors.text,
+                  ),
+                ),
+                if (_club == null && suggestion != null)
+                  Text(
+                    'Tipp: ${suggestion.short}',
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.green,
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -959,10 +992,17 @@ class _GreenValue extends StatelessWidget {
 /// Auswahl des Schlägers: alle Schläger des Standard-Bags plus "ohne".
 /// Gibt `(club,)` zurück, siehe [_RoundScreenState._pickClub].
 class _ClubSheet extends StatelessWidget {
-  const _ClubSheet({required this.clubs, required this.selected});
+  const _ClubSheet({
+    required this.clubs,
+    required this.selected,
+    this.suggestion,
+  });
 
   final List<Club> clubs;
   final Club? selected;
+
+  /// Vorgeschlagener Schläger: grüner Rahmen.
+  final Club? suggestion;
 
   @override
   Widget build(BuildContext context) {
@@ -981,6 +1021,10 @@ class _ClubSheet extends StatelessWidget {
             foregroundColor: isSelected ? Colors.white : AppColors.text,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
+              // Vorschlag: grüner Rahmen.
+              side: club != null && club == suggestion && !isSelected
+                  ? const BorderSide(color: AppColors.green, width: 2)
+                  : BorderSide.none,
             ),
           ),
           child: Text(

@@ -9,6 +9,7 @@ import '../data/profile_repository.dart';
 import '../data/round_repository.dart';
 import '../data/settings_repository.dart';
 import '../models/club.dart';
+import '../models/club_distances.dart';
 import '../models/course.dart';
 import '../models/course_summary.dart';
 import '../models/geo_point.dart';
@@ -297,6 +298,7 @@ class _AppShellState extends State<AppShell> {
           initialHoleIndex: holeIndex,
           distanceUnit: _settings.distanceUnit,
           bag: _bag,
+          clubDistances: clubDistances(_rounds, _bag),
           greens: greens,
           positions: positions,
           course: map?.$1,
@@ -517,7 +519,12 @@ class _AppShellState extends State<AppShell> {
             onOpenLocationSettings: _location.openSettings,
             distanceUnit: _settings.distanceUnit,
           ),
-          StatsScreen(rounds: _rounds, today: _now),
+          StatsScreen(
+            rounds: _rounds,
+            today: _now,
+            bag: _bag,
+            distanceUnit: _settings.distanceUnit,
+          ),
           ProfileScreen(
             profile: _profile!,
             rounds: _rounds,

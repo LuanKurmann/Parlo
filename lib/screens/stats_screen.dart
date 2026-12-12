@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../models/club.dart';
+import '../models/club_distances.dart';
 import '../models/round.dart';
 import '../models/round_stats.dart';
+import '../models/settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
@@ -10,10 +13,20 @@ import '../widgets/trend_chart.dart';
 
 /// Tab "Statistik": Ergebnis-Verlauf und Durchschnitte über alle Runden.
 class StatsScreen extends StatelessWidget {
-  const StatsScreen({super.key, required this.rounds, required this.today});
+  const StatsScreen({
+    super.key,
+    required this.rounds,
+    required this.today,
+    this.bag = Club.standard,
+    this.distanceUnit = DistanceUnit.meters,
+  });
 
   final List<Round> rounds;
   final DateTime today;
+
+  /// Für die Schlägerdistanzen: welche Schläger gezeigt werden.
+  final List<Club> bag;
+  final DistanceUnit distanceUnit;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +69,24 @@ class StatsScreen extends StatelessWidget {
               ],
             ),
           ],
+          const SizedBox(height: 22),
+          Text('SCHLÄGERDISTANZEN', style: AppTheme.overline),
+          const SizedBox(height: 10),
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Column(
+              children: [
+                for (final d in clubDistances(rounds, bag))
+                  _ClubRow(distance: d, unit: distanceUnit),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Gemessen ab ${ClubDistance.minShots} Schlägen auf der Karte '
+            '(Median), sonst ein Standardwert.',
+            style: TextStyle(fontSize: 12, color: AppColors.textSubtle),
+          ),
         ],
       ),
     );
@@ -197,6 +228,62 @@ class _Hint extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(fontSize: 16, color: AppColors.textMuted),
+      ),
+    );
+  }
+}
+
+/// Eine Zeile der Schlägerdistanzen.
+class _ClubRow extends StatelessWidget {
+  const _ClubRow({required this.distance, required this.unit});
+
+  final ClubDistance distance;
+  final DistanceUnit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = distance;
+    final note = d.measured
+        ? 'gemessen · ${d.shots} Schläge'
+        : d.shots == 0
+        ? 'Standard'
+        : 'Standard · erst ${d.shots} ${d.shots == 1 ? 'Schlag' : 'Schläge'}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  d.club.label,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  note,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: d.measured ? AppColors.green : AppColors.textSubtle,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            formatDistance(d.meters, unit),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              // Gemessen dunkelgrün, Standardwerte grau (wie im Prototyp).
+              color: d.measured ? AppColors.greenDark : AppColors.textMuted,
+            ),
+          ),
+        ],
       ),
     );
   }

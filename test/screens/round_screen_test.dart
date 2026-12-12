@@ -371,6 +371,8 @@ void main() {
       await tester.pump();
       expect(find.text('1'), findsOneWidget); // Schläge
       expect(find.text('Schläger'), findsOneWidget); // wieder leer
+      // Noch 111 m zur Grünmitte: Eisen 9 (Standard 115 m) reicht.
+      expect(find.text('Tipp: E9'), findsOneWidget);
       expect(find.text('Unterwegs'), findsOneWidget);
       expect(find.text('Ich zähle mit. Weiter gehts!'), findsOneWidget);
       expect(

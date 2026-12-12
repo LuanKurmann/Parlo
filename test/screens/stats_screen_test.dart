@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/demo_course.dart';
+import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/round.dart';
+import 'package:parlo/models/settings.dart';
+import 'package:parlo/models/shot.dart';
 import 'package:parlo/screens/stats_screen.dart';
 import 'package:parlo/theme/app_theme.dart';
 import 'package:parlo/widgets/trend_chart.dart';
@@ -58,5 +61,44 @@ void main() {
       find.bySemanticsLabel('Verlauf von +4 auf +1 zum Par'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Schlägerdistanzen: gemessen und Standard', (tester) async {
+    // Drei Eisen-7-Schläge von ca. 140 m.
+    var r = DemoCourse.newRound(date: DateTime(2026, 12, 12));
+    for (var i = 0; i < 3; i++) {
+      r = r.updateHole(
+        i,
+        r.holes[i].addShot(
+          const Shot(
+            from: GeoPoint(47, 7.5),
+            to: GeoPoint(47.00126, 7.5),
+            club: Club.iron7,
+          ),
+        ),
+      );
+    }
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: StatsScreen(
+            rounds: [r],
+            today: today,
+            bag: const [Club.driver, Club.iron7],
+            distanceUnit: DistanceUnit.yards,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('SCHLÄGERDISTANZEN'), findsOneWidget);
+    expect(find.text('gemessen · 3 Schläge'), findsOneWidget);
+    expect(find.text('153 yd'), findsOneWidget); // 140 m
+    expect(find.text('Standard'), findsOneWidget); // Driver
+    expect(find.text('230 yd'), findsOneWidget); // 210 m
   });
 }

@@ -422,10 +422,18 @@ void main() {
     await tester.pump();
     expect(find.text('5'), findsOneWidget);
 
+    // Ziel setzen, dann beim nächsten Loch ist es wieder weg.
+    await tester.tapAt(
+      tester.getCenter(find.bySemanticsLabel('Karte von Loch 1')),
+    );
+    await tester.pump();
+    expect(find.textContaining('bis Grün.'), findsOneWidget);
+
     // Die Ansicht bleibt beim nächsten Loch.
     await tester.tap(find.text('Nächstes Loch'));
     await tester.pump();
     expect(find.bySemanticsLabel('Karte von Loch 2'), findsOneWidget);
+    expect(find.textContaining('bis Grün.'), findsNothing);
 
     await tester.tap(find.text('Scorecard'));
     await tester.pump();

@@ -199,9 +199,13 @@ class _RoundScreenState extends State<RoundScreen> {
                 const SizedBox(height: 10),
                 Expanded(
                   child: HoleMap(
+                    // Neuer Key pro Loch: Flutter baut einen frischen
+                    // State, das Ziel vom letzten Loch ist weg.
+                    key: ValueKey(mapHole.number),
                     course: widget.course!,
                     hole: mapHole,
                     position: _position,
+                    unit: widget.distanceUnit,
                   ),
                 ),
               ],

@@ -393,6 +393,19 @@ void main() {
     expect(find.text('7.8 km'), findsOneWidget); // Bern – Moossee
   });
 
+  testWidgets('Runde auf Moossee zeigt die Distanz zum Grün', (tester) async {
+    await pumpApp(tester);
+    await startRound(tester);
+
+    // Beim Start wurde nach dem Standort gefragt.
+    expect(location.requests, 1);
+    expect(find.text('Suche GPS …'), findsOneWidget);
+
+    location.controller.add(const GeoPoint(46.95, 7.45)); // noch in Bern
+    await tester.pump();
+    expect(find.text('Zu weit weg vom Grün'), findsOneWidget);
+  });
+
   testWidgets('Platz öffnen lädt die Details aus OSM', (tester) async {
     await pumpApp(tester);
 

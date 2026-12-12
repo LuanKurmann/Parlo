@@ -10,6 +10,7 @@ import '../data/settings_repository.dart';
 import '../models/course.dart';
 import '../models/course_summary.dart';
 import '../models/geo_point.dart';
+import '../models/green.dart';
 import '../models/profile.dart';
 import '../models/progress.dart';
 import '../models/round.dart';
@@ -260,15 +261,18 @@ class _AppShellState extends State<AppShell> {
     );
     Navigator.of(context).popUntil((route) => route.isFirst);
     setState(() => _tab = _homeTab);
-    _openRound(round, 0);
+    await _openRound(round, 0);
   }
 
-  void _resumeRound() => _openRound(_pausedRound!, _pausedHole);
+  void _resumeRound() => unawaited(_openRound(_pausedRound!, _pausedHole));
 
   /// Öffnet die Runde als eigenen Bildschirm über den Tabs.
   /// Ablauf: Runde -> (Pause -> zurück hierher)
   ///             oder -> Zusammenfassung -> "Fertig" -> zurück hierher.
-  void _openRound(Round round, int holeIndex) {
+  Future<void> _openRound(Round round, int holeIndex) async {
+    final greens = await _greensFor(round);
+    final positions = greens.isEmpty ? null : await _positionsForRound();
+    if (!mounted) return;
     final navigator = Navigator.of(context);
     navigator.push(
       MaterialPageRoute<void>(
@@ -276,6 +280,8 @@ class _AppShellState extends State<AppShell> {
           round: round,
           initialHoleIndex: holeIndex,
           distanceUnit: _settings.distanceUnit,
+          greens: greens,
+          positions: positions,
           // Jede Änderung sofort als "pausierte Runde" speichern. Wird die
           // App unerwartet beendet, kann man beim nächsten Start fortsetzen.
           onChanged: _keepPaused,
@@ -305,6 +311,28 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
     );
+  }
+
+  /// Grüns der Runde aus dem gespeicherten Platz. Leer bei Runden auf
+  /// dem Demo-Platz oder wenn der Platz nicht (mehr) gespeichert ist.
+  Future<Map<int, Green>> _greensFor(Round round) async {
+    final key = round.courseKey;
+    if (key == null) return const {};
+    final course = await widget.courseRepository.loadSaved(key.split(','));
+    final layout = course?.layouts
+        .where((l) => l.name == round.layoutName)
+        .firstOrNull;
+    if (course == null || layout == null) return const {};
+    return greensFor(course, layout);
+  }
+
+  /// GPS für die Runde. Fragt einmal nach der Erlaubnis, wenn das noch
+  /// nie passiert ist. null = kein Standort.
+  Future<Stream<GeoPoint>?> _positionsForRound() async {
+    if (_locationAccess == LocationAccess.denied) await _requestLocation();
+    return _locationAccess == LocationAccess.granted
+        ? _location.positions()
+        : null;
   }
 
   /// "Meine Runden" als eigener Bildschirm über den Tabs.

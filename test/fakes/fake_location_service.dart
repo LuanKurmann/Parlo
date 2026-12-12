@@ -22,7 +22,12 @@ class FakeLocationService implements LocationService {
   int settingsOpened = 0;
 
   /// Positionen für [positions], von Tests mit `add` gefüttert.
-  final controller = StreamController<GeoPoint>.broadcast();
+  ///
+  /// `sync: true`: `add` liefert sofort an die Zuhörer. Ein normaler
+  /// Controller würde erst in einer echten "Microtask" liefern, die die
+  /// simulierte Uhr von `testWidgets` nicht abarbeitet, wenn der
+  /// Controller ausserhalb des Tests (in setUp) entstanden ist.
+  final controller = StreamController<GeoPoint>.broadcast(sync: true);
 
   @override
   Future<LocationAccess> checkAccess() async => access;

@@ -2,7 +2,15 @@
 ///
 /// Gespeichert wird intern immer in Metern. Die Einheit betrifft nur die
 /// Anzeige, deshalb kann man jederzeit umschalten, ohne Daten umzurechnen.
-enum DistanceUnit { meters, yards }
+enum DistanceUnit {
+  meters('m'),
+  yards('yd');
+
+  const DistanceUnit(this.label);
+
+  /// Kurzzeichen für die Anzeige.
+  final String label;
+}
 
 /// Einstellungen der App. Bisher nur die Einheit, später kommen z. B.
 /// Standardansicht (Scorecard oder Karte) und Lochzahl dazu.

@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../models/geo_point.dart';
+import '../models/green.dart';
 import '../models/hole_score.dart';
 import '../models/penalty.dart';
 import '../models/round.dart';
@@ -24,6 +28,8 @@ class RoundScreen extends StatefulWidget {
     required this.onChanged,
     this.initialHoleIndex = 0,
     this.distanceUnit = DistanceUnit.meters,
+    this.greens = const {},
+    this.positions,
   });
 
   /// Die Runde zu Beginn (neu oder pausiert).
@@ -34,6 +40,12 @@ class RoundScreen extends StatefulWidget {
 
   /// Meter oder Yards für die Länge des Lochs.
   final DistanceUnit distanceUnit;
+
+  /// Grüns pro Lochnummer (aus OSM). Leer = keine Distanzanzeige.
+  final Map<int, Green> greens;
+
+  /// Laufende GPS-Positionen. null = kein Standort (nicht erlaubt).
+  final Stream<GeoPoint>? positions;
 
   /// Wird nach dem letzten Loch mit der fertigen Runde aufgerufen.
   final ValueChanged<Round> onFinish;
@@ -64,6 +76,28 @@ class _RoundScreenState extends State<RoundScreen> {
   // Der Zustand ("State") dieses Bildschirms.
   late Round _round = widget.round;
   late int _holeIndex = widget.initialHoleIndex;
+
+  /// Letzte GPS-Position, null bis die erste ankommt.
+  GeoPoint? _position;
+
+  /// Das "Abo" auf den Positions-Stream. Muss beim Schliessen des
+  /// Bildschirms gekündigt werden, sonst läuft GPS im Hintergrund weiter
+  /// (Akku!) und setState würde auf einem toten Bildschirm aufgerufen.
+  StreamSubscription<GeoPoint>? _positionSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _positionSubscription = widget.positions?.listen(
+      (p) => setState(() => _position = p),
+    );
+  }
+
+  @override
+  void dispose() {
+    _positionSubscription?.cancel();
+    super.dispose();
+  }
 
   HoleScore get _hole => _round.holes[_holeIndex];
   bool get _isLastHole => _holeIndex == _round.holes.length - 1;
@@ -183,48 +217,65 @@ class _RoundScreenState extends State<RoundScreen> {
                 // sonst nicht zwischen Kopf und Buttons.
                 Expanded(
                   child: SingleChildScrollView(
-                    child: AppCard(
-                      child: Column(
-                        children: [
-                          _StrokeCounter(
-                            hole: hole,
-                            onMinus: () => _updateHole((h) => h.removeStroke()),
-                            onPlus: () => _updateHole((h) => h.addStroke()),
-                          ),
-                          const SizedBox(height: 14),
-                          const Divider(
-                            height: 2,
-                            thickness: 2,
-                            color: AppColors.surfaceMuted,
-                          ),
-                          const SizedBox(height: 14),
-                          _CounterRow(
-                            label: 'Putts',
-                            value: hole.putts,
-                            onMinus: () => _updateHole((h) => h.removePutt()),
-                            onPlus: () => _updateHole((h) => h.addPutt()),
-                          ),
-                          const SizedBox(height: 14),
-                          _CounterRow(
-                            label: 'Strafschläge',
-                            value: hole.penaltyStrokes,
-                            onMinus: () => _updateHole(
-                              (h) => h.removePenalty(h.penalties.length - 1),
-                            ),
-                            onPlus: () => _updateHole(
-                              (h) => h.addPenalty(PenaltyType.other),
+                    child: Column(
+                      children: [
+                        if (widget.greens[hole.number] case final green?)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _GreenDistances(
+                              green: green,
+                              position: _position,
+                              hasLocation: widget.positions != null,
+                              unit: widget.distanceUnit,
                             ),
                           ),
-                          if (hole.hasFairway) ...[
-                            const SizedBox(height: 14),
-                            _FairwayPicker(
-                              selected: hole.fairway,
-                              onSelect: (f) =>
-                                  _updateHole((h) => h.setFairway(f)),
-                            ),
-                          ],
-                        ],
-                      ),
+                        AppCard(
+                          child: Column(
+                            children: [
+                              _StrokeCounter(
+                                hole: hole,
+                                onMinus: () =>
+                                    _updateHole((h) => h.removeStroke()),
+                                onPlus: () => _updateHole((h) => h.addStroke()),
+                              ),
+                              const SizedBox(height: 14),
+                              const Divider(
+                                height: 2,
+                                thickness: 2,
+                                color: AppColors.surfaceMuted,
+                              ),
+                              const SizedBox(height: 14),
+                              _CounterRow(
+                                label: 'Putts',
+                                value: hole.putts,
+                                onMinus: () =>
+                                    _updateHole((h) => h.removePutt()),
+                                onPlus: () => _updateHole((h) => h.addPutt()),
+                              ),
+                              const SizedBox(height: 14),
+                              _CounterRow(
+                                label: 'Strafschläge',
+                                value: hole.penaltyStrokes,
+                                onMinus: () => _updateHole(
+                                  (h) =>
+                                      h.removePenalty(h.penalties.length - 1),
+                                ),
+                                onPlus: () => _updateHole(
+                                  (h) => h.addPenalty(PenaltyType.other),
+                                ),
+                              ),
+                              if (hole.hasFairway) ...[
+                                const SizedBox(height: 14),
+                                _FairwayPicker(
+                                  selected: hole.fairway,
+                                  onSelect: (f) =>
+                                      _updateHole((h) => h.setFairway(f)),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -444,6 +495,143 @@ class _FairwayPicker extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Dunkelgrüne Karte: Distanz zu Grünanfang, Mitte und Grünende.
+class _GreenDistances extends StatelessWidget {
+  const _GreenDistances({
+    required this.green,
+    required this.position,
+    required this.hasLocation,
+    required this.unit,
+  });
+
+  final Green green;
+  final GeoPoint? position;
+
+  /// false = Standort nicht erlaubt.
+  final bool hasLocation;
+  final DistanceUnit unit;
+
+  /// Weiter weg als das ist man sicher nicht auf diesem Loch.
+  static const _maxMeters = 1000;
+
+  @override
+  Widget build(BuildContext context) {
+    final position = this.position;
+    final distances = position == null ? null : green.distancesFrom(position);
+    final message = switch ((hasLocation, distances)) {
+      (false, _) => 'Standort nicht freigegeben',
+      (true, null) => 'Suche GPS …',
+      (true, final d?) when d.center > _maxMeters => 'Zu weit weg vom Grün',
+      _ => null,
+    };
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.greenDark, AppColors.green],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: message != null
+          ? Row(
+              children: [
+                const Icon(Icons.flag_rounded, color: AppColors.lime),
+                const SizedBox(width: 10),
+                Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _GreenValue(
+                  label: 'Vorne',
+                  meters: distances!.front,
+                  unit: unit,
+                ),
+                _GreenValue(
+                  label: 'Mitte',
+                  meters: distances.center,
+                  unit: unit,
+                  big: true,
+                ),
+                _GreenValue(
+                  label: 'Hinten',
+                  meters: distances.back,
+                  unit: unit,
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _GreenValue extends StatelessWidget {
+  const _GreenValue({
+    required this.label,
+    required this.meters,
+    required this.unit,
+    this.big = false,
+  });
+
+  final String label;
+  final int? meters;
+  final DistanceUnit unit;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = meters == null ? '–' : '${convertDistance(meters!, unit)}';
+    return Expanded(
+      // Ein Label für Bildschirmleser: "Mitte: 142 Meter".
+      child: Semantics(
+        container: true,
+        label:
+            '$label: $value ${unit == DistanceUnit.meters ? 'Meter' : 'Yards'}',
+        excludeSemantics: true,
+        child: Column(
+          children: [
+            Text.rich(
+              TextSpan(
+                text: value,
+                children: [
+                  TextSpan(
+                    text: ' ${unit.label}',
+                    style: TextStyle(fontSize: big ? 16 : 12),
+                  ),
+                ],
+              ),
+              style: TextStyle(
+                color: big ? AppColors.lime : Colors.white,
+                fontSize: big ? 38 : 22,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.75),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

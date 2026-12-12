@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/demo_course.dart';
+import 'package:parlo/models/geo_point.dart';
+import 'package:parlo/models/green.dart';
 import 'package:parlo/models/round.dart';
+import 'package:parlo/models/settings.dart';
 import 'package:parlo/screens/round_screen.dart';
 import 'package:parlo/theme/app_theme.dart';
 
@@ -165,5 +170,105 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Schlag mehr'));
     await tester.pump();
     expect(find.text('Abhaken. Das nächste Loch wird besser.'), findsOneWidget);
+  });
+
+  group('Distanz zum Grün', () {
+    // Grün von Loch 1: Mitte bei 47.0001 / 7.5, ca. 22 m gross.
+    const green = Green(
+      center: GeoPoint(47.0001, 7.5),
+      outline: [
+        GeoPoint(47.0000, 7.49985),
+        GeoPoint(47.0000, 7.50015),
+        GeoPoint(47.0002, 7.50015),
+        GeoPoint(47.0002, 7.49985),
+      ],
+    );
+
+    Future<void> pumpWithGps(
+      WidgetTester tester,
+      Stream<GeoPoint>? positions, {
+      DistanceUnit unit = DistanceUnit.meters,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: RoundScreen(
+          round: DemoCourse.newRound(),
+          onFinish: (_) {},
+          onPause: (_, _) {},
+          onChanged: (_, _) {},
+          greens: const {1: green},
+          positions: positions,
+          distanceUnit: unit,
+        ),
+      ),
+    );
+
+    testWidgets('wartet auf GPS, zeigt dann vorne, Mitte, hinten', (
+      tester,
+    ) async {
+      final gps = StreamController<GeoPoint>();
+      addTearDown(gps.close);
+      await pumpWithGps(tester, gps.stream);
+      expect(find.text('Suche GPS …'), findsOneWidget);
+
+      gps.add(const GeoPoint(46.9991, 7.5)); // 111 m vor der Mitte
+      await tester.pump();
+      expect(find.bySemanticsLabel('Vorne: 101 Meter'), findsOneWidget);
+      expect(find.bySemanticsLabel('Mitte: 111 Meter'), findsOneWidget);
+      expect(find.bySemanticsLabel('Hinten: 123 Meter'), findsOneWidget);
+
+      // Näher ran: Die Zahlen folgen der Position.
+      gps.add(const GeoPoint(46.9996, 7.5));
+      await tester.pump();
+      expect(find.bySemanticsLabel('Mitte: 56 Meter'), findsOneWidget);
+    });
+
+    testWidgets('in Yards', (tester) async {
+      final gps = StreamController<GeoPoint>();
+      addTearDown(gps.close);
+      await pumpWithGps(tester, gps.stream, unit: DistanceUnit.yards);
+      gps.add(const GeoPoint(46.9991, 7.5));
+      await tester.pump();
+      expect(
+        find.bySemanticsLabel('Mitte: 121 Yards'),
+        findsOneWidget,
+      ); // 111 m
+    });
+
+    testWidgets('weit weg und ohne Erlaubnis', (tester) async {
+      final gps = StreamController<GeoPoint>();
+      addTearDown(gps.close);
+      await pumpWithGps(tester, gps.stream);
+      gps.add(const GeoPoint(46.95, 7.45)); // Bern
+      await tester.pump();
+      expect(find.text('Zu weit weg vom Grün'), findsOneWidget);
+
+      await pumpWithGps(tester, null);
+      expect(find.text('Standort nicht freigegeben'), findsOneWidget);
+    });
+
+    testWidgets('Loch ohne Grün-Daten: keine Karte', (tester) async {
+      await pumpWithGps(tester, const Stream.empty());
+      await tester.tap(find.text('Nächstes Loch'));
+      await tester.pump();
+      expect(find.text('Suche GPS …'), findsNothing);
+      expect(find.textContaining('Mitte'), findsNothing);
+    });
+
+    testWidgets('Bildschirm schliessen kündigt das GPS-Abo', (tester) async {
+      var listening = false;
+      final gps = StreamController<GeoPoint>(
+        onListen: () => listening = true,
+        onCancel: () => listening = false,
+      );
+      await pumpWithGps(tester, gps.stream);
+      expect(listening, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      expect(listening, isFalse);
+      // Nicht auf close() warten: Ohne Zuhörer käme das Ende nie an, und
+      // der Test würde ewig hängen.
+      unawaited(gps.close());
+    });
   });
 }

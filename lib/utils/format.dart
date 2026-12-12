@@ -76,9 +76,13 @@ const _metersPerYard = 0.9144;
 /// Distanz für die Anzeige: "390 m" oder "427 yd".
 ///
 /// [meters] ist immer in Metern gespeichert, umgerechnet wird nur hier.
-String formatDistance(int meters, DistanceUnit unit) => switch (unit) {
-  DistanceUnit.meters => '$meters m',
-  DistanceUnit.yards => '${(meters / _metersPerYard).round()} yd',
+String formatDistance(int meters, DistanceUnit unit) =>
+    '${convertDistance(meters, unit)} ${unit.label}';
+
+/// Meter in die eingestellte Einheit umgerechnet (nur die Zahl).
+int convertDistance(int meters, DistanceUnit unit) => switch (unit) {
+  DistanceUnit.meters => meters,
+  DistanceUnit.yards => (meters / _metersPerYard).round(),
 };
 
 /// Weite Entfernung, z. B. zu einem Golfplatz: "4.2 km", "23 km" oder in

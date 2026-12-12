@@ -1,3 +1,5 @@
+import '../models/settings.dart';
+
 /// Ergebnis zum Par als Text, wie im Prototyp: "+3", "0", "-2".
 String formatToPar(int toPar) => toPar > 0 ? '+$toPar' : '$toPar';
 
@@ -67,3 +69,14 @@ String formatRoundDate(DateTime date, {DateTime? now}) {
   return '${_weekdaysShort[date.weekday - 1]}, ${date.day}. '
       '${_monthsShort[date.month - 1]}';
 }
+
+/// Ein Yard ist genau 0.9144 Meter (international festgelegt).
+const _metersPerYard = 0.9144;
+
+/// Distanz für die Anzeige: "390 m" oder "427 yd".
+///
+/// [meters] ist immer in Metern gespeichert, umgerechnet wird nur hier.
+String formatDistance(int meters, DistanceUnit unit) => switch (unit) {
+  DistanceUnit.meters => '$meters m',
+  DistanceUnit.yards => '${(meters / _metersPerYard).round()} yd',
+};

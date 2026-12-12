@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/database.dart';
 import 'package:parlo/data/profile_repository.dart';
 import 'package:parlo/data/round_repository.dart';
+import 'package:parlo/data/settings_repository.dart';
 import 'package:parlo/models/profile.dart';
 import 'package:parlo/screens/app_shell.dart';
 import 'package:parlo/theme/app_theme.dart';
@@ -12,6 +13,7 @@ void main() {
   late AppDatabase db;
   late RoundRepository repository;
   late ProfileRepository profiles;
+  late SettingsRepository settings;
 
   // Jeder Test bekommt eine eigene, leere Datenbank im Arbeitsspeicher.
   // Das Onboarding gilt als erledigt (leeres Profil), damit die Tests
@@ -20,6 +22,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     repository = RoundRepository(db);
     profiles = ProfileRepository(db);
+    settings = SettingsRepository(db);
     addTearDown(db.close);
     await profiles.save(const Profile());
   });
@@ -31,6 +34,7 @@ void main() {
         home: AppShell(
           repository: repository,
           profileRepository: profiles,
+          settingsRepository: settings,
           today: DateTime(2026, 12, 12),
         ),
       ),
@@ -285,6 +289,33 @@ void main() {
     await tester.tap(find.text('Golfclub Sonnenberg'));
     await tester.pumpAndSettle();
     expect(find.text('ERGEBNIS'), findsOneWidget);
+  });
+
+  testWidgets('Yards in den Einstellungen gelten auf der Scorecard', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    expect(find.text('Par 4 · 342 m'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Runde pausieren'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profil'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Einstellungen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yards'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Zurück'));
+    await tester.pumpAndSettle();
+
+    // Nach einem Neustart ist die Einstellung noch da.
+    await restartApp(tester);
+    await tester.tap(find.text('Runde fortsetzen  →'));
+    await tester.pumpAndSettle();
+    expect(find.text('Par 4 · 374 yd'), findsOneWidget);
   });
 
   testWidgets('Statistik zählt beendete Runden mit', (tester) async {

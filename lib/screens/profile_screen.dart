@@ -16,11 +16,13 @@ class ProfileScreen extends StatelessWidget {
     required this.profile,
     required this.rounds,
     required this.onOpenRounds,
+    required this.onOpenSettings,
   });
 
   final Profile profile;
   final List<Round> rounds;
   final VoidCallback onOpenRounds;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +57,12 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              IconButton(
+                onPressed: onOpenSettings,
+                tooltip: 'Einstellungen',
+                icon: const Icon(Icons.settings_rounded),
+                color: AppColors.textMuted,
               ),
             ],
           ),

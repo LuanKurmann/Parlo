@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import '../data/demo_course.dart';
 import '../data/profile_repository.dart';
 import '../data/round_repository.dart';
+import '../data/settings_repository.dart';
 import '../models/profile.dart';
 import '../models/progress.dart';
 import '../models/round.dart';
+import '../models/settings.dart';
 import '../theme/app_colors.dart';
 import 'home_screen.dart';
 import 'onboarding_screen.dart';
@@ -16,6 +18,7 @@ import 'profile_screen.dart';
 import 'round_detail_screen.dart';
 import 'round_screen.dart';
 import 'rounds_screen.dart';
+import 'settings_screen.dart';
 import 'stats_screen.dart';
 import 'summary_screen.dart';
 
@@ -30,6 +33,7 @@ class AppShell extends StatefulWidget {
     super.key,
     required this.repository,
     required this.profileRepository,
+    required this.settingsRepository,
     this.today,
   });
 
@@ -38,6 +42,9 @@ class AppShell extends StatefulWidget {
 
   /// Speichert und lädt Name und Handicap.
   final ProfileRepository profileRepository;
+
+  /// Speichert und lädt die Einstellungen (z. B. Meter/Yards).
+  final SettingsRepository settingsRepository;
 
   /// Nur für Tests: festes "heute" statt der aktuellen Zeit.
   final DateTime? today;
@@ -65,6 +72,8 @@ class _AppShellState extends State<AppShell> {
   /// Name und Handicap; null, solange das Onboarding nicht fertig ist.
   Profile? _profile;
 
+  Settings _settings = const Settings();
+
   DateTime get _now => widget.today ?? DateTime.now();
 
   RoundRepository get _repo => widget.repository;
@@ -82,9 +91,11 @@ class _AppShellState extends State<AppShell> {
     final rounds = await _repo.loadFinishedRounds();
     final paused = await _repo.loadPausedRound();
     final profile = await widget.profileRepository.load();
+    final settings = await widget.settingsRepository.load();
     if (!mounted) return;
     setState(() {
       _profile = profile;
+      _settings = settings;
       _rounds = rounds;
       _pausedRound = paused?.round;
       _pausedHole = paused?.holeIndex ?? 0;
@@ -124,6 +135,7 @@ class _AppShellState extends State<AppShell> {
         builder: (_) => RoundScreen(
           round: round,
           initialHoleIndex: holeIndex,
+          distanceUnit: _settings.distanceUnit,
           // Jede Änderung sofort als "pausierte Runde" speichern. Wird die
           // App unerwartet beendet, kann man beim nächsten Start fortsetzen.
           onChanged: _keepPaused,
@@ -172,6 +184,20 @@ class _AppShellState extends State<AppShell> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RoundDetailScreen(round: round, today: _now),
+      ),
+    );
+  }
+
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          settings: _settings,
+          onChanged: (settings) {
+            setState(() => _settings = settings);
+            unawaited(widget.settingsRepository.save(settings));
+          },
+        ),
       ),
     );
   }
@@ -251,6 +277,7 @@ class _AppShellState extends State<AppShell> {
             profile: _profile!,
             rounds: _rounds,
             onOpenRounds: _openRounds,
+            onOpenSettings: _openSettings,
           ),
         ],
       ),

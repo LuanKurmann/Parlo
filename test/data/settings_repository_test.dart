@@ -1,0 +1,58 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parlo/data/database.dart';
+import 'package:parlo/data/profile_repository.dart';
+import 'package:parlo/data/settings_repository.dart';
+import 'package:parlo/models/settings.dart';
+
+void main() {
+  group('SettingsRepository', () {
+    late AppDatabase db;
+    late SettingsRepository repo;
+
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      repo = SettingsRepository(db);
+    });
+    tearDown(() => db.close());
+
+    test('ohne Speichern: Standardwerte (Meter)', () async {
+      expect((await repo.load()).distanceUnit, DistanceUnit.meters);
+    });
+
+    test('speichert Yards und ersetzt beim nächsten Speichern', () async {
+      await repo.save(const Settings(distanceUnit: DistanceUnit.yards));
+      expect((await repo.load()).distanceUnit, DistanceUnit.yards);
+
+      await repo.save(const Settings());
+      expect((await repo.load()).distanceUnit, DistanceUnit.meters);
+    });
+  });
+
+  test('Migration von Version 2 behält das Profil', () async {
+    // Datenbank wie Version 2 sie angelegt hat: dazu die Tabelle profiles.
+    final executor = NativeDatabase.memory(
+      setup: (raw) {
+        raw.execute('''
+          CREATE TABLE "rounds" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "course_name" TEXT NOT NULL, "date" INTEGER NOT NULL, "finished" INTEGER NOT NULL CHECK ("finished" IN (0, 1)), "current_hole" INTEGER NOT NULL DEFAULT 0);
+          CREATE TABLE "holes" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "round_id" INTEGER NOT NULL REFERENCES rounds (id) ON DELETE CASCADE, "number" INTEGER NOT NULL, "par" INTEGER NOT NULL, "length_meters" INTEGER NOT NULL, "strokes" INTEGER NOT NULL, "putts" INTEGER NOT NULL, "fairway" TEXT NULL);
+          CREATE TABLE "penalties" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "hole_id" INTEGER NOT NULL REFERENCES holes (id) ON DELETE CASCADE, "type" TEXT NOT NULL, "position" INTEGER NOT NULL);
+          CREATE TABLE "profiles" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "name" TEXT NOT NULL, "handicap" REAL NULL);
+          INSERT INTO profiles VALUES (1, 'Luan', 27.4);
+          PRAGMA user_version = 2;
+        ''');
+      },
+    );
+    final db = AppDatabase(executor);
+    addTearDown(db.close);
+
+    // Öffnen löst die Migration auf Version 3 aus.
+    final profile = await ProfileRepository(db).load();
+    expect(profile!.name, 'Luan');
+
+    final settings = SettingsRepository(db);
+    expect((await settings.load()).distanceUnit, DistanceUnit.meters);
+    await settings.save(const Settings(distanceUnit: DistanceUnit.yards));
+    expect((await settings.load()).distanceUnit, DistanceUnit.yards);
+  });
+}

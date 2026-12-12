@@ -20,6 +20,7 @@ void main() {
           profile: profile,
           rounds: rounds,
           onOpenRounds: onOpenRounds ?? () {},
+          onOpenSettings: () {},
         ),
       ),
     ),

@@ -3,6 +3,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:parlo/data/database.dart';
 import 'package:parlo/data/profile_repository.dart';
 import 'package:parlo/data/round_repository.dart';
+import 'package:parlo/data/settings_repository.dart';
 import 'package:parlo/models/profile.dart';
 import 'package:parlo/main.dart';
 
@@ -28,7 +29,11 @@ void main() {
     await profiles.save(const Profile());
 
     await tester.pumpWidget(
-      ParloApp(repository: repository, profileRepository: profiles),
+      ParloApp(
+        repository: repository,
+        profileRepository: profiles,
+        settingsRepository: SettingsRepository(db),
+      ),
     );
     await tester.pumpAndSettle();
 

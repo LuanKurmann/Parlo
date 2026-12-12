@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../models/hole_score.dart';
 import '../models/penalty.dart';
 import '../models/round.dart';
+import '../models/settings.dart';
 import '../theme/app_colors.dart';
+import '../utils/format.dart';
 import '../widgets/app_card.dart';
 import '../widgets/pfiff.dart';
 import '../widgets/speech_bubble.dart';
@@ -21,6 +23,7 @@ class RoundScreen extends StatefulWidget {
     required this.onPause,
     required this.onChanged,
     this.initialHoleIndex = 0,
+    this.distanceUnit = DistanceUnit.meters,
   });
 
   /// Die Runde zu Beginn (neu oder pausiert).
@@ -28,6 +31,9 @@ class RoundScreen extends StatefulWidget {
 
   /// Auf welchem Loch es losgeht (> 0 beim Fortsetzen).
   final int initialHoleIndex;
+
+  /// Meter oder Yards für die Länge des Lochs.
+  final DistanceUnit distanceUnit;
 
   /// Wird nach dem letzten Loch mit der fertigen Runde aufgerufen.
   final ValueChanged<Round> onFinish;
@@ -146,7 +152,8 @@ class _RoundScreenState extends State<RoundScreen> {
                             style: text.headlineMedium,
                           ),
                           Text(
-                            'Par ${hole.par} · ${hole.lengthMeters} m',
+                            'Par ${hole.par} · '
+                            '${formatDistance(hole.lengthMeters, widget.distanceUnit)}',
                             style: text.labelLarge?.copyWith(
                               color: AppColors.textMuted,
                             ),

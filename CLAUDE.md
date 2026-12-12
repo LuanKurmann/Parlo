@@ -44,4 +44,4 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 
 ## Speichern
 
-Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`). Nur die Repositories (`RoundRepository`, `ProfileRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/`. Bei Tabellenänderungen `schemaVersion` erhöhen und eine Migration schreiben.
+Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/`. Bei Tabellenänderungen `schemaVersion` erhöhen und eine Migration schreiben.

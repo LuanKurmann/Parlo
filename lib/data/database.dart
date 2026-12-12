@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../models/penalty.dart';
+import '../models/settings.dart';
 
 // Diese Datei erzeugt `build_runner` aus den Tabellen unten.
 // Neu erzeugen nach jeder Änderung: dart run build_runner build
@@ -67,7 +68,17 @@ class Profiles extends Table {
   RealColumn get handicap => real().nullable()();
 }
 
-@DriftDatabase(tables: [Rounds, Holes, Penalties, Profiles])
+/// Einstellungen der App. Wie Profiles höchstens eine Zeile; fehlt sie,
+/// gelten die Standardwerte aus [Settings].
+@DataClassName('SettingsRow')
+class AppSettings extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// "meters" oder "yards".
+  TextColumn get distanceUnit => textEnum<DistanceUnit>()();
+}
+
+@DriftDatabase(tables: [Rounds, Holes, Penalties, Profiles, AppSettings])
 class AppDatabase extends _$AppDatabase {
   /// [executor] ist austauschbar: In der App eine Datei auf dem Gerät,
   /// in Tests eine Datenbank nur im Arbeitsspeicher.
@@ -79,8 +90,9 @@ class AppDatabase extends _$AppDatabase {
   ///
   /// Version 1: Runden, Löcher, Strafschläge.
   /// Version 2: dazu die Tabelle Profiles (Name, Handicap).
+  /// Version 3: dazu die Tabelle AppSettings (Meter/Yards).
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -91,6 +103,9 @@ class AppDatabase extends _$AppDatabase {
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.createTable(profiles);
+      }
+      if (from < 3) {
+        await m.createTable(appSettings);
       }
     },
     beforeOpen: (details) async {

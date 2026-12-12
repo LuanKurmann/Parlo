@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/models/course.dart';
 import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/settings.dart';
 import 'package:parlo/models/shot.dart';
+import 'package:parlo/services/aerial_tiles.dart';
 import 'package:parlo/theme/app_theme.dart';
 import 'package:parlo/widgets/hole_map.dart';
 
@@ -220,4 +223,82 @@ void main() {
     // Auf dem Grün: nicht leer.
     expect(remainingLine(dogleg, green), [green, green]);
   });
+
+  group('Luftbild', () {
+    Future<List<bool>> pumpAerial(
+      WidgetTester tester,
+      _RecordingSource source, {
+      required bool aerial,
+    }) async {
+      final changes = <bool>[];
+      final tiles = AerialTiles(source);
+      addTearDown(tiles.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                height: 460,
+                child: HoleMap(
+                  course: course,
+                  hole: hole,
+                  onTargetChanged: (_) {},
+                  aerialTiles: tiles,
+                  aerial: aerial,
+                  onAerialChanged: changes.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return changes;
+    }
+
+    testWidgets('Knopf schaltet um, gezeichnete Karte lädt nichts', (
+      tester,
+    ) async {
+      final source = _RecordingSource();
+      final changes = await pumpAerial(tester, source, aerial: false);
+      expect(find.bySemanticsLabel('Karte von Loch 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Luftbild: swisstopo'), findsNothing);
+      expect(source.requests, isEmpty);
+
+      await tester.tap(find.bySemanticsLabel('Luftbild zeigen'));
+      expect(changes, [true]);
+    });
+
+    testWidgets('Luftbild: Quellenangabe und Kacheln rund ums Loch', (
+      tester,
+    ) async {
+      final source = _RecordingSource();
+      final changes = await pumpAerial(tester, source, aerial: true);
+      expect(find.bySemanticsLabel('Luftbild: swisstopo'), findsOneWidget);
+      expect(find.bySemanticsLabel('Karte von Loch 1'), findsOneWidget);
+
+      // Kacheln in hoher Auflösung, alle in der Nähe des Lochs.
+      expect(source.requests, isNotEmpty);
+      for (final key in source.requests) {
+        expect(key.z, greaterThanOrEqualTo(17));
+        final corner = TileKey.corner(key.z, key.x, key.y);
+        expect(corner.distanceTo(tee), lessThan(600));
+      }
+
+      await tester.tap(find.bySemanticsLabel('Gezeichnete Karte zeigen'));
+      expect(changes, [false]);
+    });
+  });
+}
+
+/// Merkt sich die angefragten Kacheln, liefert aber keine (wie offline).
+class _RecordingSource implements TileSource {
+  final requests = <TileKey>[];
+
+  @override
+  Future<Uint8List?> fetch(TileKey key) async {
+    requests.add(key);
+    return null;
+  }
 }

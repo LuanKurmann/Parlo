@@ -12,6 +12,7 @@ import '../models/penalty.dart';
 import '../models/round.dart';
 import '../models/settings.dart';
 import '../models/shot.dart';
+import '../services/aerial_tiles.dart';
 import '../theme/app_colors.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
@@ -43,6 +44,9 @@ class RoundScreen extends StatefulWidget {
     this.layout,
     this.startWithMap = false,
     this.onViewChanged,
+    this.aerialTiles,
+    this.startWithAerial = false,
+    this.onAerialChanged,
     this.bag = Club.standard,
     this.clubDistances = const [],
   });
@@ -73,6 +77,13 @@ class RoundScreen extends StatefulWidget {
   /// Wechsel zwischen Scorecard (false) und Karte (true), damit die App
   /// sich die Ansicht für das nächste Mal merken kann.
   final ValueChanged<bool>? onViewChanged;
+
+  /// Luftbild-Kacheln für die Karte. null = kein Luftbild.
+  final AerialTiles? aerialTiles;
+
+  /// Mit dem Luftbild beginnen; Wechsel meldet [onAerialChanged].
+  final bool startWithAerial;
+  final ValueChanged<bool>? onAerialChanged;
 
   /// Schläger zur Auswahl auf der Karte.
   final List<Club> bag;
@@ -156,6 +167,9 @@ class _RoundScreenState extends State<RoundScreen> {
 
   /// Karte statt Scorecard? Gilt für alle Löcher, bis man umschaltet.
   late bool _showMap = widget.startWithMap;
+
+  /// Luftbild statt gezeichneter Karte.
+  late bool _aerial = widget.startWithAerial;
 
   /// Angetipptes Ziel auf der Karte (gilt nur fürs aktuelle Loch).
   GeoPoint? _target;
@@ -344,6 +358,12 @@ class _RoundScreenState extends State<RoundScreen> {
                     position: _position,
                     unit: widget.distanceUnit,
                     overlay: _pfiffBubble(),
+                    aerialTiles: widget.aerialTiles,
+                    aerial: _aerial,
+                    onAerialChanged: (v) {
+                      setState(() => _aerial = v);
+                      widget.onAerialChanged?.call(v);
+                    },
                   ),
                 ),
                 if (hole.shots.isNotEmpty) ...[

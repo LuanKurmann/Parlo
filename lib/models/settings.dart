@@ -17,6 +17,7 @@ class Settings {
   const Settings({
     this.distanceUnit = DistanceUnit.meters,
     this.startWithMap = false,
+    this.aerial = false,
   });
 
   final DistanceUnit distanceUnit;
@@ -25,11 +26,18 @@ class Settings {
   /// was man zuletzt gewählt hat.
   final bool startWithMap;
 
+  /// Auf der Karte das Luftbild (swisstopo) statt der gezeichneten Karte.
+  final bool aerial;
+
   /// Kopie mit geänderten Werten. Settings ist unveränderlich (alle Felder
   /// `final`), deshalb entsteht bei jeder Änderung ein neues Objekt.
-  Settings copyWith({DistanceUnit? distanceUnit, bool? startWithMap}) =>
-      Settings(
-        distanceUnit: distanceUnit ?? this.distanceUnit,
-        startWithMap: startWithMap ?? this.startWithMap,
-      );
+  Settings copyWith({
+    DistanceUnit? distanceUnit,
+    bool? startWithMap,
+    bool? aerial,
+  }) => Settings(
+    distanceUnit: distanceUnit ?? this.distanceUnit,
+    startWithMap: startWithMap ?? this.startWithMap,
+    aerial: aerial ?? this.aerial,
+  );
 }

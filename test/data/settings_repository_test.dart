@@ -33,6 +33,9 @@ void main() {
       await repo.save(const Settings(startWithMap: true));
       final loaded = await repo.load();
       expect(loaded.startWithMap, isTrue);
+      await repo.save(loaded.copyWith(aerial: true));
+      final again = await repo.load();
+      expect((again.aerial, again.startWithMap), (true, true));
       expect(loaded.distanceUnit, DistanceUnit.meters);
     });
   });
@@ -82,6 +85,7 @@ void main() {
       final settings = await SettingsRepository(db).load();
       expect(settings.distanceUnit, DistanceUnit.yards);
       expect(settings.startWithMap, isFalse);
+      expect(settings.aerial, isFalse);
     },
   );
 }

@@ -19,6 +19,7 @@ class SettingsRepository {
     return Settings(
       distanceUnit: row.distanceUnit,
       startWithMap: row.startWithMap,
+      aerial: row.aerial,
     );
   }
 
@@ -31,6 +32,7 @@ class SettingsRepository {
           AppSettingsCompanion.insert(
             distanceUnit: settings.distanceUnit,
             startWithMap: Value(settings.startWithMap),
+            aerial: Value(settings.aerial),
           ),
         );
   });

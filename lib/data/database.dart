@@ -118,6 +118,9 @@ class AppSettings extends Table {
 
   /// Runde mit der Karte öffnen (seit Version 8).
   BoolColumn get startWithMap => boolean().withDefault(const Constant(false))();
+
+  /// Luftbild statt gezeichneter Karte (seit Version 9).
+  BoolColumn get aerial => boolean().withDefault(const Constant(false))();
 }
 
 /// Ein aus OpenStreetMap geladener Platz (eine Anlage), damit er nur
@@ -167,7 +170,7 @@ class AppDatabase extends _$AppDatabase {
   /// Version 4: dazu die Tabelle Courses (Plätze aus OpenStreetMap).
   /// Version 5: Runden merken sich Anlage und Platz (course_key, layout_name).
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -204,6 +207,9 @@ class AppDatabase extends _$AppDatabase {
       if (from >= 3 && from < 8) {
         // Neue Spalte mit Standardwert: bestehende Zeilen bekommen false.
         await m.addColumn(appSettings, appSettings.startWithMap);
+      }
+      if (from >= 3 && from < 9) {
+        await m.addColumn(appSettings, appSettings.aerial);
       }
     },
     beforeOpen: (details) async {

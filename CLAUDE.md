@@ -34,7 +34,7 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 
 **Reihenfolge (erledigt):** 1. Theme, 2. Datenmodell + Tests, 3. Runde erfassen (Scorecard), 4. Zusammenfassung, 5. Home + Tab-Navigation, 6. lokales Speichern, 7. Runden/Statistik/Profil/XP/Abzeichen, 8. Onboarding + Pfiff, 9. GPS-Karte mit OSM-Daten (Distanz zum Grün, Lochkarte, Schläge, Bag, Schlägerdistanzen und -tipp, Fairway-Erkennung).
 
-**Offen:** swisstopo-Luftbild als umschaltbare Ebene (nur Schweiz, Quellenangabe „© swisstopo“); Platzdaten „Neu laden“; restliche Einstellungen (Name/Handicap, 9/18 Löcher, Schalter für die Standardansicht, Animationen); Art des Strafschlags wählen.
+**Offen:** Platzdaten „Neu laden“; restliche Einstellungen (Name/Handicap, 9/18 Löcher, Schalter für die Standardansicht, Animationen); Art des Strafschlags wählen.
 
 ## Befehle
 
@@ -48,7 +48,7 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 
 ## Speichern
 
-Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaVersion` 8). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`, `CourseRepository`, `ClubRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/` und melden Änderungen per Callback an `AppShell`, das speichert.
+Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaVersion` 9). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`, `CourseRepository`, `ClubRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/` und melden Änderungen per Callback an `AppShell`, das speichert.
 
 - Bei Tabellenänderungen `schemaVersion` erhöhen, eine Migration schreiben und einen Migrationstest mit dem alten SQL-Schema (`PRAGMA user_version = N`) ergänzen.
 - `createTable` legt eine Tabelle immer nach dem *heutigen* Bauplan an. Ein späteres `addColumn` auf dieselbe Tabelle nur ausführen, wenn sie vorher schon existierte (sonst „duplicate column“).
@@ -60,6 +60,7 @@ Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaV
 - Platzliste: gebündelt in `assets/courses_ch.json` (`CourseCatalog`). Details eines Platzes kommen beim Öffnen live von der Overpass API (`lib/data/osm/`) und werden in der Tabelle `courses` als JSON zwischengespeichert (offline nutzbar).
 - Testdaten: `test/fixtures/moossee_overpass.json` (Golfpark Moossee, unser Testplatz).
 - Die Karte zeichnen wir selbst mit `CustomPainter` (`lib/widgets/map_painting.dart`, `hole_map.dart`), mit allen OSM-Details (Wald, Bäche, Gebäude, Bäume …). `HoleProjection` rechnet Koordinaten in Bildschirmpunkte um (Abschlag unten, Grün oben).
+- Luftbild: SWISSIMAGE-Kacheln von swisstopo (`lib/services/aerial_tiles.dart`, Web-Mercator, frei mit Quellenangabe „© swisstopo“, nur Schweiz/Liechtenstein). Jede Kachel wird per Transformation an ihre Ecken auf die gedrehte Karte gelegt. Kacheln nur im Speicher (kein Offline-Cache). In Tests eine eigene `TileSource`, nie echtes Netz.
 - GPS nur über das Interface `LocationService` (`lib/services/`); in Tests `FakeLocationService` aus `test/fakes/`.
 
 ## Tests: Stolpersteine

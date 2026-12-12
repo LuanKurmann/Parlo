@@ -19,6 +19,7 @@ import '../models/progress.dart';
 import '../models/round.dart';
 import '../models/round_start.dart';
 import '../models/settings.dart';
+import '../services/aerial_tiles.dart';
 import '../services/location_service.dart';
 import '../theme/app_colors.dart';
 import 'bag_screen.dart';
@@ -49,6 +50,7 @@ class AppShell extends StatefulWidget {
     required this.settingsRepository,
     required this.courseRepository,
     required this.clubRepository,
+    this.tileSource,
     this.locationService,
     this.catalog,
     this.today,
@@ -68,6 +70,10 @@ class AppShell extends StatefulWidget {
 
   /// Bag und eigene Schläger.
   final ClubRepository clubRepository;
+
+  /// Woher die Luftbild-Kacheln kommen. null = swisstopo (Tests setzen
+  /// eine Attrappe, damit nichts ins Internet geht).
+  final TileSource? tileSource;
 
   /// Standort. null = echtes GPS.
   final LocationService? locationService;
@@ -102,6 +108,12 @@ class _AppShellState extends State<AppShell> {
   Profile? _profile;
 
   Settings _settings = const Settings();
+
+  /// Luftbild-Kacheln. Einmal für die ganze App, damit geladene Kacheln
+  /// von Loch zu Loch und Runde zu Runde im Speicher bleiben.
+  late final AerialTiles _aerialTiles = AerialTiles(
+    widget.tileSource ?? SwisstopoTileSource(),
+  );
   List<Club> _bag = Club.standard;
   List<Club> _customClubs = [];
 
@@ -126,6 +138,13 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    // Gibt die Kachelbilder im Speicher frei.
+    _aerialTiles.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -307,6 +326,10 @@ class _AppShellState extends State<AppShell> {
           course: map?.$1,
           layout: map?.$2,
           startWithMap: _settings.startWithMap,
+          aerialTiles: _aerialTiles,
+          startWithAerial: _settings.aerial,
+          onAerialChanged: (aerial) =>
+              _saveSettings(_settings.copyWith(aerial: aerial)),
           onViewChanged: (showMap) =>
               _saveSettings(_settings.copyWith(startWithMap: showMap)),
           // Jede Änderung sofort als "pausierte Runde" speichern. Wird die

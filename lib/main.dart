@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'theme/app_colors.dart';
+import 'data/demo_course.dart';
+import 'models/round.dart';
+import 'screens/round_screen.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -10,60 +12,27 @@ void main() {
 class ParloApp extends StatelessWidget {
   const ParloApp({super.key});
 
+  // Vorübergehend: Damit wir ohne Zusammenfassung (Schritt 4) eine Meldung
+  // unten einblenden können, wenn die Runde fertig ist.
+  static final _messenger = GlobalKey<ScaffoldMessengerState>();
+
+  void _showResult(Round round) {
+    final toPar = round.toPar > 0 ? '+${round.toPar}' : '${round.toPar}';
+    _messenger.currentState?.showSnackBar(
+      SnackBar(
+        content: Text('Runde beendet: ${round.totalStrokes} Schläge ($toPar)'),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Parlo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const ThemePreview(),
-    );
-  }
-}
-
-/// Vorübergehende Seite, um das Theme zu prüfen.
-/// Wird ersetzt, sobald es echte Bildschirme gibt.
-class ThemePreview extends StatelessWidget {
-  const ThemePreview({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    // Theme.of(context) holt das Theme, das MaterialApp oben gesetzt hat.
-    final text = Theme.of(context).textTheme;
-
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Hoi Lena.', style: text.headlineLarge),
-              const SizedBox(height: 8),
-              Text(
-                'Ich zähle deine Schläge, merke mir deine Runden und '
-                'feiere jeden Birdie mit dir.',
-                style: text.bodyLarge?.copyWith(color: AppColors.textMuted),
-              ),
-              const SizedBox(height: 24),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Text('Handicap', style: text.titleMedium),
-                      const Spacer(),
-                      Text('27.4', style: text.headlineMedium),
-                    ],
-                  ),
-                ),
-              ),
-              const Spacer(),
-              FilledButton(onPressed: () {}, child: const Text('Neue Runde')),
-            ],
-          ),
-        ),
-      ),
+      scaffoldMessengerKey: _messenger,
+      home: RoundScreen(round: DemoCourse.newRound(), onFinish: _showResult),
     );
   }
 }

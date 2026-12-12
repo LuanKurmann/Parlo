@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parlo/data/demo_course.dart';
+import 'package:parlo/models/round.dart';
+import 'package:parlo/screens/round_screen.dart';
+import 'package:parlo/theme/app_theme.dart';
+
+void main() {
+  // Baut den Bildschirm in einer Test-App auf. `finished` merkt sich die
+  // Runde, die beim Beenden zurückkommt.
+  Future<List<Round>> pumpRound(WidgetTester tester, {int holes = 9}) async {
+    final finished = <Round>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: RoundScreen(
+          round: DemoCourse.newRound(holeCount: holes),
+          onFinish: finished.add,
+        ),
+      ),
+    );
+    return finished;
+  }
+
+  testWidgets('zeigt Loch 1 mit Startwerten', (tester) async {
+    await pumpRound(tester);
+
+    expect(find.text('Loch 1'), findsOneWidget);
+    expect(find.text('Par 4 · 342 m'), findsOneWidget);
+    expect(find.text('Par'), findsOneWidget); // Score-Name
+    expect(find.text('Fairway'), findsOneWidget);
+  });
+
+  testWidgets('+ erhöht die Schläge', (tester) async {
+    await pumpRound(tester);
+
+    await tester.tap(find.bySemanticsLabel('Schlag mehr'));
+    await tester.pump(); // neu zeichnen nach setState
+
+    expect(find.text('5'), findsOneWidget);
+    expect(find.text('Bogey'), findsOneWidget);
+  });
+
+  testWidgets('Strafschlag erhöht auch die Schläge', (tester) async {
+    await pumpRound(tester);
+
+    await tester.tap(find.bySemanticsLabel('Strafschläge mehr'));
+    await tester.pump();
+
+    expect(find.text('5'), findsOneWidget); // 4 + 1 Strafschlag
+  });
+
+  testWidgets('Nächstes Loch und Zurück', (tester) async {
+    await pumpRound(tester);
+    expect(find.text('Zurück'), findsNothing); // auf Loch 1 kein Zurück
+
+    await tester.tap(find.text('Nächstes Loch'));
+    await tester.pump();
+    expect(find.text('Loch 2'), findsOneWidget);
+    expect(find.text('Fairway'), findsNothing); // Par 3
+
+    await tester.tap(find.text('Zurück'));
+    await tester.pump();
+    expect(find.text('Loch 1'), findsOneWidget);
+  });
+
+  testWidgets('letztes Loch beendet die Runde', (tester) async {
+    final finished = await pumpRound(tester, holes: 2);
+
+    await tester.tap(find.text('Nächstes Loch'));
+    await tester.pump();
+    expect(find.text('Runde beenden'), findsOneWidget);
+
+    await tester.tap(find.text('Runde beenden'));
+    expect(finished, hasLength(1));
+    expect(finished.single.totalStrokes, 7); // Par 4 + Par 3
+  });
+}

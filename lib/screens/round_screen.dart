@@ -1,0 +1,341 @@
+import 'package:flutter/material.dart';
+
+import '../models/hole_score.dart';
+import '../models/penalty.dart';
+import '../models/round.dart';
+import '../theme/app_colors.dart';
+import '../widgets/app_card.dart';
+import '../widgets/square_button.dart';
+
+/// Bildschirm "Runde erfassen", Ansicht Scorecard.
+///
+/// Ein StatefulWidget, weil sich hier Daten ändern (Schläge, aktuelles Loch).
+/// Die Daten selbst liegen in der State-Klasse darunter.
+class RoundScreen extends StatefulWidget {
+  const RoundScreen({super.key, required this.round, required this.onFinish});
+
+  /// Die Runde zu Beginn (alle Löcher mit Startwerten).
+  final Round round;
+
+  /// Wird nach dem letzten Loch mit der fertigen Runde aufgerufen.
+  final ValueChanged<Round> onFinish;
+
+  @override
+  State<RoundScreen> createState() => _RoundScreenState();
+}
+
+class _RoundScreenState extends State<RoundScreen> {
+  // Der Zustand ("State") dieses Bildschirms.
+  late Round _round = widget.round;
+  int _holeIndex = 0;
+
+  HoleScore get _hole => _round.holes[_holeIndex];
+  bool get _isLastHole => _holeIndex == _round.holes.length - 1;
+
+  /// Ändert das aktuelle Loch. `setState` sagt Flutter: "Daten haben sich
+  /// geändert, bitte build() nochmal aufrufen und neu zeichnen."
+  void _updateHole(HoleScore Function(HoleScore hole) change) {
+    setState(() {
+      _round = _round.updateHole(_holeIndex, change(_hole));
+    });
+  }
+
+  void _next() {
+    if (_isLastHole) {
+      widget.onFinish(_round);
+    } else {
+      setState(() => _holeIndex++);
+    }
+  }
+
+  void _previous() => setState(() => _holeIndex--);
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final hole = _hole;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _HoleProgress(count: _round.holes.length, current: _holeIndex),
+              const SizedBox(height: 20),
+              Text('Loch ${hole.number}', style: text.headlineMedium),
+              Text(
+                'Par ${hole.par} · ${hole.lengthMeters} m',
+                style: text.labelLarge?.copyWith(color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 16),
+              // Expanded + Scrollen: Auf kleinen Handys passt die Karte
+              // sonst nicht zwischen Kopf und Buttons.
+              Expanded(
+                child: SingleChildScrollView(
+                  child: AppCard(
+                    child: Column(
+                      children: [
+                        _StrokeCounter(
+                          hole: hole,
+                          onMinus: () => _updateHole((h) => h.removeStroke()),
+                          onPlus: () => _updateHole((h) => h.addStroke()),
+                        ),
+                        const SizedBox(height: 14),
+                        const Divider(
+                          height: 2,
+                          thickness: 2,
+                          color: AppColors.surfaceMuted,
+                        ),
+                        const SizedBox(height: 14),
+                        _CounterRow(
+                          label: 'Putts',
+                          value: hole.putts,
+                          onMinus: () => _updateHole((h) => h.removePutt()),
+                          onPlus: () => _updateHole((h) => h.addPutt()),
+                        ),
+                        const SizedBox(height: 14),
+                        _CounterRow(
+                          label: 'Strafschläge',
+                          value: hole.penaltyStrokes,
+                          onMinus: () => _updateHole(
+                            (h) => h.removePenalty(h.penalties.length - 1),
+                          ),
+                          onPlus: () => _updateHole(
+                            (h) => h.addPenalty(PenaltyType.other),
+                          ),
+                        ),
+                        if (hole.hasFairway) ...[
+                          const SizedBox(height: 14),
+                          _FairwayPicker(
+                            selected: hole.fairway,
+                            onSelect: (f) =>
+                                _updateHole((h) => h.setFairway(f)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  if (_holeIndex > 0) ...[
+                    FilledButton(
+                      onPressed: _previous,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 58),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        backgroundColor: AppColors.surfaceMuted,
+                        foregroundColor: AppColors.text,
+                        textStyle: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: const Text('Zurück'),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _next,
+                      child: Text(
+                        _isLastHole ? 'Runde beenden' : 'Nächstes Loch',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Balken oben: grün = gespielt, limette = aktuell, grau = noch offen.
+class _HoleProgress extends StatelessWidget {
+  const _HoleProgress({required this.count, required this.current});
+
+  final int count;
+  final int current;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < count; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              height: 8,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                color: i < current
+                    ? AppColors.green
+                    : i == current
+                    ? AppColors.lime
+                    : AppColors.progressTodo,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Grosse Schlagzahl mit − und + und dem Namen (Par, Birdie, ...).
+class _StrokeCounter extends StatelessWidget {
+  const _StrokeCounter({
+    required this.hole,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  final HoleScore hole;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+
+  Color get _color => hole.toPar < 0
+      ? AppColors.green
+      : hole.toPar > 1
+      ? AppColors.overPar
+      : AppColors.text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        SquareButton(
+          label: '−',
+          semanticLabel: 'Schlag weniger',
+          size: 76,
+          onPressed: onMinus,
+        ),
+        Column(
+          children: [
+            Text(
+              '${hole.strokes}',
+              style: TextStyle(
+                fontSize: 76,
+                height: 1,
+                fontWeight: FontWeight.w800,
+                color: _color,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              hole.scoreName,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: _color,
+              ),
+            ),
+          ],
+        ),
+        SquareButton(
+          label: '+',
+          semanticLabel: 'Schlag mehr',
+          size: 76,
+          primary: true,
+          onPressed: onPlus,
+        ),
+      ],
+    );
+  }
+}
+
+/// Eine Zeile "Bezeichnung  [−] Zahl [+]", für Putts und Strafschläge.
+class _CounterRow extends StatelessWidget {
+  const _CounterRow({
+    required this.label,
+    required this.value,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  final String label;
+  final int value;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: _rowLabelStyle)),
+        SquareButton(
+          label: '−',
+          semanticLabel: '$label weniger',
+          onPressed: onMinus,
+        ),
+        SizedBox(
+          width: 50,
+          child: Text(
+            '$value',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+          ),
+        ),
+        SquareButton(
+          label: '+',
+          semanticLabel: '$label mehr',
+          onPressed: onPlus,
+        ),
+      ],
+    );
+  }
+}
+
+/// Auswahl Links / Getroffen / Rechts.
+class _FairwayPicker extends StatelessWidget {
+  const _FairwayPicker({required this.selected, required this.onSelect});
+
+  final Fairway? selected;
+  final ValueChanged<Fairway> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(child: Text('Fairway', style: _rowLabelStyle)),
+        for (final option in Fairway.values) ...[
+          const SizedBox(width: 6),
+          FilledButton(
+            onPressed: () => onSelect(option),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+              backgroundColor: option != selected
+                  ? AppColors.surfaceMuted
+                  : option == Fairway.hit
+                  ? AppColors.green
+                  : AppColors.text,
+              foregroundColor: option == selected
+                  ? Colors.white
+                  : AppColors.text,
+            ),
+            child: Text(option.label),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+const _rowLabelStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);

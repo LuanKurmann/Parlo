@@ -25,4 +25,21 @@ abstract final class AppColors {
   // Status
   static const danger = Color(0xFFA5341C); // Strafschläge, Fehler
   static const dangerTint = Color(0xFFFBE9E4);
+  static const overPar = Color(0xFFC2452B); // Doppelbogey und schlechter
+
+  // Fortschritt (Punkte über den Löchern)
+  static const progressTodo = Color(0xFFDEDCD3);
+
+  /// Weicher Schatten unter Karten, wie im Prototyp.
+  /// Ein negativer spreadRadius macht den Schatten schmaler als die Karte,
+  /// dadurch wirkt er weich und "schwebend".
+  static const cardShadow = [
+    BoxShadow(color: Color(0x0D0F1F17), offset: Offset(0, 1), blurRadius: 2),
+    BoxShadow(
+      color: Color(0x2E0F1F17),
+      offset: Offset(0, 14),
+      blurRadius: 32,
+      spreadRadius: -18,
+    ),
+  ];
 }

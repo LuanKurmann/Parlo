@@ -137,7 +137,15 @@ class CourseLayout {
     required this.name,
     required this.holes,
     required this.boundary,
+    this.holeCount,
+    this.own = false,
   });
+
+  /// Selbst erfasster Platz mit [holeCount] Löchern, noch ohne Angaben.
+  const CourseLayout.own({required this.name, required int this.holeCount})
+    : holes = const [],
+      boundary = const [],
+      own = true;
 
   factory CourseLayout.fromJson(Map<String, dynamic> json) => CourseLayout(
     name: json['name'] as String,
@@ -146,15 +154,27 @@ class CourseLayout {
       for (final h in json['holes'] as List)
         CourseHole.fromJson(h as Map<String, dynamic>),
     ],
+    // Ältere gespeicherte Plätze haben diese Felder nicht: null bzw. false.
+    holeCount: json['count'] as int?,
+    own: json['own'] as bool? ?? false,
   );
 
   Map<String, dynamic> toJson() => {
     'name': name,
     'boundary': [for (final p in boundary) _pointToJson(p)],
     'holes': [for (final h in holes) h.toJson()],
+    if (holeCount != null) 'count': holeCount,
+    if (own) 'own': true,
   };
 
   final String name;
+
+  /// Feste Zahl Löcher (eigene Plätze, z. B. 6). null = aus den Löchern
+  /// ableiten, siehe [expectedHoles].
+  final int? holeCount;
+
+  /// Selbst erfasst, nicht aus OSM. Bleibt beim Neu-Laden erhalten.
+  final bool own;
 
   /// Nach Nummer sortiert. Kann Lücken haben, wenn OSM Löcher fehlen.
   final List<CourseHole> holes;
@@ -162,9 +182,11 @@ class CourseLayout {
   /// Umriss des Platzes.
   final List<GeoPoint> boundary;
 
-  /// Wie viele Löcher der Platz haben sollte: 9 oder 18, abgeleitet von
-  /// der höchsten Lochnummer.
+  /// Wie viele Löcher der Platz haben sollte: bei eigenen Plätzen die
+  /// gewählte Zahl, sonst 9 oder 18, abgeleitet von der höchsten
+  /// Lochnummer.
   int get expectedHoles {
+    if (holeCount case final count?) return count;
     final highest = holes.isEmpty ? 0 : holes.last.number;
     return highest <= 9 ? 9 : 18;
   }
@@ -226,6 +248,8 @@ class CourseLayout {
   CourseLayout withHole(CourseHole hole) => CourseLayout(
     name: name,
     boundary: boundary,
+    holeCount: holeCount,
+    own: own,
     holes: [...holes.where((h) => h.number != hole.number), hole]
       ..sort((a, b) => a.number.compareTo(b.number)),
   );
@@ -269,6 +293,7 @@ class CourseDetails {
   /// - OSM hat ein Par: OSM gilt. Sonst bleibt das eigene Par.
   /// - Eine eigene Länge bleibt (die gibt es nur von Hand).
   /// - Ein Loch, das OSM weiterhin fehlt, bleibt so, wie man es ergänzt hat.
+  /// - Eigene Plätze ([CourseLayout.own]) bleiben ganz erhalten.
   CourseDetails keepingEditsFrom(CourseDetails old) => CourseDetails(
     name: name,
     features: features,
@@ -278,7 +303,23 @@ class CourseDetails {
           null => layout,
           final before => layout._keepingEditsFrom(before),
         },
+      for (final before in old.layouts)
+        if (before.own && !layouts.any((l) => l.name == before.name)) before,
     ],
+  );
+
+  /// Kopie mit einem zusätzlichen Platz am Ende.
+  CourseDetails withAddedLayout(CourseLayout layout) => CourseDetails(
+    name: name,
+    layouts: [...layouts, layout],
+    features: features,
+  );
+
+  /// Kopie ohne den Platz an Stelle [index].
+  CourseDetails withoutLayout(int index) => CourseDetails(
+    name: name,
+    layouts: [...layouts]..removeAt(index),
+    features: features,
   );
 
   final String name;

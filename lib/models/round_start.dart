@@ -35,10 +35,15 @@ Round startRound({
   required DateTime date,
 }) {
   assert(layout.isComplete, 'Nur vollständige Plätze sind spielbar');
-  // Auf einem 9-Loch-Platz gibt es nur Loch 1–9, egal was gewählt ist.
+  // Die Wahl 1–9 / 10–18 gibt es nur auf 18 Löchern. Sonst (9 Löcher,
+  // eigener 6-Loch-Platz …) wird immer der ganze Platz gespielt.
   final eighteen = layout.expectedHoles == 18;
   final first = eighteen && selection == HoleSelection.back ? 10 : 1;
-  final count = eighteen && selection == HoleSelection.all ? 18 : 9;
+  final count = !eighteen
+      ? layout.expectedHoles
+      : selection == HoleSelection.all
+      ? 18
+      : 9;
   return Round(
     courseName: course.layouts.length > 1
         ? '$courseName · ${layout.name}'

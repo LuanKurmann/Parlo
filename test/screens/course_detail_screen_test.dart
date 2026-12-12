@@ -191,13 +191,60 @@ void main() {
     expect(find.text('Angaben fehlen'), findsNothing);
     expect(find.textContaining('fehlen Angaben'), findsNothing);
     expect(find.text('Par 3 · 150 m'), findsOneWidget);
-    await tester.ensureVisible(find.text('Par'));
-    await tester.pump();
+    // Nach oben scrollen (negativ), bis die Zeile wieder gebaut ist.
+    await tester.scrollUntilVisible(find.text('Par'), -300);
     expect(find.text('36'), findsOneWidget); // 4·7 + 3 + 5
 
     final layout = saved.last.layouts.single;
     expect(layout.isComplete, isTrue);
     expect(layout.hole(2)!.lengthMeters, 150);
     expect(layout.hole(3)!.par, 5);
+  });
+
+  testWidgets('eigenen 6-Loch-Platz anlegen und wieder löschen', (
+    tester,
+  ) async {
+    final saved = await pump(tester, () async => course());
+    await tester.pumpAndSettle();
+
+    final add = find.text('Eigenen Platz hinzufügen');
+    await tester.scrollUntilVisible(add, 300);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text('Eigener Platz'), findsOneWidget);
+    expect(inSheet('6'), findsOneWidget); // Vorschlag
+    await tester.tap(find.text('Platz anlegen'));
+    await tester.pumpAndSettle();
+
+    // Gespeichert und gleich angezeigt: 6 Löcher, alle zu ergänzen.
+    final own = saved.last.layouts.last;
+    expect((own.name, own.own, own.expectedHoles), ('6 Loch', true, 6));
+    await tester.scrollUntilVisible(find.text('Löcher'), -300);
+    expect(find.text('6 Loch'), findsOneWidget); // im Umschalter
+    expect(find.textContaining('Bei 6 Löchern fehlen Angaben'), findsOneWidget);
+
+    // Nochmals "6 Loch": Den Namen gibt es schon.
+    await tester.scrollUntilVisible(add, 300);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text('Diesen Namen gibt es schon.'), findsOneWidget);
+    final create = find.widgetWithText(FilledButton, 'Platz anlegen');
+    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    await tester.tap(find.bySemanticsLabel('Ein Loch weniger'));
+    await tester.pump();
+    expect(find.text('Diesen Namen gibt es schon.'), findsNothing); // 5 Loch
+    Navigator.of(tester.element(create)).pop();
+    await tester.pumpAndSettle();
+
+    // Löschen mit Rückfrage.
+    final delete = find.text('„6 Loch“ löschen');
+    await tester.scrollUntilVisible(delete, 300);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.text('„6 Loch“ löschen?'), findsOneWidget);
+    await tester.tap(find.text('Löschen'));
+    await tester.pumpAndSettle();
+    expect(saved.last.layouts, hasLength(1));
+    expect(find.text('„6 Loch“ löschen'), findsNothing);
   });
 }

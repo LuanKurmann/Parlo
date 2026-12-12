@@ -53,6 +53,15 @@ void main() {
     expect(numbers(HoleSelection.back, small), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
+  test('eigener 6-Loch-Platz: alle 6, egal was gewählt ist', () {
+    var six = const CourseLayout.own(name: '6 Loch', holeCount: 6);
+    for (var n = 1; n <= 6; n++) {
+      six = six.withHole(CourseHole(number: n).withPar(3, lengthMeters: 100));
+    }
+    expect(six.isComplete, isTrue);
+    expect(numbers(HoleSelection.front, six), [1, 2, 3, 4, 5, 6]);
+  });
+
   test('Name, Platz und Werte der Löcher', () {
     final round = startRound(
       courseName: 'Golfpark Moossee',

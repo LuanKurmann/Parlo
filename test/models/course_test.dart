@@ -67,4 +67,50 @@ void main() {
       expect(merged.layouts.last.holes.single.par, isNull);
     });
   });
+
+  group('Eigener Platz', () {
+    test('6 Löcher, alle zu ergänzen, JSON hin und zurück', () {
+      const six = CourseLayout.own(name: '6 Loch', holeCount: 6);
+      expect(six.expectedHoles, 6);
+      expect(six.holesToComplete, [1, 2, 3, 4, 5, 6]);
+
+      final done = six.withHole(const CourseHole(number: 1, par: 3));
+      final copy = CourseLayout.fromJson(done.toJson());
+      expect((copy.own, copy.holeCount, copy.expectedHoles), (true, 6, 6));
+      expect(copy.holesToComplete, [2, 3, 4, 5, 6]);
+    });
+
+    test('alte gespeicherte Plätze ohne die neuen Felder', () {
+      final json = const CourseLayout(
+        name: '9 Loch',
+        holes: [CourseHole(number: 9, par: 4)],
+        boundary: [],
+      ).toJson();
+      expect(json.containsKey('own'), isFalse);
+      final copy = CourseLayout.fromJson(json);
+      expect((copy.own, copy.holeCount, copy.expectedHoles), (false, null, 9));
+    });
+
+    test('bleibt beim Neu-Laden, OSM-Plätze werden aktualisiert', () {
+      const osm = CourseLayout(
+        name: '18 Loch',
+        holes: [CourseHole(number: 1, par: 4)],
+        boundary: [],
+      );
+      final old = const CourseDetails(
+        name: 'Testplatz',
+        layouts: [osm],
+        features: [],
+      ).withAddedLayout(const CourseLayout.own(name: '6 Loch', holeCount: 6));
+      const fresh = CourseDetails(
+        name: 'Testplatz',
+        layouts: [osm],
+        features: [],
+      );
+
+      final merged = fresh.keepingEditsFrom(old);
+      expect(merged.layouts.map((l) => l.name), ['18 Loch', '6 Loch']);
+      expect(merged.withoutLayout(1).layouts.map((l) => l.name), ['18 Loch']);
+    });
+  });
 }

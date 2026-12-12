@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../data/osm/overpass_client.dart';
 import '../models/course.dart';
 import '../models/course_summary.dart';
+import '../models/geo_point.dart';
 import '../models/round_start.dart';
 import '../models/settings.dart';
 import '../theme/app_colors.dart';
@@ -12,6 +13,7 @@ import '../utils/format.dart';
 import '../widgets/app_card.dart';
 import '../widgets/circle_back_button.dart';
 import '../widgets/course_overview.dart';
+import '../widgets/square_button.dart';
 import '../widgets/hole_selection_choice.dart';
 import '../widgets/pfiff.dart';
 import '../widgets/segmented_choice.dart';
@@ -122,6 +124,61 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Eigenen Platz anlegen (z. B. einen 6-Loch-Kurzplatz, der in OSM
+  /// fehlt) und gleich anzeigen.
+  Future<void> _addLayout(CourseDetails course) async {
+    final result = await showModalBottomSheet<(String, int)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) =>
+          _NewLayoutSheet(taken: {for (final l in course.layouts) l.name}),
+    );
+    if (result == null || !mounted) return;
+    final (name, count) = result;
+    final updated = course.withAddedLayout(
+      CourseLayout.own(name: name, holeCount: count),
+    );
+    setState(() {
+      _course = updated;
+      _layoutIndex = updated.layouts.length - 1;
+    });
+    widget.onSave(updated);
+  }
+
+  /// Eigenen Platz löschen, nach Rückfrage.
+  Future<void> _deleteLayout(CourseDetails course, int index) async {
+    final name = course.layouts[index].name;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('„$name“ löschen?'),
+        content: const Text(
+          'Der Platz und seine Löcher verschwinden aus der App. '
+          'Gespielte Runden bleiben.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Löschen'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final updated = course.withoutLayout(index);
+    setState(() {
+      _course = updated;
+      _layoutIndex = 0;
+    });
+    widget.onSave(updated);
+  }
+
   Future<void> _editHole(CourseLayout layout, int number) async {
     final result = await showModalBottomSheet<(int, int?)>(
       context: context,
@@ -202,6 +259,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
               'In OpenStreetMap sind für diesen Platz noch keine Löcher '
               'eingetragen.',
         ),
+        const SizedBox(height: 12),
+        _addLayoutButton(course),
       ];
     }
     final layout = course.layouts[_layoutIndex];
@@ -211,7 +270,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     return [
       SizedBox(
         height: 190,
-        child: CourseOverview(course: course, focus: layout.boundary),
+        child: CourseOverview(course: course, focus: _focus(course, layout)),
       ),
       const SizedBox(height: 16),
       _Title(
@@ -303,6 +362,38 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           ),
         ],
       ],
+      const SizedBox(height: 16),
+      _addLayoutButton(course),
+      if (layout.own)
+        Center(
+          child: TextButton.icon(
+            onPressed: () => _deleteLayout(course, _layoutIndex),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: Text('„${layout.name}“ löschen'),
+          ),
+        ),
+    ];
+  }
+
+  Widget _addLayoutButton(CourseDetails course) => Center(
+    child: TextButton.icon(
+      onPressed: () => _addLayout(course),
+      icon: const Icon(Icons.add_rounded, size: 18),
+      label: const Text('Eigenen Platz hinzufügen'),
+    ),
+  );
+
+  /// Ausschnitt der Übersicht: der Umriss des Platzes. Eigene Plätze haben
+  /// keinen, dann die ganze Anlage (alle Umrisse und Spiellinien).
+  List<GeoPoint> _focus(CourseDetails course, CourseLayout layout) {
+    if (layout.boundary.isNotEmpty) return layout.boundary;
+    final lines = [for (final h in layout.holes) ...h.line];
+    if (lines.isNotEmpty) return lines;
+    return [
+      for (final l in course.layouts) ...l.boundary,
+      for (final l in course.layouts)
+        for (final h in l.holes) ...h.line,
     ];
   }
 }
@@ -624,6 +715,120 @@ class _LoadError extends StatelessWidget {
           FilledButton(
             onPressed: onRetry,
             child: const Text('Nochmals versuchen'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fenster "Eigener Platz": Name und Anzahl Löcher. Gibt (Name, Anzahl)
+/// zurück.
+class _NewLayoutSheet extends StatefulWidget {
+  const _NewLayoutSheet({required this.taken});
+
+  /// Namen, die es auf der Anlage schon gibt.
+  final Set<String> taken;
+
+  @override
+  State<_NewLayoutSheet> createState() => _NewLayoutSheetState();
+}
+
+class _NewLayoutSheetState extends State<_NewLayoutSheet> {
+  int _count = 6;
+
+  /// Leer = Vorschlag "6 Loch" (passt sich der Anzahl an).
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  String get _effectiveName {
+    final typed = _name.text.trim();
+    return typed.isEmpty ? '$_count Loch' : typed;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _effectiveName;
+    final taken = widget.taken.contains(name);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Eigener Platz',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Für Plätze, die in OpenStreetMap fehlen, z. B. ein Kurzplatz.',
+            style: TextStyle(fontSize: 14, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 16),
+          const Text('LÖCHER', style: AppTheme.overline),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              SquareButton(
+                label: '−',
+                semanticLabel: 'Ein Loch weniger',
+                size: 48,
+                onPressed: () =>
+                    setState(() => _count = (_count - 1).clamp(1, 18)),
+              ),
+              Expanded(
+                child: Text(
+                  '$_count',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              SquareButton(
+                label: '+',
+                semanticLabel: 'Ein Loch mehr',
+                size: 48,
+                onPressed: () =>
+                    setState(() => _count = (_count + 1).clamp(1, 18)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _name,
+            onChanged: (_) => setState(() {}),
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: 'Name',
+              hintText: '$_count Loch',
+              errorText: taken ? 'Diesen Namen gibt es schon.' : null,
+              filled: true,
+              fillColor: AppColors.background,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: taken
+                ? null
+                : () => Navigator.of(context).pop((name, _count)),
+            child: const Text('Platz anlegen'),
           ),
         ],
       ),

@@ -32,7 +32,9 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 
 **Platzdaten:** aus OpenStreetMap (Overpass API). Lizenz ODbL, Quellenangabe „© OpenStreetMap-Mitwirkende“ in der App nötig. Datenqualität je Platz unterschiedlich.
 
-**Reihenfolge:** 1. Theme, 2. Datenmodell + Tests, 3. Runde erfassen (Scorecard), 4. Zusammenfassung, 5. Home + Tab-Navigation, 6. lokales Speichern, 7. Runden/Statistik/Profil/XP/Abzeichen, 8. Onboarding + Pfiff, 9. GPS-Karte mit OSM-Daten.
+**Reihenfolge (erledigt):** 1. Theme, 2. Datenmodell + Tests, 3. Runde erfassen (Scorecard), 4. Zusammenfassung, 5. Home + Tab-Navigation, 6. lokales Speichern, 7. Runden/Statistik/Profil/XP/Abzeichen, 8. Onboarding + Pfiff, 9. GPS-Karte mit OSM-Daten (Distanz zum Grün, Lochkarte, Schläge, Bag, Schlägerdistanzen und -tipp, Fairway-Erkennung).
+
+**Offen:** swisstopo-Luftbild als umschaltbare Ebene (nur Schweiz, Quellenangabe „© swisstopo“); Platzdaten „Neu laden“; restliche Einstellungen (Name/Handicap, 9/18 Löcher, Schalter für die Standardansicht, Animationen); Art des Strafschlags wählen.
 
 ## Befehle
 
@@ -41,7 +43,32 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 - `flutter test`: Tests ausführen
 - `flutter pub get`: Abhängigkeiten aus `pubspec.yaml` installieren
 - `dart run build_runner build`: Code neu erzeugen (z. B. `lib/data/database.g.dart`), nötig nach jeder Änderung an den Drift-Tabellen. Erzeugte `.g.dart`-Dateien werden mit committet.
+- `dart run tool/fetch_swiss_courses.dart`: Liste der Schweizer Plätze aus OSM neu erzeugen (`assets/courses_ch.json`, wird mit der App ausgeliefert)
+- `flutter test integration_test`: Integrationstests auf Simulator/Gerät. **Achtung:** deinstalliert die App und löscht ihre Daten, vorher nachfragen.
 
 ## Speichern
 
-Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/`. Bei Tabellenänderungen `schemaVersion` erhöhen und eine Migration schreiben.
+Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaVersion` 8). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`, `CourseRepository`, `ClubRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/` und melden Änderungen per Callback an `AppShell`, das speichert.
+
+- Bei Tabellenänderungen `schemaVersion` erhöhen, eine Migration schreiben und einen Migrationstest mit dem alten SQL-Schema (`PRAGMA user_version = N`) ergänzen.
+- `createTable` legt eine Tabelle immer nach dem *heutigen* Bauplan an. Ein späteres `addColumn` auf dieselbe Tabelle nur ausführen, wenn sie vorher schon existierte (sonst „duplicate column“).
+- Eine laufende Runde wird bei jeder Änderung (und gleich beim Start) als pausierte Runde gespeichert, damit sie einen Absturz übersteht.
+- Schläger: Standard-Schläger sind Konstanten in `Club` mit festem Schlüssel (z. B. `iron7`), eigene haben den Schlüssel `custom:<id>`. In der Datenbank steht nur der Schlüssel.
+
+## Platzdaten und Karte
+
+- Platzliste: gebündelt in `assets/courses_ch.json` (`CourseCatalog`). Details eines Platzes kommen beim Öffnen live von der Overpass API (`lib/data/osm/`) und werden in der Tabelle `courses` als JSON zwischengespeichert (offline nutzbar).
+- Testdaten: `test/fixtures/moossee_overpass.json` (Golfpark Moossee, unser Testplatz).
+- Die Karte zeichnen wir selbst mit `CustomPainter` (`lib/widgets/map_painting.dart`, `hole_map.dart`), mit allen OSM-Details (Wald, Bäche, Gebäude, Bäume …). `HoleProjection` rechnet Koordinaten in Bildschirmpunkte um (Abschlag unten, Grün oben).
+- GPS nur über das Interface `LocationService` (`lib/services/`); in Tests `FakeLocationService` aus `test/fakes/`.
+
+## Tests: Stolpersteine
+
+- `StreamController` für Fake-GPS in Widget-Tests mit `sync: true` anlegen, sonst kommen Ereignisse im Test nicht rechtzeitig an. `close()` eines Controllers ohne Zuhörer nicht `await`en (hängt).
+- Die Test-Schrift ist breiter als die echte: Bildschirme mit Zeilen wie „Fairway“ auf 800×1000 testen (`tester.view.physicalSize`, danach `addTearDown(tester.view.reset)`).
+- Erwartete Distanzen nachrechnen (Haversine), nicht schätzen.
+
+## Manuell testen
+
+- iOS-Simulator: `flutter build ios --simulator --debug`, dann `xcrun simctl install`/`launch`.
+- Android-Emulator „Pixel_10_Pro“: `flutter build apk --debug`, `adb install -r build/app/outputs/flutter-apk/app-debug.apk`. GPS setzen mit `adb emu geo fix <Länge> <Breite>` (Länge zuerst!). Bildschirmtexte lesen mit `adb shell uiautomator dump`.

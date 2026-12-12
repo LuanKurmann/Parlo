@@ -11,6 +11,11 @@ abstract final class AppColors {
   static const greenDark = Color(0xFF0B5D2E); // Hover, Akzente
   static const lime = Color(0xFFC6F26B); // Highlights, Level-Balken
   static const greenTint = Color(0xFFE3EFE6); // helle grüne Flächen
+  static const greenLight = Color(0xFF17914A); // Verlauf der Home-Karte
+
+  // Helle Hintergründe für Icons (Kacheln auf der Home-Seite)
+  static const amberTint = Color(0xFFFBEFD9);
+  static const blueTint = Color(0xFFE4EDFB);
 
   // Flächen
   static const background = Color(0xFFF3F6F2); // Seitenhintergrund

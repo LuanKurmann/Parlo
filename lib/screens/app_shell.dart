@@ -1,0 +1,179 @@
+import 'package:flutter/material.dart';
+
+import '../data/demo_course.dart';
+import '../theme/app_colors.dart';
+import 'home_screen.dart';
+import 'placeholder_screen.dart';
+import 'round_screen.dart';
+import 'summary_screen.dart';
+
+/// Der Rahmen der App: die vier Tabs und die Tab-Leiste unten.
+///
+/// Stateful, weil er sich merkt, welcher Tab gerade offen ist.
+class AppShell extends StatefulWidget {
+  const AppShell({super.key, this.today});
+
+  /// Nur für Tests, wird an die Home-Seite weitergegeben.
+  final DateTime? today;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  static const _home = 0, _stats = 2, _profile = 3;
+
+  int _tab = _home;
+
+  void _selectTab(int index) => setState(() => _tab = index);
+
+  /// Startet eine Runde als eigenen Bildschirm über den Tabs.
+  /// Ablauf: Runde -> Zusammenfassung -> "Fertig" -> zurück hierher.
+  void _startRound() {
+    final navigator = Navigator.of(context);
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoundScreen(
+          round: DemoCourse.newRound(),
+          onFinish: (round) => navigator.pushReplacement(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  SummaryScreen(round: round, onDone: navigator.pop),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // Inhalt läuft hinter der schwebenden Tab-Leiste weiter.
+      extendBody: true,
+      // IndexedStack zeigt nur einen Tab, behält aber alle im Speicher.
+      // So bleibt z. B. die Scroll-Position erhalten, wenn man zurückkommt.
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          HomeScreen(
+            today: widget.today,
+            onStartRound: _startRound,
+            onOpenStats: () => _selectTab(_stats),
+            onOpenBadges: () => _selectTab(_profile),
+          ),
+          const PlaceholderScreen(title: 'Plätze'),
+          const PlaceholderScreen(title: 'Statistik'),
+          const PlaceholderScreen(title: 'Profil'),
+        ],
+      ),
+      bottomNavigationBar: _TabBar(selected: _tab, onSelect: _selectTab),
+    );
+  }
+}
+
+/// Weisse, schwebende Tab-Leiste wie im Prototyp.
+class _TabBar extends StatelessWidget {
+  const _TabBar({required this.selected, required this.onSelect});
+
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  static const _items = [
+    (Icons.home_rounded, 'Home'),
+    (Icons.place_rounded, 'Plätze'),
+    (Icons.bar_chart_rounded, 'Statistik'),
+    (Icons.person_rounded, 'Profil'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0F0F1F17),
+              offset: Offset(0, 2),
+              blurRadius: 4,
+            ),
+            BoxShadow(
+              color: Color(0x4D0F1F17),
+              offset: Offset(0, 18),
+              blurRadius: 36,
+              spreadRadius: -14,
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            for (final (index, (icon, label)) in _items.indexed)
+              Expanded(
+                child: _TabButton(
+                  icon: icon,
+                  label: label,
+                  selected: index == selected,
+                  onTap: () => onSelect(index),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TabButton extends StatelessWidget {
+  const _TabButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.green : AppColors.textSubtle;
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        // AnimatedContainer blendet die Hintergrundfarbe weich über.
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          height: 58,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.greenTint : Colors.transparent,
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 24, color: color),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

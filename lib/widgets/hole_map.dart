@@ -244,17 +244,14 @@ class _HoleMapState extends State<HoleMap> {
                               green: hole.green,
                             ),
                           ),
-                          if (aerial)
-                            // Links unten: Oben in der Mitte steht meist
-                            // die Fahne. Pfiffs Blase darf sie kurz verdecken.
-                            Positioned(
-                              left: 8,
-                              bottom: 8,
-                              child: Semantics(
-                                container: true,
-                                child: const SwisstopoAttribution(),
-                              ),
-                            ),
+                          // Links oben: Unten in der Mitte liegt der
+                          // Abschlag, oben in der Mitte die Fahne, unten
+                          // links Pfiffs Blase.
+                          Positioned(
+                            left: 8,
+                            top: 8,
+                            child: MapAttribution(aerial: aerial),
+                          ),
                           if (widget.overlay case final overlay?)
                             Positioned(
                               left: 8,

@@ -263,7 +263,10 @@ void main() {
       final source = _RecordingSource();
       final changes = await pumpAerial(tester, source, aerial: false);
       expect(find.bySemanticsLabel('Karte von Loch 1'), findsOneWidget);
-      expect(find.bySemanticsLabel('Luftbild: swisstopo'), findsNothing);
+      expect(
+        find.bySemanticsLabel('Karte: OpenStreetMap-Mitwirkende'),
+        findsOneWidget,
+      );
       expect(source.requests, isEmpty);
 
       await tester.tap(find.bySemanticsLabel('Luftbild zeigen'));
@@ -275,7 +278,12 @@ void main() {
     ) async {
       final source = _RecordingSource();
       final changes = await pumpAerial(tester, source, aerial: true);
-      expect(find.bySemanticsLabel('Luftbild: swisstopo'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          'Luftbild: swisstopo. Karte: OpenStreetMap-Mitwirkende',
+        ),
+        findsOneWidget,
+      );
       expect(find.bySemanticsLabel('Karte von Loch 1'), findsOneWidget);
 
       // Kacheln in hoher Auflösung, alle in der Nähe des Lochs.

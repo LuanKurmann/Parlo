@@ -109,25 +109,37 @@ class AerialPainter extends CustomPainter {
       old.devicePixelRatio != devicePixelRatio;
 }
 
-/// Quellenangabe, Pflicht bei swisstopo-Daten.
-class SwisstopoAttribution extends StatelessWidget {
-  const SwisstopoAttribution({super.key});
+/// Quellenangabe auf einer Karte, Pflicht bei beiden Quellen: Die
+/// gezeichnete Karte, die Löcher und die Grüns stammen aus OpenStreetMap
+/// (ODbL), das Luftbild von swisstopo.
+class MapAttribution extends StatelessWidget {
+  const MapAttribution({super.key, required this.aerial});
+
+  /// Luftbild sichtbar: dann zusätzlich swisstopo.
+  final bool aerial;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: const Text(
-        '© swisstopo',
-        semanticsLabel: 'Luftbild: swisstopo',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
+    // Semantics(container: true): eigener Eintrag für Screenreader, sonst
+    // verschmilzt die Angabe mit dem Bild der Karte.
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          aerial ? '© swisstopo · © OpenStreetMap' : '© OpenStreetMap',
+          semanticsLabel: aerial
+              ? 'Luftbild: swisstopo. Karte: OpenStreetMap-Mitwirkende'
+              : 'Karte: OpenStreetMap-Mitwirkende',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/course.dart';
 import '../models/geo_point.dart';
+import 'aerial_layer.dart';
 import 'map_painting.dart';
 
 /// Übersicht einer Anlage: alle Elemente, eingepasst in den Umriss von
@@ -25,11 +26,21 @@ class CourseOverview extends StatelessWidget {
           color: mapGrass,
           // RepaintBoundary: Die Zeichnung ist aufwendig (Tausende Punkte)
           // und ändert sich selten. Flutter merkt sie sich als Bild.
-          child: RepaintBoundary(
-            child: CustomPaint(
-              painter: _OverviewPainter(course, focus),
-              size: Size.infinite,
-            ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              RepaintBoundary(
+                child: CustomPaint(
+                  painter: _OverviewPainter(course, focus),
+                  size: Size.infinite,
+                ),
+              ),
+              const Positioned(
+                left: 12,
+                bottom: 10,
+                child: MapAttribution(aerial: false),
+              ),
+            ],
           ),
         ),
       ),

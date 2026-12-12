@@ -216,15 +216,11 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
                                     green: green,
                                   ),
                                 ),
-                                if (aerial)
-                                  Positioned(
-                                    left: 8,
-                                    bottom: 8,
-                                    child: Semantics(
-                                      container: true,
-                                      child: const SwisstopoAttribution(),
-                                    ),
-                                  ),
+                                Positioned(
+                                  left: 8,
+                                  bottom: 8,
+                                  child: MapAttribution(aerial: aerial),
+                                ),
                                 if (tiles != null)
                                   Positioned(
                                     right: 8,

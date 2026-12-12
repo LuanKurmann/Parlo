@@ -879,6 +879,8 @@ class _GreenDistances extends StatelessWidget {
       (false, _) => 'Standort nicht freigegeben',
       (true, null) => 'Suche GPS …',
       (true, final d?) when d.center > _maxMeters => 'Zu weit weg vom Grün',
+      // Auf dem Grün sind "vorne" und "hinten" sinnlos (vorne wäre 0 m).
+      _ when position != null && green.contains(position) => 'Auf dem Grün',
       _ => null,
     };
 

@@ -238,6 +238,22 @@ void main() {
       ); // 111 m
     });
 
+    testWidgets('auf dem Grün: kein vorne/hinten', (tester) async {
+      final gps = StreamController<GeoPoint>(sync: true);
+      addTearDown(gps.close);
+      await pumpWithGps(tester, gps.stream);
+      gps.add(const GeoPoint(47.00015, 7.5001)); // im Umriss
+      await tester.pump();
+      expect(find.text('Auf dem Grün'), findsOneWidget);
+      expect(find.text('Vorne'), findsNothing);
+
+      // Wieder runter vom Grün: Zahlen zurück.
+      gps.add(const GeoPoint(46.9991, 7.5));
+      await tester.pump();
+      expect(find.text('Auf dem Grün'), findsNothing);
+      expect(find.bySemanticsLabel('Mitte: 111 Meter'), findsOneWidget);
+    });
+
     testWidgets('weit weg und ohne Erlaubnis', (tester) async {
       final gps = StreamController<GeoPoint>();
       addTearDown(gps.close);

@@ -32,6 +32,7 @@ abstract final class AppColors {
   static const danger = Color(0xFFA5341C); // Strafschläge, Fehler
   static const dangerTint = Color(0xFFFBE9E4);
   static const overPar = Color(0xFFC2452B); // Doppelbogey und schlechter
+  static const bogeyText = Color(0xFF7A5200); // Bogey auf der Scorekarte
 
   // Fortschritt (Punkte über den Löchern)
   static const progressTodo = Color(0xFFDEDCD3);

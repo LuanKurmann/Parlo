@@ -8,7 +8,9 @@ import '../models/round.dart';
 import '../theme/app_colors.dart';
 import 'home_screen.dart';
 import 'placeholder_screen.dart';
+import 'round_detail_screen.dart';
 import 'round_screen.dart';
+import 'rounds_screen.dart';
 import 'summary_screen.dart';
 
 /// Der Rahmen der App: die vier Tabs und die Tab-Leiste unten.
@@ -123,6 +125,27 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  /// "Meine Runden" als eigener Bildschirm über den Tabs.
+  void _openRounds() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoundsScreen(
+          rounds: _rounds,
+          today: _now,
+          onOpenRound: _openRoundDetail,
+        ),
+      ),
+    );
+  }
+
+  void _openRoundDetail(Round round) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RoundDetailScreen(round: round, today: _now),
+      ),
+    );
+  }
+
   /// Merkt sich die laufende Runde im Speicher und in der Datenbank.
   void _keepPaused(Round round, int holeIndex) {
     setState(() {
@@ -185,6 +208,8 @@ class _AppShellState extends State<AppShell> {
             onResumeRound: _resumeRound,
             onOpenStats: () => _selectTab(_stats),
             onOpenBadges: () => _selectTab(_profile),
+            onOpenRounds: _openRounds,
+            onOpenRound: _openRoundDetail,
           ),
           const PlaceholderScreen(title: 'Plätze'),
           const PlaceholderScreen(title: 'Statistik'),

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../models/round.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
+import '../widgets/round_tile.dart';
 
 /// Startseite (Tab "Home").
 ///
@@ -21,6 +23,8 @@ class HomeScreen extends StatelessWidget {
     required this.onResumeRound,
     required this.onOpenStats,
     required this.onOpenBadges,
+    required this.onOpenRounds,
+    required this.onOpenRound,
   });
 
   final DateTime today;
@@ -36,6 +40,8 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onResumeRound;
   final VoidCallback onOpenStats;
   final VoidCallback onOpenBadges;
+  final VoidCallback onOpenRounds;
+  final ValueChanged<Round> onOpenRound;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +72,7 @@ class HomeScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
         children: [
-          Text(formatDateLong(today).toUpperCase(), style: _overlineStyle),
+          Text(formatDateLong(today).toUpperCase(), style: AppTheme.overline),
           const SizedBox(height: 6),
           Text('Hoi.', style: text.headlineLarge),
           const SizedBox(height: 14),
@@ -106,13 +112,27 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            'Letzte Runde',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Letzte Runde',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+              ),
+              TextButton(
+                onPressed: onOpenRounds,
+                child: const Text('Alle Runden ›'),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 4),
           if (lastRound case final round?)
-            _RoundTile(round: round, today: today)
+            RoundTile(
+              round: round,
+              today: today,
+              onTap: () => onOpenRound(round),
+            )
           else
             const _NoRoundsYet(),
         ],
@@ -120,13 +140,6 @@ class HomeScreen extends StatelessWidget {
     );
   }
 }
-
-const _overlineStyle = TextStyle(
-  fontSize: 12,
-  fontWeight: FontWeight.w700,
-  letterSpacing: 1.1,
-  color: AppColors.textSubtle,
-);
 
 /// Die grosse grüne Karte mit Begrüssung und "Runde starten".
 class _HeroCard extends StatelessWidget {
@@ -271,76 +284,6 @@ class _QuickTile extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Eine gespielte Runde als Zeile: Schläge, Platz, Datum, Ergebnis zum Par.
-class _RoundTile extends StatelessWidget {
-  const _RoundTile({required this.round, required this.today});
-
-  final Round round;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) {
-    final date = formatRoundDate(round.date, now: today);
-
-    return AppCard(
-      radius: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.greenTint,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(
-              '${round.totalStrokes}',
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: AppColors.greenDark,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  round.courseName,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '$date · ${round.holes.length} Loch',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            formatToPar(round.toPar),
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textMuted,
-            ),
-          ),
-        ],
       ),
     );
   }

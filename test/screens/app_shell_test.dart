@@ -239,4 +239,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('4'), findsOneWidget); // Par 3 + 1
   });
+
+  testWidgets('Letzte Runde und "Alle Runden" öffnen die Details', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(find.text('Nächstes Loch'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Runde beenden'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fertig'));
+    await tester.pumpAndSettle();
+
+    // Letzte Runde antippen -> Detail
+    await tester.tap(find.text('Golfclub Sonnenberg'));
+    await tester.pumpAndSettle();
+    expect(find.text('ERGEBNIS'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Zurück'));
+    await tester.pumpAndSettle();
+
+    // "Alle Runden" -> Liste -> Detail
+    await tester.tap(find.text('Alle Runden ›'));
+    await tester.pumpAndSettle();
+    expect(find.text('Meine Runden'), findsOneWidget);
+    expect(find.text('1 RUNDE'), findsOneWidget);
+
+    await tester.tap(find.text('Golfclub Sonnenberg'));
+    await tester.pumpAndSettle();
+    expect(find.text('ERGEBNIS'), findsOneWidget);
+  });
 }

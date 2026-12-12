@@ -9,6 +9,15 @@ import 'app_colors.dart';
 abstract final class AppTheme {
   static const fontFamily = 'PlusJakartaSans'; // Name aus pubspec.yaml
 
+  /// Kleine graue Überschrift in Grossbuchstaben (z. B. "LETZTE RUNDE").
+  /// Grossbuchstaben selbst setzen: `'Text'.toUpperCase()`.
+  static const overline = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 1.1,
+    color: AppColors.textSubtle,
+  );
+
   static ThemeData get light {
     // Das ColorScheme ist die Farbpalette von Material 3. Viele Widgets
     // lesen ihre Farben automatisch von hier (z. B. primary für Buttons).

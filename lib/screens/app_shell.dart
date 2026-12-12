@@ -2,18 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../data/course_catalog.dart';
 import '../data/demo_course.dart';
 import '../data/profile_repository.dart';
 import '../data/round_repository.dart';
 import '../data/settings_repository.dart';
+import '../models/course_summary.dart';
 import '../models/profile.dart';
 import '../models/progress.dart';
 import '../models/round.dart';
 import '../models/settings.dart';
 import '../theme/app_colors.dart';
+import 'courses_screen.dart';
 import 'home_screen.dart';
 import 'onboarding_screen.dart';
-import 'placeholder_screen.dart';
 import 'profile_screen.dart';
 import 'round_detail_screen.dart';
 import 'round_screen.dart';
@@ -34,6 +36,7 @@ class AppShell extends StatefulWidget {
     required this.repository,
     required this.profileRepository,
     required this.settingsRepository,
+    this.catalog,
     this.today,
   });
 
@@ -45,6 +48,9 @@ class AppShell extends StatefulWidget {
 
   /// Speichert und lädt die Einstellungen (z. B. Meter/Yards).
   final SettingsRepository settingsRepository;
+
+  /// Liste der Schweizer Golfplätze. null = die mitgelieferte Datei.
+  final CourseCatalog? catalog;
 
   /// Nur für Tests: festes "heute" statt der aktuellen Zeit.
   final DateTime? today;
@@ -74,6 +80,9 @@ class _AppShellState extends State<AppShell> {
 
   Settings _settings = const Settings();
 
+  /// Alle Plätze für den Tab "Plätze".
+  List<CourseSummary> _courses = [];
+
   DateTime get _now => widget.today ?? DateTime.now();
 
   RoundRepository get _repo => widget.repository;
@@ -92,10 +101,12 @@ class _AppShellState extends State<AppShell> {
     final paused = await _repo.loadPausedRound();
     final profile = await widget.profileRepository.load();
     final settings = await widget.settingsRepository.load();
+    final courses = await (widget.catalog ?? CourseCatalog()).load();
     if (!mounted) return;
     setState(() {
       _profile = profile;
       _settings = settings;
+      _courses = courses;
       _rounds = rounds;
       _pausedRound = paused?.round;
       _pausedHole = paused?.holeIndex ?? 0;
@@ -271,7 +282,7 @@ class _AppShellState extends State<AppShell> {
             onOpenRounds: _openRounds,
             onOpenRound: _openRoundDetail,
           ),
-          const PlaceholderScreen(title: 'Plätze'),
+          CoursesScreen(courses: _courses),
           StatsScreen(rounds: _rounds, today: _now),
           ProfileScreen(
             profile: _profile!,

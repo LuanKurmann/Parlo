@@ -1,10 +1,12 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parlo/data/course_catalog.dart';
 import 'package:parlo/data/database.dart';
 import 'package:parlo/data/profile_repository.dart';
 import 'package:parlo/data/round_repository.dart';
 import 'package:parlo/data/settings_repository.dart';
+import 'package:parlo/models/course_summary.dart';
 import 'package:parlo/models/profile.dart';
 import 'package:parlo/screens/app_shell.dart';
 import 'package:parlo/theme/app_theme.dart';
@@ -35,6 +37,7 @@ void main() {
           repository: repository,
           profileRepository: profiles,
           settingsRepository: settings,
+          catalog: _TestCatalog(),
           today: DateTime(2026, 12, 12),
         ),
       ),
@@ -62,7 +65,7 @@ void main() {
 
     await tester.tap(find.text('Plätze'));
     await tester.pump();
-    expect(find.text('Kommt bald.'), findsOneWidget);
+    expect(find.text('Platz oder Ort suchen'), findsOneWidget);
 
     await tester.tap(find.text('Home'));
     await tester.pump();
@@ -436,4 +439,20 @@ void main() {
       expect(shown, lessThanOrEqualTo(54));
     });
   });
+}
+
+/// Ersatz für die echte Platzliste. Das Lesen einer Asset-Datei wird in
+/// `testWidgets` (simulierte Uhr) nicht immer fertig; die echte Datei
+/// prüft course_catalog_test.dart.
+class _TestCatalog extends CourseCatalog {
+  @override
+  Future<List<CourseSummary>> load() async => const [
+    CourseSummary(
+      name: 'Golfpark Moossee',
+      place: 'Münchenbuchsee',
+      latitude: 47.02,
+      longitude: 7.46,
+      osmIds: ['way/164019638'],
+    ),
+  ];
 }

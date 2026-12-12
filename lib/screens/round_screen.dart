@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/club_distances.dart';
 import '../models/course.dart';
+import '../models/fairway_check.dart';
 import '../models/geo_point.dart';
 import '../models/green.dart';
 import '../models/hole_score.dart';
@@ -199,7 +200,16 @@ class _RoundScreenState extends State<RoundScreen> {
       club: _club,
       onGreen: green?.contains(to) ?? false,
     );
-    _updateHole((h) => h.addShot(shot));
+    // Erster Schlag (Abschlag): Fairway aus den OSM-Flächen ablesen.
+    // Unbekannt (null) lässt die Eingabe, wie sie ist.
+    final course = widget.course;
+    final fairway = _hole.shots.isEmpty && course != null
+        ? fairwayFor(mapHole, to, course.features)
+        : null;
+    _updateHole((h) {
+      final withShot = h.addShot(shot);
+      return fairway == null ? withShot : withShot.setFairway(fairway);
+    });
     setState(_resetMapInput);
   }
 

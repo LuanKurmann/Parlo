@@ -6,6 +6,7 @@ import 'package:parlo/data/demo_course.dart';
 import 'package:parlo/models/course.dart';
 import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/green.dart';
+import 'package:parlo/models/penalty.dart';
 import 'package:parlo/models/round.dart';
 import 'package:parlo/models/settings.dart';
 import 'package:parlo/screens/round_screen.dart';
@@ -416,6 +417,65 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Letzten Schlag rückgängig'));
       await tester.pump();
       expect(find.text('1'), findsOneWidget);
+    });
+
+    testWidgets('Abschlag neben dem Fairway setzt Fairway links', (
+      tester,
+    ) async {
+      phone(tester, const Size(393, 852));
+      final gps = StreamController<GeoPoint>(sync: true);
+      addTearDown(gps.close);
+      Round? saved;
+      // Fairway 150–250 m vom Abschlag, ca. 30 m breit um die Linie.
+      const withFairway = CourseDetails(
+        name: 'Testplatz',
+        layouts: [
+          CourseLayout(name: '9 Loch', holes: [hole], boundary: []),
+        ],
+        features: [
+          MapFeature(
+            kind: FeatureKind.fairway,
+            rings: [
+              [
+                GeoPoint(46.9987, 7.4998),
+                GeoPoint(46.9987, 7.5002),
+                GeoPoint(46.9996, 7.5002),
+                GeoPoint(46.9996, 7.4998),
+              ],
+            ],
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RoundScreen(
+            round: DemoCourse.newRound(),
+            onFinish: (_) {},
+            onPause: (_, _) {},
+            onChanged: (r, _) => saved = r,
+            greens: const {1: green},
+            positions: gps.stream,
+            course: withFairway,
+            layout: withFairway.layouts.first,
+            startWithMap: true,
+          ),
+        ),
+      );
+      expect(DemoCourse.newRound().holes[0].fairway, Fairway.hit);
+
+      gps.add(const GeoPoint(46.9991, 7.4994)); // ca. 30 m links
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
+      await tester.pump();
+      expect(saved!.holes[0].fairway, Fairway.left);
+
+      // Zweiter Schlag ändert das Fairway nicht mehr.
+      gps.add(const GeoPoint(46.9993, 7.5)); // auf dem Fairway
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
+      await tester.pump();
+      expect(saved!.holes[0].fairway, Fairway.left);
     });
   });
 }

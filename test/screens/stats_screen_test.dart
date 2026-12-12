@@ -1,0 +1,62 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:parlo/data/demo_course.dart';
+import 'package:parlo/models/round.dart';
+import 'package:parlo/screens/stats_screen.dart';
+import 'package:parlo/theme/app_theme.dart';
+import 'package:parlo/widgets/trend_chart.dart';
+
+void main() {
+  final today = DateTime(2026, 12, 12, 18);
+
+  /// Runde mit [extra] Schlägen über Par auf Loch 1.
+  Round round(int day, int extra) {
+    var r = DemoCourse.newRound(date: DateTime(2026, 12, day));
+    var hole = r.holes[0];
+    for (var i = 0; i < extra; i++) {
+      hole = hole.addStroke();
+    }
+    return r.updateHole(0, hole);
+  }
+
+  Future<void> pumpStats(WidgetTester tester, List<Round> rounds) =>
+      tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: StatsScreen(rounds: rounds, today: today),
+          ),
+        ),
+      );
+
+  testWidgets('ohne Runden: Hinweis statt Zahlen', (tester) async {
+    await pumpStats(tester, []);
+
+    expect(find.textContaining('Noch keine Zahlen'), findsOneWidget);
+    expect(find.text('FAIRWAYS'), findsNothing);
+  });
+
+  testWidgets('eine Runde: Zahlen, aber noch kein Diagramm', (tester) async {
+    await pumpStats(tester, [round(12, 0)]);
+
+    expect(find.text('100 %'), findsOneWidget);
+    expect(find.text('2.0'), findsOneWidget); // Putts pro Loch
+    expect(find.text('0.0'), findsOneWidget); // Strafen pro Runde
+    expect(find.textContaining('Ab zwei Runden'), findsOneWidget);
+    expect(find.byType(TrendChart), findsNothing);
+  });
+
+  testWidgets('mehrere Runden: Verlauf von alt nach neu', (tester) async {
+    // Absichtlich nicht nach Datum sortiert übergeben.
+    await pumpStats(tester, [round(12, 1), round(5, 4), round(8, 2)]);
+
+    expect(find.byType(TrendChart), findsOneWidget);
+    expect(find.text('Bestes +1'), findsOneWidget);
+    expect(find.text('Sa, 5. Dez. +4'), findsOneWidget);
+    expect(find.text('Heute +1'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Verlauf von +4 auf +1 zum Par'),
+      findsOneWidget,
+    );
+  });
+}

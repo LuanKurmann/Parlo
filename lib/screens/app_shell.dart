@@ -11,6 +11,7 @@ import 'placeholder_screen.dart';
 import 'round_detail_screen.dart';
 import 'round_screen.dart';
 import 'rounds_screen.dart';
+import 'stats_screen.dart';
 import 'summary_screen.dart';
 
 /// Der Rahmen der App: die vier Tabs und die Tab-Leiste unten.
@@ -212,7 +213,7 @@ class _AppShellState extends State<AppShell> {
             onOpenRound: _openRoundDetail,
           ),
           const PlaceholderScreen(title: 'Plätze'),
-          const PlaceholderScreen(title: 'Statistik'),
+          StatsScreen(rounds: _rounds, today: _now),
           const PlaceholderScreen(title: 'Profil'),
         ],
       ),

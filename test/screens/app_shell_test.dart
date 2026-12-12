@@ -274,4 +274,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ERGEBNIS'), findsOneWidget);
   });
+
+  testWidgets('Statistik zählt beendete Runden mit', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Statistik').last); // Tab, nicht die Kachel
+    await tester.pump();
+    expect(find.textContaining('Noch keine Zahlen'), findsOneWidget);
+
+    await tester.tap(find.text('Home'));
+    await tester.pump();
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(find.text('Nächstes Loch'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Runde beenden'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fertig'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Statistik').last);
+    await tester.pump();
+    expect(find.text('100 %'), findsOneWidget);
+  });
 }

@@ -178,6 +178,10 @@ class _RoundScreenState extends State<RoundScreen> {
   /// Gewählter Schläger für den nächsten Schlag.
   Club? _club;
 
+  /// Nach einer Strafe auf der Karte: Wo wird gedroppt? null = kein Drop
+  /// offen.
+  PenaltyType? _dropFor;
+
   HoleScore get _hole => _round.holes[_holeIndex];
 
   /// Das OSM-Loch zum aktuellen Loch, falls es eine Spiellinie hat.
@@ -192,9 +196,8 @@ class _RoundScreenState extends State<RoundScreen> {
       (widget.layout?.holes.any((h) => h.hasLine) ?? false);
   bool get _isLastHole => _holeIndex == _round.holes.length - 1;
 
-  /// Ändert das aktuelle Loch. `setState` sagt Flutter: "Daten haben sich
-  /// geändert, bitte build() nochmal aufrufen und neu zeichnen."
   /// Blatt "Strafschlag": Art wählen oder Strafen auf dem Loch entfernen.
+  /// Auf der Karte (Ball nicht auf dem Grün) geht es danach zum Drop.
   Future<void> _choosePenalty() async {
     final type = await showPenaltySheet(
       context,
@@ -204,9 +207,21 @@ class _RoundScreenState extends State<RoundScreen> {
     // Nach dem await kann der Bildschirm schon weg sein (z. B. Runde
     // beendet); dann nicht mehr setState aufrufen.
     if (type == null || !mounted) return;
+    final before = _hole;
     _updateHole((h) => h.addPenalty(type));
+    // Nicht hinzugefügt (Maximum erreicht): auch kein Drop.
+    if (identical(before, _hole)) return;
+    final onGreen = _hole.lastShot?.onGreen ?? false;
+    if (_showMap && _mapHole != null && !onGreen) {
+      setState(() {
+        _dropFor = type;
+        _target = null;
+      });
+    }
   }
 
+  /// Ändert das aktuelle Loch. `setState` sagt Flutter: "Daten haben sich
+  /// geändert, bitte build() nochmal aufrufen und neu zeichnen."
   void _updateHole(HoleScore Function(HoleScore hole) change) {
     final updated = change(_hole);
     // Gibt die Methode dasselbe Objekt zurück (z. B. "−" bei den
@@ -243,6 +258,7 @@ class _RoundScreenState extends State<RoundScreen> {
   void _resetMapInput() {
     _target = null;
     _club = null;
+    _dropFor = null;
     _bubbleTimer?.cancel();
     _bubble = null;
   }
@@ -268,6 +284,43 @@ class _RoundScreenState extends State<RoundScreen> {
     });
     setState(_resetMapInput);
     _say(shotComment(_hole, unit: widget.distanceUnit, fairway: fairway));
+  }
+
+  /// Ball nach einer Strafe nach [to] versetzen. [back]: an die Stelle,
+  /// von der der letzte Schlag gespielt wurde.
+  void _drop(
+    CourseHole mapHole,
+    PenaltyType type,
+    GeoPoint to, {
+    bool back = false,
+  }) {
+    final shot = Shot(
+      from: ballPosition(mapHole, _hole.shots),
+      to: to,
+      drop: type,
+      back: back,
+    );
+    _updateHole((h) => h.addShot(shot));
+    setState(_resetMapInput);
+    final left = formatDistance(
+      to.distanceTo(mapHole.green).round(),
+      widget.distanceUnit,
+    );
+    _say((
+      PfiffMood.think,
+      back
+          ? 'Nochmals von der alten Stelle. Noch $left. Du schaffst das!'
+          : 'Drop erfasst. Noch $left bis zum Grün.',
+    ));
+  }
+
+  /// "Alte Stelle": Start des letzten gespielten Schlags. null = noch
+  /// kein Schlag, der Ball liegt ohnehin auf dem Abschlag.
+  GeoPoint? _lastStroke(HoleScore hole) {
+    for (final shot in hole.shots.reversed) {
+      if (!shot.isDrop) return shot.from;
+    }
+    return null;
   }
 
   /// Schläger wählen in einem Bottom Sheet (Blatt von unten).
@@ -356,6 +409,7 @@ class _RoundScreenState extends State<RoundScreen> {
             compact: true,
             onMinus: () => _updateHole((h) => h.removeStroke()),
             onPlus: () => _updateHole((h) => h.addStroke()),
+            onPenalty: _choosePenalty,
           ),
           const SizedBox(height: 10),
           Expanded(
@@ -418,7 +472,24 @@ class _RoundScreenState extends State<RoundScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          if (onGreen)
+          if (_dropFor case final type?)
+            _DropPanel(
+              type: type,
+              to: target ?? gps,
+              green: mapHole.green,
+              unit: widget.distanceUnit,
+              onHere: (to) => _drop(mapHole, type, to),
+              onBack: () {
+                final old = _lastStroke(hole);
+                if (old == null) {
+                  setState(() => _dropFor = null);
+                } else {
+                  _drop(mapHole, type, old, back: true);
+                }
+              },
+              onSkip: () => setState(() => _dropFor = null),
+            )
+          else if (onGreen)
             _GreenPutts(
               putts: hole.putts,
               onMinus: () => _changeGreenPutts(-1),
@@ -766,11 +837,15 @@ class _StrokeCounter extends StatelessWidget {
     required this.onMinus,
     required this.onPlus,
     this.compact = false,
+    this.onPenalty,
   });
 
   final HoleScore hole;
   final VoidCallback onMinus;
   final VoidCallback onPlus;
+
+  /// Nur kompakt (Karte): Knopf "+ Strafe" bzw. "Strafe 2".
+  final VoidCallback? onPenalty;
 
   /// Kleine Zeile über der Karte statt der grossen Zahl.
   final bool compact;
@@ -795,6 +870,9 @@ class _StrokeCounter extends StatelessWidget {
               children: [
                 const Text(
                   'Schläge',
+                  // Eine Zeile: Umbrechen würde die Karte zusammendrücken.
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -803,6 +881,8 @@ class _StrokeCounter extends StatelessWidget {
                 ),
                 Text(
                   hole.inPlay ? 'Unterwegs' : hole.scoreName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -812,6 +892,10 @@ class _StrokeCounter extends StatelessWidget {
               ],
             ),
           ),
+          if (onPenalty case final onPenalty?) ...[
+            _PenaltyButton(strokes: hole.penaltyStrokes, onPressed: onPenalty),
+            const SizedBox(width: 8),
+          ],
           SquareButton(
             label: '−',
             semanticLabel: 'Schlag weniger',
@@ -1382,6 +1466,171 @@ class _GreenPutts extends StatelessWidget {
             semanticLabel: 'Putts mehr',
             size: 44,
             onPressed: onPlus,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Roter Knopf neben dem Schlagzähler auf der Karte.
+class _PenaltyButton extends StatelessWidget {
+  const _PenaltyButton({required this.strokes, required this.onPressed});
+
+  final int strokes;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: strokes == 0
+          ? 'Strafschlag erfassen'
+          : 'Strafschläge: $strokes. Strafschlag erfassen',
+      button: true,
+      excludeSemantics: true,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          backgroundColor: AppColors.dangerTint,
+          foregroundColor: AppColors.danger,
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
+        ),
+        child: Text(
+          strokes == 0 ? '+ Strafe' : 'Strafe $strokes',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}
+
+/// Gelbliches Feld nach einer Strafe: wo wird gedroppt?
+class _DropPanel extends StatelessWidget {
+  const _DropPanel({
+    required this.type,
+    required this.to,
+    required this.green,
+    required this.unit,
+    required this.onHere,
+    required this.onBack,
+    required this.onSkip,
+  });
+
+  final PenaltyType type;
+
+  /// Angetipptes Ziel oder GPS-Position. null = noch nichts gewählt.
+  final GeoPoint? to;
+  final GeoPoint green;
+  final DistanceUnit unit;
+  final ValueChanged<GeoPoint> onHere;
+  final VoidCallback onBack;
+  final VoidCallback onSkip;
+
+  static const _ink = Color(0xFF5C3D00);
+
+  @override
+  Widget build(BuildContext context) {
+    final to = this.to;
+    final note = to == null
+        ? 'Tippe auf die Karte, wo du den Ball droppst.'
+        : 'Drop hier: noch '
+              '${formatDistance(to.distanceTo(green).round(), unit)} '
+              'bis zum Grün.';
+    ButtonStyle style(Color bg, Color fg) => TextButton.styleFrom(
+      backgroundColor: bg,
+      foregroundColor: fg,
+      disabledBackgroundColor: const Color(0xFFE9D9B8),
+      disabledForegroundColor: _ink.withValues(alpha: 0.6),
+      minimumSize: const Size(0, 46),
+      padding: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: AppColors.amberTint,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: AppColors.dangerTint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  penaltyIcon(type),
+                  color: AppColors.danger,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Drop nach ${type.label}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: _ink,
+                      ),
+                    ),
+                    Text(
+                      note,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _ink,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                flex: 5,
+                child: TextButton(
+                  onPressed: to == null ? null : () => onHere(to),
+                  style: style(AppColors.green, Colors.white),
+                  child: const Text('Hier droppen', maxLines: 1),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                flex: 4,
+                child: TextButton(
+                  onPressed: onBack,
+                  style: style(AppColors.surface, AppColors.text),
+                  child: const Text('Alte Stelle', maxLines: 1),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                flex: 4,
+                child: TextButton(
+                  onPressed: onSkip,
+                  style: style(AppColors.surface, AppColors.text),
+                  child: const Text('Ohne Drop', maxLines: 1),
+                ),
+              ),
+            ],
           ),
         ],
       ),

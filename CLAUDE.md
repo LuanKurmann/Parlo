@@ -32,9 +32,9 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 
 **Platzdaten:** aus OpenStreetMap (Overpass API). Lizenz ODbL, Quellenangabe „© OpenStreetMap-Mitwirkende“ in der App nötig. Datenqualität je Platz unterschiedlich.
 
-**Reihenfolge (erledigt):** 1. Theme, 2. Datenmodell + Tests, 3. Runde erfassen (Scorecard), 4. Zusammenfassung, 5. Home + Tab-Navigation, 6. lokales Speichern, 7. Runden/Statistik/Profil/XP/Abzeichen, 8. Onboarding + Pfiff, 9. GPS-Karte mit OSM-Daten (Distanz zum Grün, Lochkarte, Schläge, Bag, Schlägerdistanzen und -tipp, Fairway-Erkennung).
+**Reihenfolge (erledigt):** 1. Theme, 2. Datenmodell + Tests, 3. Runde erfassen (Scorecard), 4. Zusammenfassung, 5. Home + Tab-Navigation, 6. lokales Speichern, 7. Runden/Statistik/Profil/XP/Abzeichen, 8. Onboarding + Pfiff, 9. GPS-Karte mit OSM-Daten (Distanz zum Grün, Lochkarte, Schläge, Bag, Schlägerdistanzen und -tipp, Fairway-Erkennung), 10. swisstopo-Luftbild, 11. Strafschläge mit Art und Drop.
 
-**Offen:** Platzdaten „Neu laden“; restliche Einstellungen (Name/Handicap, 9/18 Löcher, Schalter für die Standardansicht, Animationen); Art des Strafschlags wählen.
+**Offen:** Platzdaten „Neu laden“; restliche Einstellungen (Name/Handicap, 9/18 Löcher, Schalter für die Standardansicht, Animationen).
 
 ## Befehle
 
@@ -48,11 +48,12 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 
 ## Speichern
 
-Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaVersion` 9). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`, `CourseRepository`, `ClubRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/` und melden Änderungen per Callback an `AppShell`, das speichert.
+Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaVersion` 10). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`, `CourseRepository`, `ClubRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/` und melden Änderungen per Callback an `AppShell`, das speichert.
 
 - Bei Tabellenänderungen `schemaVersion` erhöhen, eine Migration schreiben und einen Migrationstest mit dem alten SQL-Schema (`PRAGMA user_version = N`) ergänzen.
 - `createTable` legt eine Tabelle immer nach dem *heutigen* Bauplan an. Ein späteres `addColumn` auf dieselbe Tabelle nur ausführen, wenn sie vorher schon existierte (sonst „duplicate column“).
 - Eine laufende Runde wird bei jeder Änderung (und gleich beim Start) als pausierte Runde gespeichert, damit sie einen Absturz übersteht.
+- Drops nach einer Strafe stehen als `Shot` mit `drop` (Strafart) in der Schlagliste, zählen aber nicht als Schlag (`HoleScore.playedShots`). Rückgängig auf einem Drop entfernt auch seine Strafe.
 - Schläger: Standard-Schläger sind Konstanten in `Club` mit festem Schlüssel (z. B. `iron7`), eigene haben den Schlüssel `custom:<id>`. In der Datenbank steht nur der Schlüssel.
 
 ## Platzdaten und Karte

@@ -411,15 +411,19 @@ class _OverlayPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
       for (final shot in shots) {
-        canvas.drawLine(
-          projection.toScreen(shot.from),
-          projection.toScreen(shot.to),
-          trail,
-        );
+        final a = projection.toScreen(shot.from);
+        final b = projection.toScreen(shot.to);
+        // Drop: gestrichelt in Rot, der Ball wurde getragen, nicht gespielt.
+        if (shot.isDrop) {
+          _dashed(canvas, a, b, 1, color: AppColors.danger);
+        } else {
+          canvas.drawLine(a, b, trail);
+        }
       }
       for (final shot in shots) {
         final p = projection.toScreen(shot.to);
-        canvas.drawCircle(p, 5, Paint()..color = const Color(0xFF0B5D2E));
+        final ring = shot.isDrop ? AppColors.danger : const Color(0xFF0B5D2E);
+        canvas.drawCircle(p, shot.isDrop ? 6 : 5, Paint()..color = ring);
         canvas.drawCircle(p, 3, Paint()..color = Colors.white);
       }
     }
@@ -449,10 +453,16 @@ class _OverlayPainter extends CustomPainter {
     canvas.drawCircle(p, 5.5, Paint()..color = const Color(0xFF2F7BF6));
   }
 
-  /// Gestrichelte weisse Linie von [a] nach [b].
-  void _dashed(Canvas canvas, Offset a, Offset b, double opacity) {
+  /// Gestrichelte Linie von [a] nach [b], standardmässig weiss.
+  void _dashed(
+    Canvas canvas,
+    Offset a,
+    Offset b,
+    double opacity, {
+    Color color = Colors.white,
+  }) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: opacity)
+      ..color = color.withValues(alpha: opacity)
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
     final length = (b - a).distance;

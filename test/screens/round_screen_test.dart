@@ -392,6 +392,99 @@ void main() {
       });
     }
 
+    testWidgets('Strafe auf der Karte: droppen, alte Stelle, ohne Drop', (
+      tester,
+    ) async {
+      phone(tester, const Size(393, 852));
+      final gps = StreamController<GeoPoint>(sync: true);
+      addTearDown(gps.close);
+      Round? saved;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RoundScreen(
+            round: DemoCourse.newRound(),
+            onFinish: (_) {},
+            onPause: (_, _) {},
+            onChanged: (round, _) => saved = round,
+            greens: const {1: green},
+            positions: gps.stream,
+            course: course,
+            layout: course.layouts.first,
+            startWithMap: true,
+          ),
+        ),
+      );
+      Future<void> penalty(String type) async {
+        await tester.tap(find.bySemanticsLabel(RegExp('Strafschlag erfassen')));
+        await settle(tester);
+        await tester.tap(find.text(type));
+        await settle(tester);
+      }
+
+      // Abschlag: 200 m, ins Wasser.
+      gps.add(const GeoPoint(46.9991, 7.5));
+      await tester.pump();
+      await tester.tap(find.text('Ball hier (GPS)'));
+      await tester.pump();
+
+      await penalty('Wasser');
+      expect(find.text('Drop nach Wasser'), findsOneWidget);
+      expect(find.text('Ball hier (GPS)'), findsNothing);
+      expect(find.text('Strafe 1'), findsOneWidget);
+      // Neben dem Teich droppen: noch 67 m (0.0006° Breite).
+      gps.add(const GeoPoint(46.9995, 7.5));
+      await tester.pump();
+      expect(find.text('Drop hier: noch 67 m bis zum Grün.'), findsOneWidget);
+      await tester.tap(find.text('Hier droppen'));
+      await tester.pump();
+      expect(find.text('Drop nach Wasser'), findsNothing);
+      expect(
+        find.text('Drop erfasst. Noch 67 m bis zum Grün.'),
+        findsOneWidget,
+      );
+      expect(find.text('2'), findsOneWidget); // 1 Schlag + 1 Strafe
+      expect(find.text('Verlauf · 2'), findsOneWidget);
+      final drop = saved!.holes[0].shots.last;
+      expect((drop.drop, drop.back), (PenaltyType.water, false));
+      expect(drop.to, const GeoPoint(46.9995, 7.5));
+
+      // Rückgängig: Drop und Strafe weg.
+      await tester.tap(find.bySemanticsLabel('Letzten Schlag rückgängig'));
+      await tester.pump();
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('+ Strafe'), findsOneWidget);
+
+      // Aus: zurück an die alte Stelle (Abschlag), noch 311 m.
+      await penalty('Aus');
+      await tester.tap(find.text('Alte Stelle'));
+      await tester.pump();
+      final back = saved!.holes[0].shots.last;
+      expect(
+        (back.drop, back.back, back.to),
+        (PenaltyType.outOfBounds, true, tee),
+      );
+      expect(
+        find.text(
+          'Nochmals von der alten Stelle. Noch 311 m. Du schaffst das!',
+        ),
+        findsOneWidget,
+      );
+
+      // Regelverstoss ohne Drop: nur +2.
+      await penalty('Regelverstoss');
+      await tester.tap(find.text('Ohne Drop'));
+      await tester.pump();
+      expect(find.text('Drop nach Regelverstoss'), findsNothing);
+      expect(find.text('Ball hier (GPS)'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget); // 1 + 1 + 2
+      expect(find.text('Strafe 3'), findsOneWidget);
+      expect(saved!.holes[0].shots, hasLength(2));
+
+      // Pfiffs Blase ausblenden lassen (sonst läuft am Ende ein Timer).
+      await tester.pump(const Duration(seconds: 5));
+    });
+
     testWidgets('GPS-Schläge mit Schläger, Rückgängig', (tester) async {
       phone(tester, const Size(393, 852));
       // sync: Positionen kommen sofort an, nicht erst ein Bild später.

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../models/profile.dart';
 import '../models/settings.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/circle_back_button.dart';
+import '../widgets/hold_button.dart';
 import '../widgets/segmented_choice.dart';
 
 /// Bildschirm "Einstellungen", geöffnet über das Zahnrad im Profil.
@@ -15,10 +18,14 @@ class SettingsScreen extends StatefulWidget {
     super.key,
     required this.settings,
     required this.onChanged,
+    required this.profile,
+    required this.onProfileChanged,
   });
 
   final Settings settings;
   final ValueChanged<Settings> onChanged;
+  final Profile profile;
+  final ValueChanged<Profile> onProfileChanged;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -26,11 +33,44 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late Settings _settings = widget.settings;
+  late Profile _profile = widget.profile;
+
+  /// Hält den Text im Namensfeld. Muss in dispose() freigegeben werden.
+  late final _name = TextEditingController(text: widget.profile.name);
+
+  /// Handicap, das "Noch kein Handicap" überlebt: Schaltet man es aus und
+  /// wieder ein, ist der alte Wert noch da.
+  late double _lastHandicap = widget.profile.handicap ?? 36.0;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
 
   void _update(Settings settings) {
     setState(() => _settings = settings);
     widget.onChanged(settings);
   }
+
+  void _updateProfile(Profile profile) {
+    setState(() => _profile = profile);
+    widget.onProfileChanged(profile);
+  }
+
+  // Der Name wird ohne Leerzeichen am Rand gespeichert. Das Feld selbst
+  // behält den Text, sonst könnte man kein Leerzeichen tippen.
+  void _setName(String text) =>
+      _updateProfile(Profile(name: text.trim(), handicap: _profile.handicap));
+
+  void _stepHandicap(int tenths) {
+    _lastHandicap = Profile.stepHandicap(_lastHandicap, tenths);
+    _updateProfile(Profile(name: _profile.name, handicap: _lastHandicap));
+  }
+
+  void _setNoHandicap(bool none) => _updateProfile(
+    Profile(name: _profile.name, handicap: none ? null : _lastHandicap),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -50,21 +90,107 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
             const SizedBox(height: 18),
+            const Text('PROFIL', style: AppTheme.overline),
+            const SizedBox(height: 10),
+            AppCard(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _name,
+                    onChanged: _setName,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                      labelText: 'Name',
+                      filled: true,
+                      fillColor: AppColors.background,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  if (_profile.handicap case final handicap?)
+                    _SettingRow(
+                      label: 'Handicap',
+                      child: Row(
+                        children: [
+                          HoldButton(
+                            symbol: '−',
+                            semanticLabel: 'Handicap weniger',
+                            size: 44,
+                            onStep: (tenths) => _stepHandicap(-tenths),
+                          ),
+                          SizedBox(
+                            width: 64,
+                            child: Text(
+                              handicap.toStringAsFixed(1),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          HoldButton(
+                            symbol: '+',
+                            semanticLabel: 'Handicap mehr',
+                            size: 44,
+                            onStep: _stepHandicap,
+                          ),
+                        ],
+                      ),
+                    ),
+                  // Eigenes Material, damit der Tipp-Effekt auf der weissen
+                  // Karte sichtbar ist.
+                  Material(
+                    type: MaterialType.transparency,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Noch kein Handicap',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      value: _profile.handicap == null,
+                      onChanged: _setNoHandicap,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
             const Text('RUNDE', style: AppTheme.overline),
             const SizedBox(height: 10),
             AppCard(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-              child: _SettingRow(
-                label: 'Distanzen',
-                child: SegmentedChoice(
-                  options: const [
-                    (DistanceUnit.meters, 'Meter'),
-                    (DistanceUnit.yards, 'Yards'),
-                  ],
-                  selected: _settings.distanceUnit,
-                  onChanged: (unit) =>
-                      _update(_settings.copyWith(distanceUnit: unit)),
-                ),
+              child: Column(
+                children: [
+                  _SettingRow(
+                    label: 'Start mit',
+                    child: SegmentedChoice(
+                      options: const [(false, 'Scorecard'), (true, 'Karte')],
+                      selected: _settings.startWithMap,
+                      onChanged: (map) =>
+                          _update(_settings.copyWith(startWithMap: map)),
+                    ),
+                  ),
+                  _SettingRow(
+                    label: 'Distanzen',
+                    child: SegmentedChoice(
+                      options: const [
+                        (DistanceUnit.meters, 'Meter'),
+                        (DistanceUnit.yards, 'Yards'),
+                      ],
+                      selected: _settings.distanceUnit,
+                      onChanged: (unit) =>
+                          _update(_settings.copyWith(distanceUnit: unit)),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

@@ -408,6 +408,34 @@ void main() {
     expect(find.text('Par 4 · 351 yd'), findsOneWidget); // 321 / 0.9144
   });
 
+  testWidgets('Name und Handicap in den Einstellungen ändern', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('Hoi.'), findsOneWidget);
+
+    await tester.tap(find.text('Profil'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Einstellungen'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Anna ');
+    // Handicap einschalten: beginnt bei 36.0, zweimal + gibt 36.2.
+    await tester.tap(find.text('Noch kein Handicap'));
+    await tester.pump();
+    expect(find.text('36.0'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Handicap mehr'));
+    await tester.tap(find.bySemanticsLabel('Handicap mehr'));
+    await tester.pump();
+    expect(find.text('36.2'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Zurück'));
+    await tester.pumpAndSettle();
+    // Leerzeichen am Ende ist weg.
+    expect(find.text('Anna'), findsOneWidget);
+    expect(find.textContaining('Handicap 36.2 · '), findsOneWidget);
+
+    // Nach einem Neustart noch da.
+    await restartApp(tester);
+    expect(find.text('Hoi Anna.'), findsOneWidget);
+  });
+
   testWidgets('Standort freigeben zeigt die Entfernung', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.text('Plätze'));

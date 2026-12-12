@@ -193,7 +193,9 @@ class _AppShellState extends State<AppShell> {
     setState(() => _position = position);
   }
 
-  void _finishOnboarding(Profile profile) {
+  void _finishOnboarding(Profile profile) => _saveProfile(profile);
+
+  void _saveProfile(Profile profile) {
     setState(() => _profile = profile);
     unawaited(widget.profileRepository.save(profile));
   }
@@ -464,8 +466,12 @@ class _AppShellState extends State<AppShell> {
   void _openSettings() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            SettingsScreen(settings: _settings, onChanged: _saveSettings),
+        builder: (_) => SettingsScreen(
+          settings: _settings,
+          onChanged: _saveSettings,
+          profile: _profile ?? const Profile(),
+          onProfileChanged: _saveProfile,
+        ),
       ),
     );
   }

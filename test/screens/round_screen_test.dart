@@ -395,6 +395,12 @@ void main() {
       expect(find.text('Schläger · Vorschlag'), findsOneWidget);
       expect(find.text('Eisen 9'), findsOneWidget);
       expect(find.text('Unterwegs'), findsOneWidget);
+      // Pfiff kommentiert kurz (Testplatz ohne Fairway: kein Urteil dazu).
+      expect(find.text('Wow, 200 m mit dem Driver!'), findsOneWidget);
+      // Nach 4 Sekunden ausgeblendet (plus Zeit fürs Ausblenden).
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Wow, 200 m mit dem Driver!'), findsNothing);
       expect(
         find.text('1 Schlag erfasst. Tippe, wo der Ball jetzt liegt.'),
         findsOneWidget,
@@ -415,6 +421,7 @@ void main() {
       await tester.pump();
       expect(find.text('3'), findsOneWidget);
       expect(find.text('Birdie'), findsOneWidget);
+      expect(find.text('Birdie! Stark gespielt!'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Putts mehr'));
       await tester.pump();
       expect(find.text('Par'), findsOneWidget);

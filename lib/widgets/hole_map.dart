@@ -54,6 +54,7 @@ class HoleMap extends StatefulWidget {
     this.shots = const [],
     this.position,
     this.unit = DistanceUnit.meters,
+    this.overlay,
   });
 
   final CourseDetails course;
@@ -65,6 +66,9 @@ class HoleMap extends StatefulWidget {
   final List<Shot> shots;
   final GeoPoint? position;
   final DistanceUnit unit;
+
+  /// Schwebt unten links über der Karte (z. B. Pfiffs Kommentar).
+  final Widget? overlay;
 
   /// So viele Meter zeigt die Karte mindestens (Breite und Höhe).
   static const minSpanMeters = 150.0;
@@ -212,6 +216,17 @@ class _HoleMapState extends State<HoleMap> {
                               green: hole.green,
                             ),
                           ),
+                          if (widget.overlay case final overlay?)
+                            Positioned(
+                              left: 8,
+                              bottom: 8,
+                              // Platz lassen für "Übersicht" rechts unten.
+                              right: _isZoomed ? 130 : 8,
+                              child: Align(
+                                alignment: Alignment.bottomLeft,
+                                child: overlay,
+                              ),
+                            ),
                           if (_isZoomed)
                             Positioned(
                               right: 8,

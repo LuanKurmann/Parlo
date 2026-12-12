@@ -19,6 +19,7 @@ import '../widgets/hole_map.dart';
 import '../widgets/hole_sheet.dart';
 import '../widgets/pfiff.dart';
 import '../widgets/segmented_choice.dart';
+import '../widgets/shot_comment.dart';
 import '../widgets/speech_bubble.dart';
 import '../widgets/square_button.dart';
 
@@ -130,7 +131,27 @@ class _RoundScreenState extends State<RoundScreen> {
   @override
   void dispose() {
     _positionSubscription?.cancel();
+    _bubbleTimer?.cancel();
     super.dispose();
+  }
+
+  /// Pfiffs kurzer Kommentar auf der Karte, null = keiner.
+  (PfiffMood, String)? _bubble;
+
+  /// Blendet [_bubble] nach ein paar Sekunden wieder aus.
+  Timer? _bubbleTimer;
+
+  /// Pfiff sagt etwas und verschwindet nach 4 Sekunden. Ein neuer
+  /// Kommentar ersetzt den alten (und startet die Zeit neu).
+  void _say((PfiffMood, String) bubble) {
+    _bubbleTimer?.cancel();
+    setState(() => _bubble = bubble);
+    _bubbleTimer = Timer(const Duration(seconds: 4), _hush);
+  }
+
+  void _hush() {
+    _bubbleTimer?.cancel();
+    if (mounted && _bubble != null) setState(() => _bubble = null);
   }
 
   /// Karte statt Scorecard? Gilt für alle Löcher, bis man umschaltet.
@@ -190,10 +211,12 @@ class _RoundScreenState extends State<RoundScreen> {
     _notifyChanged();
   }
 
-  /// Neues Loch: kein Ziel, kein Schläger.
+  /// Neues Loch: kein Ziel, kein Schläger, kein Kommentar.
   void _resetMapInput() {
     _target = null;
     _club = null;
+    _bubbleTimer?.cancel();
+    _bubble = null;
   }
 
   /// Schlag erfassen: vom Ball bis [to] (Ziel oder GPS-Position).
@@ -216,6 +239,7 @@ class _RoundScreenState extends State<RoundScreen> {
       return fairway == null ? withShot : withShot.setFairway(fairway);
     });
     setState(_resetMapInput);
+    _say(shotComment(_hole, unit: widget.distanceUnit, fairway: fairway));
   }
 
   /// Schläger wählen in einem Bottom Sheet (Blatt von unten).
@@ -319,6 +343,7 @@ class _RoundScreenState extends State<RoundScreen> {
                     hole: mapHole,
                     position: _position,
                     unit: widget.distanceUnit,
+                    overlay: _pfiffBubble(),
                   ),
                 ),
                 if (hole.shots.isNotEmpty) ...[
@@ -328,7 +353,10 @@ class _RoundScreenState extends State<RoundScreen> {
                     child: _MapPill(
                       label: '↶ Rückgängig',
                       semanticLabel: 'Letzten Schlag rückgängig',
-                      onPressed: () => _updateHole((h) => h.removeLastShot()),
+                      onPressed: () {
+                        _hush();
+                        _updateHole((h) => h.removeLastShot());
+                      },
                     ),
                   ),
                   Positioned(
@@ -359,13 +387,55 @@ class _RoundScreenState extends State<RoundScreen> {
           if (onGreen)
             _GreenPutts(
               putts: hole.putts,
-              onMinus: () => _updateHole((h) => h.changeGreenPutts(-1)),
-              onPlus: () => _updateHole((h) => h.changeGreenPutts(1)),
+              onMinus: () => _changeGreenPutts(-1),
+              onPlus: () => _changeGreenPutts(1),
             )
           else
             _ballButton(mapHole, target, gps),
         ],
       ),
+    );
+  }
+
+  /// Putts auf dem Grün ändern; Pfiff sagt, was daraus wird.
+  void _changeGreenPutts(int delta) {
+    final before = _hole;
+    _updateHole((h) => h.changeGreenPutts(delta));
+    if (!identical(before, _hole)) _say(_reaction(_hole));
+  }
+
+  /// Pfiff mit Sprechblase, ein- und ausgeblendet.
+  Widget _pfiffBubble() {
+    final bubble = _bubble;
+    // AnimatedSwitcher blendet zwischen altem und neuem Kind über. Der Key
+    // sagt ihm, wann es ein "neues" Kind ist (anderer Text).
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 250),
+      child: bubble == null
+          ? const SizedBox.shrink()
+          : GestureDetector(
+              key: ValueKey(bubble.$2),
+              // Antippen schliesst sofort.
+              onTap: _hush,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Pfiff(mood: bubble.$1, size: 52),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 18),
+                      child: SpeechBubble(
+                        text: bubble.$2,
+                        color: AppColors.surface,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 

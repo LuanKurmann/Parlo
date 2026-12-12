@@ -8,6 +8,7 @@ import '../models/round.dart';
 import '../theme/app_colors.dart';
 import 'home_screen.dart';
 import 'placeholder_screen.dart';
+import 'profile_screen.dart';
 import 'round_detail_screen.dart';
 import 'round_screen.dart';
 import 'rounds_screen.dart';
@@ -214,7 +215,7 @@ class _AppShellState extends State<AppShell> {
           ),
           const PlaceholderScreen(title: 'Plätze'),
           StatsScreen(rounds: _rounds, today: _now),
-          const PlaceholderScreen(title: 'Profil'),
+          ProfileScreen(rounds: _rounds, onOpenRounds: _openRounds),
         ],
       ),
       bottomNavigationBar: _TabBar(selected: _tab, onSelect: _selectTab),

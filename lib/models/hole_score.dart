@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'penalty.dart';
+import 'shot.dart';
 
 /// Das Ergebnis auf einem Loch.
 ///
@@ -17,6 +18,7 @@ class HoleScore {
     required this.putts,
     this.fairway,
     this.penalties = const [],
+    this.shots = const [],
   });
 
   /// Startwerte wie im Prototyp: Schläge = Par, 2 Putts, Fairway getroffen.
@@ -49,6 +51,10 @@ class HoleScore {
   /// `null` bei Par 3, weil es dort kein Fairway gibt.
   final Fairway? fairway;
   final List<PenaltyType> penalties;
+
+  /// Auf der Karte erfasste Schläge (ohne Putts). Leer, wenn nur die
+  /// Scorecard benutzt wurde.
+  final List<Shot> shots;
 
   bool get hasFairway => par > 3;
 
@@ -103,11 +109,41 @@ class HoleScore {
     );
   }
 
+  /// Wo der Ball gerade liegt: Ende des letzten Schlags. null = noch auf
+  /// dem Abschlag.
+  Shot? get lastShot => shots.isEmpty ? null : shots.last;
+
+  /// Schlag erfassen. Der Schlagzähler folgt automatisch, siehe [_withShots].
+  HoleScore addShot(Shot shot) => _withShots([...shots, shot]);
+
+  /// Letzten Schlag rückgängig machen.
+  HoleScore removeLastShot() =>
+      shots.isEmpty ? this : _withShots(shots.sublist(0, shots.length - 1));
+
+  /// Setzt die Schläge passend zu [list]:
+  /// - keine Schläge: Startwert (Par) plus Strafschläge,
+  /// - Ball noch nicht auf dem Grün: Schläge plus Strafschläge,
+  /// - Ball auf dem Grün: zusätzlich die Putts.
+  ///
+  /// Die Putts bleiben unterwegs unangetastet (Vorgabe 2), damit sie beim
+  /// Erreichen des Grüns noch stimmen.
+  HoleScore _withShots(List<Shot> list) {
+    final onGreen = list.isNotEmpty && list.last.onGreen;
+    final played = list.isEmpty ? par : list.length + (onGreen ? putts : 0);
+    final newStrokes = (played + penaltyStrokes).clamp(minStrokes, maxStrokes);
+    return _copy(
+      strokes: newStrokes,
+      putts: onGreen ? min(putts, newStrokes - 1) : putts,
+      shots: list,
+    );
+  }
+
   HoleScore _copy({
     int? strokes,
     int? putts,
     Fairway? fairway,
     List<PenaltyType>? penalties,
+    List<Shot>? shots,
   }) {
     return HoleScore(
       number: number,
@@ -117,6 +153,7 @@ class HoleScore {
       putts: putts ?? this.putts,
       fairway: fairway ?? this.fairway,
       penalties: penalties ?? this.penalties,
+      shots: shots ?? this.shots,
     );
   }
 }

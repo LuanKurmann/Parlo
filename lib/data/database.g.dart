@@ -989,7 +989,7 @@ class HolesCompanion extends UpdateCompanion<HoleRow> {
 }
 
 class $PenaltiesTable extends Penalties
-    with TableInfo<$PenaltiesTable, PenaltyRow> {
+    with TableInfo<$PenaltiesTable, Penalty> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -1048,7 +1048,7 @@ class $PenaltiesTable extends Penalties
   static const String $name = 'penalties';
   @override
   VerificationContext validateIntegrity(
-    Insertable<PenaltyRow> instance, {
+    Insertable<Penalty> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -1078,9 +1078,9 @@ class $PenaltiesTable extends Penalties
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  PenaltyRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+  Penalty map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return PenaltyRow(
+    return Penalty(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -1111,14 +1111,14 @@ class $PenaltiesTable extends Penalties
       const EnumNameConverter<PenaltyType>(PenaltyType.values);
 }
 
-class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
+class Penalty extends DataClass implements Insertable<Penalty> {
   final int id;
   final int holeId;
   final PenaltyType type;
 
   /// Reihenfolge der Strafschläge auf dem Loch.
   final int position;
-  const PenaltyRow({
+  const Penalty({
     required this.id,
     required this.holeId,
     required this.type,
@@ -1147,12 +1147,12 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
     );
   }
 
-  factory PenaltyRow.fromJson(
+  factory Penalty.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return PenaltyRow(
+    return Penalty(
       id: serializer.fromJson<int>(json['id']),
       holeId: serializer.fromJson<int>(json['holeId']),
       type: $PenaltiesTable.$convertertype.fromJson(
@@ -1174,19 +1174,15 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
     };
   }
 
-  PenaltyRow copyWith({
-    int? id,
-    int? holeId,
-    PenaltyType? type,
-    int? position,
-  }) => PenaltyRow(
-    id: id ?? this.id,
-    holeId: holeId ?? this.holeId,
-    type: type ?? this.type,
-    position: position ?? this.position,
-  );
-  PenaltyRow copyWithCompanion(PenaltiesCompanion data) {
-    return PenaltyRow(
+  Penalty copyWith({int? id, int? holeId, PenaltyType? type, int? position}) =>
+      Penalty(
+        id: id ?? this.id,
+        holeId: holeId ?? this.holeId,
+        type: type ?? this.type,
+        position: position ?? this.position,
+      );
+  Penalty copyWithCompanion(PenaltiesCompanion data) {
+    return Penalty(
       id: data.id.present ? data.id.value : this.id,
       holeId: data.holeId.present ? data.holeId.value : this.holeId,
       type: data.type.present ? data.type.value : this.type,
@@ -1196,7 +1192,7 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
 
   @override
   String toString() {
-    return (StringBuffer('PenaltyRow(')
+    return (StringBuffer('Penalty(')
           ..write('id: $id, ')
           ..write('holeId: $holeId, ')
           ..write('type: $type, ')
@@ -1210,14 +1206,14 @@ class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is PenaltyRow &&
+      (other is Penalty &&
           other.id == this.id &&
           other.holeId == this.holeId &&
           other.type == this.type &&
           other.position == this.position);
 }
 
-class PenaltiesCompanion extends UpdateCompanion<PenaltyRow> {
+class PenaltiesCompanion extends UpdateCompanion<Penalty> {
   final Value<int> id;
   final Value<int> holeId;
   final Value<PenaltyType> type;
@@ -1236,7 +1232,7 @@ class PenaltiesCompanion extends UpdateCompanion<PenaltyRow> {
   }) : holeId = Value(holeId),
        type = Value(type),
        position = Value(position);
-  static Insertable<PenaltyRow> custom({
+  static Insertable<Penalty> custom({
     Expression<int>? id,
     Expression<int>? holeId,
     Expression<String>? type,
@@ -1291,6 +1287,559 @@ class PenaltiesCompanion extends UpdateCompanion<PenaltyRow> {
           ..write('holeId: $holeId, ')
           ..write('type: $type, ')
           ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ShotsTable extends Shots with TableInfo<$ShotsTable, PenaltyRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ShotsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _holeIdMeta = const VerificationMeta('holeId');
+  @override
+  late final GeneratedColumn<int> holeId = GeneratedColumn<int>(
+    'hole_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES holes (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fromLatMeta = const VerificationMeta(
+    'fromLat',
+  );
+  @override
+  late final GeneratedColumn<double> fromLat = GeneratedColumn<double>(
+    'from_lat',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fromLonMeta = const VerificationMeta(
+    'fromLon',
+  );
+  @override
+  late final GeneratedColumn<double> fromLon = GeneratedColumn<double>(
+    'from_lon',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _toLatMeta = const VerificationMeta('toLat');
+  @override
+  late final GeneratedColumn<double> toLat = GeneratedColumn<double>(
+    'to_lat',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _toLonMeta = const VerificationMeta('toLon');
+  @override
+  late final GeneratedColumn<double> toLon = GeneratedColumn<double>(
+    'to_lon',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<Club?, String> club =
+      GeneratedColumn<String>(
+        'club',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<Club?>($ShotsTable.$converterclubn);
+  static const VerificationMeta _onGreenMeta = const VerificationMeta(
+    'onGreen',
+  );
+  @override
+  late final GeneratedColumn<bool> onGreen = GeneratedColumn<bool>(
+    'on_green',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("on_green" IN (0, 1))',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    holeId,
+    position,
+    fromLat,
+    fromLon,
+    toLat,
+    toLon,
+    club,
+    onGreen,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'shots';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PenaltyRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('hole_id')) {
+      context.handle(
+        _holeIdMeta,
+        holeId.isAcceptableOrUnknown(data['hole_id']!, _holeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_holeIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('from_lat')) {
+      context.handle(
+        _fromLatMeta,
+        fromLat.isAcceptableOrUnknown(data['from_lat']!, _fromLatMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fromLatMeta);
+    }
+    if (data.containsKey('from_lon')) {
+      context.handle(
+        _fromLonMeta,
+        fromLon.isAcceptableOrUnknown(data['from_lon']!, _fromLonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fromLonMeta);
+    }
+    if (data.containsKey('to_lat')) {
+      context.handle(
+        _toLatMeta,
+        toLat.isAcceptableOrUnknown(data['to_lat']!, _toLatMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toLatMeta);
+    }
+    if (data.containsKey('to_lon')) {
+      context.handle(
+        _toLonMeta,
+        toLon.isAcceptableOrUnknown(data['to_lon']!, _toLonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toLonMeta);
+    }
+    if (data.containsKey('on_green')) {
+      context.handle(
+        _onGreenMeta,
+        onGreen.isAcceptableOrUnknown(data['on_green']!, _onGreenMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_onGreenMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PenaltyRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PenaltyRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      holeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hole_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      fromLat: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}from_lat'],
+      )!,
+      fromLon: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}from_lon'],
+      )!,
+      toLat: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}to_lat'],
+      )!,
+      toLon: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}to_lon'],
+      )!,
+      club: $ShotsTable.$converterclubn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}club'],
+        ),
+      ),
+      onGreen: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}on_green'],
+      )!,
+    );
+  }
+
+  @override
+  $ShotsTable createAlias(String alias) {
+    return $ShotsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<Club, String, String> $converterclub =
+      const EnumNameConverter<Club>(Club.values);
+  static JsonTypeConverter2<Club?, String?, String?> $converterclubn =
+      JsonTypeConverter2.asNullable($converterclub);
+}
+
+class PenaltyRow extends DataClass implements Insertable<PenaltyRow> {
+  final int id;
+  final int holeId;
+  final int position;
+  final double fromLat;
+  final double fromLon;
+  final double toLat;
+  final double toLon;
+  final Club? club;
+  final bool onGreen;
+  const PenaltyRow({
+    required this.id,
+    required this.holeId,
+    required this.position,
+    required this.fromLat,
+    required this.fromLon,
+    required this.toLat,
+    required this.toLon,
+    this.club,
+    required this.onGreen,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['hole_id'] = Variable<int>(holeId);
+    map['position'] = Variable<int>(position);
+    map['from_lat'] = Variable<double>(fromLat);
+    map['from_lon'] = Variable<double>(fromLon);
+    map['to_lat'] = Variable<double>(toLat);
+    map['to_lon'] = Variable<double>(toLon);
+    if (!nullToAbsent || club != null) {
+      map['club'] = Variable<String>($ShotsTable.$converterclubn.toSql(club));
+    }
+    map['on_green'] = Variable<bool>(onGreen);
+    return map;
+  }
+
+  ShotsCompanion toCompanion(bool nullToAbsent) {
+    return ShotsCompanion(
+      id: Value(id),
+      holeId: Value(holeId),
+      position: Value(position),
+      fromLat: Value(fromLat),
+      fromLon: Value(fromLon),
+      toLat: Value(toLat),
+      toLon: Value(toLon),
+      club: club == null && nullToAbsent ? const Value.absent() : Value(club),
+      onGreen: Value(onGreen),
+    );
+  }
+
+  factory PenaltyRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PenaltyRow(
+      id: serializer.fromJson<int>(json['id']),
+      holeId: serializer.fromJson<int>(json['holeId']),
+      position: serializer.fromJson<int>(json['position']),
+      fromLat: serializer.fromJson<double>(json['fromLat']),
+      fromLon: serializer.fromJson<double>(json['fromLon']),
+      toLat: serializer.fromJson<double>(json['toLat']),
+      toLon: serializer.fromJson<double>(json['toLon']),
+      club: $ShotsTable.$converterclubn.fromJson(
+        serializer.fromJson<String?>(json['club']),
+      ),
+      onGreen: serializer.fromJson<bool>(json['onGreen']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'holeId': serializer.toJson<int>(holeId),
+      'position': serializer.toJson<int>(position),
+      'fromLat': serializer.toJson<double>(fromLat),
+      'fromLon': serializer.toJson<double>(fromLon),
+      'toLat': serializer.toJson<double>(toLat),
+      'toLon': serializer.toJson<double>(toLon),
+      'club': serializer.toJson<String?>(
+        $ShotsTable.$converterclubn.toJson(club),
+      ),
+      'onGreen': serializer.toJson<bool>(onGreen),
+    };
+  }
+
+  PenaltyRow copyWith({
+    int? id,
+    int? holeId,
+    int? position,
+    double? fromLat,
+    double? fromLon,
+    double? toLat,
+    double? toLon,
+    Value<Club?> club = const Value.absent(),
+    bool? onGreen,
+  }) => PenaltyRow(
+    id: id ?? this.id,
+    holeId: holeId ?? this.holeId,
+    position: position ?? this.position,
+    fromLat: fromLat ?? this.fromLat,
+    fromLon: fromLon ?? this.fromLon,
+    toLat: toLat ?? this.toLat,
+    toLon: toLon ?? this.toLon,
+    club: club.present ? club.value : this.club,
+    onGreen: onGreen ?? this.onGreen,
+  );
+  PenaltyRow copyWithCompanion(ShotsCompanion data) {
+    return PenaltyRow(
+      id: data.id.present ? data.id.value : this.id,
+      holeId: data.holeId.present ? data.holeId.value : this.holeId,
+      position: data.position.present ? data.position.value : this.position,
+      fromLat: data.fromLat.present ? data.fromLat.value : this.fromLat,
+      fromLon: data.fromLon.present ? data.fromLon.value : this.fromLon,
+      toLat: data.toLat.present ? data.toLat.value : this.toLat,
+      toLon: data.toLon.present ? data.toLon.value : this.toLon,
+      club: data.club.present ? data.club.value : this.club,
+      onGreen: data.onGreen.present ? data.onGreen.value : this.onGreen,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PenaltyRow(')
+          ..write('id: $id, ')
+          ..write('holeId: $holeId, ')
+          ..write('position: $position, ')
+          ..write('fromLat: $fromLat, ')
+          ..write('fromLon: $fromLon, ')
+          ..write('toLat: $toLat, ')
+          ..write('toLon: $toLon, ')
+          ..write('club: $club, ')
+          ..write('onGreen: $onGreen')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    holeId,
+    position,
+    fromLat,
+    fromLon,
+    toLat,
+    toLon,
+    club,
+    onGreen,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PenaltyRow &&
+          other.id == this.id &&
+          other.holeId == this.holeId &&
+          other.position == this.position &&
+          other.fromLat == this.fromLat &&
+          other.fromLon == this.fromLon &&
+          other.toLat == this.toLat &&
+          other.toLon == this.toLon &&
+          other.club == this.club &&
+          other.onGreen == this.onGreen);
+}
+
+class ShotsCompanion extends UpdateCompanion<PenaltyRow> {
+  final Value<int> id;
+  final Value<int> holeId;
+  final Value<int> position;
+  final Value<double> fromLat;
+  final Value<double> fromLon;
+  final Value<double> toLat;
+  final Value<double> toLon;
+  final Value<Club?> club;
+  final Value<bool> onGreen;
+  const ShotsCompanion({
+    this.id = const Value.absent(),
+    this.holeId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.fromLat = const Value.absent(),
+    this.fromLon = const Value.absent(),
+    this.toLat = const Value.absent(),
+    this.toLon = const Value.absent(),
+    this.club = const Value.absent(),
+    this.onGreen = const Value.absent(),
+  });
+  ShotsCompanion.insert({
+    this.id = const Value.absent(),
+    required int holeId,
+    required int position,
+    required double fromLat,
+    required double fromLon,
+    required double toLat,
+    required double toLon,
+    this.club = const Value.absent(),
+    required bool onGreen,
+  }) : holeId = Value(holeId),
+       position = Value(position),
+       fromLat = Value(fromLat),
+       fromLon = Value(fromLon),
+       toLat = Value(toLat),
+       toLon = Value(toLon),
+       onGreen = Value(onGreen);
+  static Insertable<PenaltyRow> custom({
+    Expression<int>? id,
+    Expression<int>? holeId,
+    Expression<int>? position,
+    Expression<double>? fromLat,
+    Expression<double>? fromLon,
+    Expression<double>? toLat,
+    Expression<double>? toLon,
+    Expression<String>? club,
+    Expression<bool>? onGreen,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (holeId != null) 'hole_id': holeId,
+      if (position != null) 'position': position,
+      if (fromLat != null) 'from_lat': fromLat,
+      if (fromLon != null) 'from_lon': fromLon,
+      if (toLat != null) 'to_lat': toLat,
+      if (toLon != null) 'to_lon': toLon,
+      if (club != null) 'club': club,
+      if (onGreen != null) 'on_green': onGreen,
+    });
+  }
+
+  ShotsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? holeId,
+    Value<int>? position,
+    Value<double>? fromLat,
+    Value<double>? fromLon,
+    Value<double>? toLat,
+    Value<double>? toLon,
+    Value<Club?>? club,
+    Value<bool>? onGreen,
+  }) {
+    return ShotsCompanion(
+      id: id ?? this.id,
+      holeId: holeId ?? this.holeId,
+      position: position ?? this.position,
+      fromLat: fromLat ?? this.fromLat,
+      fromLon: fromLon ?? this.fromLon,
+      toLat: toLat ?? this.toLat,
+      toLon: toLon ?? this.toLon,
+      club: club ?? this.club,
+      onGreen: onGreen ?? this.onGreen,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (holeId.present) {
+      map['hole_id'] = Variable<int>(holeId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (fromLat.present) {
+      map['from_lat'] = Variable<double>(fromLat.value);
+    }
+    if (fromLon.present) {
+      map['from_lon'] = Variable<double>(fromLon.value);
+    }
+    if (toLat.present) {
+      map['to_lat'] = Variable<double>(toLat.value);
+    }
+    if (toLon.present) {
+      map['to_lon'] = Variable<double>(toLon.value);
+    }
+    if (club.present) {
+      map['club'] = Variable<String>(
+        $ShotsTable.$converterclubn.toSql(club.value),
+      );
+    }
+    if (onGreen.present) {
+      map['on_green'] = Variable<bool>(onGreen.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShotsCompanion(')
+          ..write('id: $id, ')
+          ..write('holeId: $holeId, ')
+          ..write('position: $position, ')
+          ..write('fromLat: $fromLat, ')
+          ..write('fromLon: $fromLon, ')
+          ..write('toLat: $toLat, ')
+          ..write('toLon: $toLon, ')
+          ..write('club: $club, ')
+          ..write('onGreen: $onGreen')
           ..write(')'))
         .toString();
   }
@@ -2114,6 +2663,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RoundsTable rounds = $RoundsTable(this);
   late final $HolesTable holes = $HolesTable(this);
   late final $PenaltiesTable penalties = $PenaltiesTable(this);
+  late final $ShotsTable shots = $ShotsTable(this);
   late final $ProfilesTable profiles = $ProfilesTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   late final $CoursesTable courses = $CoursesTable(this);
@@ -2125,6 +2675,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     rounds,
     holes,
     penalties,
+    shots,
     profiles,
     appSettings,
     courses,
@@ -2144,6 +2695,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('penalties', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'holes',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('shots', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -2526,7 +3084,7 @@ final class $$HolesTableReferences
     );
   }
 
-  static MultiTypedResultKey<$PenaltiesTable, List<PenaltyRow>>
+  static MultiTypedResultKey<$PenaltiesTable, List<Penalty>>
   _penaltiesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.penalties,
     aliasName: 'holes__id__penalties__hole_id',
@@ -2539,6 +3097,25 @@ final class $$HolesTableReferences
     ).filter((f) => f.holeId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_penaltiesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ShotsTable, List<PenaltyRow>> _shotsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.shots,
+    aliasName: 'holes__id__shots__hole_id',
+  );
+
+  $$ShotsTableProcessedTableManager get shotsRefs {
+    final manager = $$ShotsTableTableManager(
+      $_db,
+      $_db.shots,
+    ).filter((f) => f.holeId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_shotsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -2628,6 +3205,31 @@ class $$HolesTableFilterComposer extends Composer<_$AppDatabase, $HolesTable> {
           }) => $$PenaltiesTableFilterComposer(
             $db: $db,
             $table: $db.penalties,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> shotsRefs(
+    Expression<bool> Function($$ShotsTableFilterComposer f) f,
+  ) {
+    final $$ShotsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.shots,
+      getReferencedColumn: (t) => t.holeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ShotsTableFilterComposer(
+            $db: $db,
+            $table: $db.shots,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -2785,6 +3387,31 @@ class $$HolesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> shotsRefs<T extends Object>(
+    Expression<T> Function($$ShotsTableAnnotationComposer a) f,
+  ) {
+    final $$ShotsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.shots,
+      getReferencedColumn: (t) => t.holeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ShotsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.shots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$HolesTableTableManager
@@ -2800,7 +3427,11 @@ class $$HolesTableTableManager
           $$HolesTableUpdateCompanionBuilder,
           (HoleRow, $$HolesTableReferences),
           HoleRow,
-          PrefetchHooks Function({bool roundId, bool penaltiesRefs})
+          PrefetchHooks Function({
+            bool roundId,
+            bool penaltiesRefs,
+            bool shotsRefs,
+          })
         > {
   $$HolesTableTableManager(_$AppDatabase db, $HolesTable table)
     : super(
@@ -2861,63 +3492,86 @@ class $$HolesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({roundId = false, penaltiesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (penaltiesRefs) db.penalties],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (roundId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.roundId,
-                        referencedTable: $$HolesTableReferences._roundIdTable(
-                          db,
-                        ),
-                        referencedColumn: $$HolesTableReferences
-                            ._roundIdTable(db)
-                            .id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({roundId = false, penaltiesRefs = false, shotsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (penaltiesRefs) db.penalties,
+                    if (shotsRefs) db.shots,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (roundId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.roundId,
+                            referencedTable: $$HolesTableReferences
+                                ._roundIdTable(db),
+                            referencedColumn: $$HolesTableReferences
+                                ._roundIdTable(db)
+                                .id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (penaltiesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          HoleRow,
+                          $HolesTable,
+                          Penalty,
+                          $PenaltiesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HolesTableReferences
+                              ._penaltiesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HolesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).penaltiesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'hole_id',
+                          typedResults: items,
+                        ),
+                      if (shotsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          HoleRow,
+                          $HolesTable,
+                          PenaltyRow,
+                          $ShotsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$HolesTableReferences
+                              ._shotsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$HolesTableReferences(db, table, p0).shotsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'hole_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (penaltiesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      HoleRow,
-                      $HolesTable,
-                      PenaltyRow,
-                      $PenaltiesTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$HolesTableReferences
-                          ._penaltiesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$HolesTableReferences(db, table, p0).penaltiesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'hole_id',
-                      typedResults: items,
-                    ),
-                ];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -2934,7 +3588,7 @@ typedef $$HolesTableProcessedTableManager =
       $$HolesTableUpdateCompanionBuilder,
       (HoleRow, $$HolesTableReferences),
       HoleRow,
-      PrefetchHooks Function({bool roundId, bool penaltiesRefs})
+      PrefetchHooks Function({bool roundId, bool penaltiesRefs, bool shotsRefs})
     >;
 typedef $$PenaltiesTableCreateCompanionBuilder = PenaltiesCompanion Function({
   Value<int> id,
@@ -2950,7 +3604,7 @@ typedef $$PenaltiesTableUpdateCompanionBuilder = PenaltiesCompanion Function({
 });
 
 final class $$PenaltiesTableReferences
-    extends BaseReferences<_$AppDatabase, $PenaltiesTable, PenaltyRow> {
+    extends BaseReferences<_$AppDatabase, $PenaltiesTable, Penalty> {
   $$PenaltiesTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $HolesTable _holeIdTable(_$AppDatabase db) =>
@@ -3115,14 +3769,14 @@ class $$PenaltiesTableTableManager
         RootTableManager<
           _$AppDatabase,
           $PenaltiesTable,
-          PenaltyRow,
+          Penalty,
           $$PenaltiesTableFilterComposer,
           $$PenaltiesTableOrderingComposer,
           $$PenaltiesTableAnnotationComposer,
           $$PenaltiesTableCreateCompanionBuilder,
           $$PenaltiesTableUpdateCompanionBuilder,
-          (PenaltyRow, $$PenaltiesTableReferences),
-          PenaltyRow,
+          (Penalty, $$PenaltiesTableReferences),
+          Penalty,
           PrefetchHooks Function({bool holeId})
         > {
   $$PenaltiesTableTableManager(_$AppDatabase db, $PenaltiesTable table)
@@ -3163,7 +3817,7 @@ class $$PenaltiesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$PenaltiesTable, PenaltyRow>(table),
+                  e.readTable<$PenaltiesTable, Penalty>(table),
                   $$PenaltiesTableReferences(db, table, e),
                 ),
               )
@@ -3215,13 +3869,397 @@ typedef $$PenaltiesTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
       $PenaltiesTable,
-      PenaltyRow,
+      Penalty,
       $$PenaltiesTableFilterComposer,
       $$PenaltiesTableOrderingComposer,
       $$PenaltiesTableAnnotationComposer,
       $$PenaltiesTableCreateCompanionBuilder,
       $$PenaltiesTableUpdateCompanionBuilder,
-      (PenaltyRow, $$PenaltiesTableReferences),
+      (Penalty, $$PenaltiesTableReferences),
+      Penalty,
+      PrefetchHooks Function({bool holeId})
+    >;
+typedef $$ShotsTableCreateCompanionBuilder = ShotsCompanion Function({
+  Value<int> id,
+  required int holeId,
+  required int position,
+  required double fromLat,
+  required double fromLon,
+  required double toLat,
+  required double toLon,
+  Value<Club?> club,
+  required bool onGreen,
+});
+typedef $$ShotsTableUpdateCompanionBuilder = ShotsCompanion Function({
+  Value<int> id,
+  Value<int> holeId,
+  Value<int> position,
+  Value<double> fromLat,
+  Value<double> fromLon,
+  Value<double> toLat,
+  Value<double> toLon,
+  Value<Club?> club,
+  Value<bool> onGreen,
+});
+
+final class $$ShotsTableReferences
+    extends BaseReferences<_$AppDatabase, $ShotsTable, PenaltyRow> {
+  $$ShotsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $HolesTable _holeIdTable(_$AppDatabase db) =>
+      db.holes.createAlias('shots__hole_id__holes__id');
+
+  $$HolesTableProcessedTableManager get holeId {
+    final $_column = $_itemColumn<int>('hole_id')!;
+
+    final manager = $$HolesTableTableManager(
+      $_db,
+      $_db.holes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_holeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ShotsTableFilterComposer extends Composer<_$AppDatabase, $ShotsTable> {
+  $$ShotsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fromLat => $composableBuilder(
+    column: $table.fromLat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fromLon => $composableBuilder(
+    column: $table.fromLon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get toLat => $composableBuilder(
+    column: $table.toLat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get toLon => $composableBuilder(
+    column: $table.toLon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Club?, Club, String> get club =>
+      $composableBuilder(
+        column: $table.club,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<bool> get onGreen => $composableBuilder(
+    column: $table.onGreen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$HolesTableFilterComposer get holeId {
+    final $$HolesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.holeId,
+      referencedTable: $db.holes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HolesTableFilterComposer(
+            $db: $db,
+            $table: $db.holes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ShotsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ShotsTable> {
+  $$ShotsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fromLat => $composableBuilder(
+    column: $table.fromLat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fromLon => $composableBuilder(
+    column: $table.fromLon,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get toLat => $composableBuilder(
+    column: $table.toLat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get toLon => $composableBuilder(
+    column: $table.toLon,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get club => $composableBuilder(
+    column: $table.club,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get onGreen => $composableBuilder(
+    column: $table.onGreen,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$HolesTableOrderingComposer get holeId {
+    final $$HolesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.holeId,
+      referencedTable: $db.holes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HolesTableOrderingComposer(
+            $db: $db,
+            $table: $db.holes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ShotsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ShotsTable> {
+  $$ShotsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<double> get fromLat =>
+      $composableBuilder(column: $table.fromLat, builder: (column) => column);
+
+  GeneratedColumn<double> get fromLon =>
+      $composableBuilder(column: $table.fromLon, builder: (column) => column);
+
+  GeneratedColumn<double> get toLat =>
+      $composableBuilder(column: $table.toLat, builder: (column) => column);
+
+  GeneratedColumn<double> get toLon =>
+      $composableBuilder(column: $table.toLon, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Club?, String> get club =>
+      $composableBuilder(column: $table.club, builder: (column) => column);
+
+  GeneratedColumn<bool> get onGreen =>
+      $composableBuilder(column: $table.onGreen, builder: (column) => column);
+
+  $$HolesTableAnnotationComposer get holeId {
+    final $$HolesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.holeId,
+      referencedTable: $db.holes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HolesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.holes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ShotsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ShotsTable,
+          PenaltyRow,
+          $$ShotsTableFilterComposer,
+          $$ShotsTableOrderingComposer,
+          $$ShotsTableAnnotationComposer,
+          $$ShotsTableCreateCompanionBuilder,
+          $$ShotsTableUpdateCompanionBuilder,
+          (PenaltyRow, $$ShotsTableReferences),
+          PenaltyRow,
+          PrefetchHooks Function({bool holeId})
+        > {
+  $$ShotsTableTableManager(_$AppDatabase db, $ShotsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ShotsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ShotsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ShotsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> holeId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<double> fromLat = const Value.absent(),
+                Value<double> fromLon = const Value.absent(),
+                Value<double> toLat = const Value.absent(),
+                Value<double> toLon = const Value.absent(),
+                Value<Club?> club = const Value.absent(),
+                Value<bool> onGreen = const Value.absent(),
+              }) => ShotsCompanion(
+                id: id,
+                holeId: holeId,
+                position: position,
+                fromLat: fromLat,
+                fromLon: fromLon,
+                toLat: toLat,
+                toLon: toLon,
+                club: club,
+                onGreen: onGreen,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int holeId,
+                required int position,
+                required double fromLat,
+                required double fromLon,
+                required double toLat,
+                required double toLon,
+                Value<Club?> club = const Value.absent(),
+                required bool onGreen,
+              }) => ShotsCompanion.insert(
+                id: id,
+                holeId: holeId,
+                position: position,
+                fromLat: fromLat,
+                fromLon: fromLon,
+                toLat: toLat,
+                toLon: toLon,
+                club: club,
+                onGreen: onGreen,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ShotsTable, PenaltyRow>(table),
+                  $$ShotsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({holeId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (holeId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.holeId,
+                        referencedTable: $$ShotsTableReferences._holeIdTable(
+                          db,
+                        ),
+                        referencedColumn: $$ShotsTableReferences
+                            ._holeIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ShotsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ShotsTable,
+      PenaltyRow,
+      $$ShotsTableFilterComposer,
+      $$ShotsTableOrderingComposer,
+      $$ShotsTableAnnotationComposer,
+      $$ShotsTableCreateCompanionBuilder,
+      $$ShotsTableUpdateCompanionBuilder,
+      (PenaltyRow, $$ShotsTableReferences),
       PenaltyRow,
       PrefetchHooks Function({bool holeId})
     >;
@@ -3727,6 +4765,8 @@ class $AppDatabaseManager {
       $$HolesTableTableManager(_db, _db.holes);
   $$PenaltiesTableTableManager get penalties =>
       $$PenaltiesTableTableManager(_db, _db.penalties);
+  $$ShotsTableTableManager get shots =>
+      $$ShotsTableTableManager(_db, _db.shots);
   $$ProfilesTableTableManager get profiles =>
       $$ProfilesTableTableManager(_db, _db.profiles);
   $$AppSettingsTableTableManager get appSettings =>

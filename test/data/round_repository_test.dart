@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/database.dart';
 import 'package:parlo/data/demo_course.dart';
 import 'package:parlo/data/round_repository.dart';
+import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/penalty.dart';
 import 'package:parlo/models/round.dart';
+import 'package:parlo/models/shot.dart';
 
 void main() {
   late AppDatabase db;
@@ -152,5 +154,65 @@ void main() {
     expect(rounds.single.courseName, 'Golfclub Sonnenberg');
     expect(rounds.single.courseKey, isNull);
     expect(rounds.single.holes.single.strokes, 5);
+  });
+
+  test('Schläge mit Schläger werden gespeichert', () async {
+    const drive = Shot(
+      from: GeoPoint(47.0001234, 7.5004321),
+      to: GeoPoint(47.002, 7.5),
+      club: Club.driver,
+    );
+    const putt = Shot(
+      from: GeoPoint(47.002, 7.5),
+      to: GeoPoint(47.003, 7.5001),
+      onGreen: true,
+    );
+    var round = DemoCourse.newRound(date: DateTime(2026, 12, 12, 9, 30));
+    round = round.updateHole(0, round.holes[0].addShot(drive).addShot(putt));
+    await repo.savePausedRound(round, 0);
+
+    final hole = (await repo.loadPausedRound())!.round.holes[0];
+    expect(hole.shots, hasLength(2));
+    expect(hole.shots[0].from, drive.from);
+    expect(hole.shots[0].club, Club.driver);
+    expect(hole.shots[1].club, isNull);
+    expect(hole.shots[1].onGreen, isTrue);
+    expect(hole.strokes, 4);
+    expect(round.holes[1].shots, isEmpty);
+  });
+
+  test('Migration von Version 5: Tabelle für Schläge kommt dazu', () async {
+    final executor = NativeDatabase.memory(
+      setup: (raw) {
+        raw.execute('''
+          CREATE TABLE "rounds" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "course_name" TEXT NOT NULL, "date" INTEGER NOT NULL, "finished" INTEGER NOT NULL CHECK ("finished" IN (0, 1)), "current_hole" INTEGER NOT NULL DEFAULT 0, "course_key" TEXT NULL, "layout_name" TEXT NULL);
+          CREATE TABLE "holes" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "round_id" INTEGER NOT NULL REFERENCES rounds (id) ON DELETE CASCADE, "number" INTEGER NOT NULL, "par" INTEGER NOT NULL, "length_meters" INTEGER NOT NULL, "strokes" INTEGER NOT NULL, "putts" INTEGER NOT NULL, "fairway" TEXT NULL);
+          CREATE TABLE "penalties" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "hole_id" INTEGER NOT NULL REFERENCES holes (id) ON DELETE CASCADE, "type" TEXT NOT NULL, "position" INTEGER NOT NULL);
+          CREATE TABLE "profiles" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "name" TEXT NOT NULL, "handicap" REAL NULL);
+          CREATE TABLE "app_settings" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "distance_unit" TEXT NOT NULL);
+          CREATE TABLE "courses" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "osm_key" TEXT NOT NULL UNIQUE, "name" TEXT NOT NULL, "data" TEXT NOT NULL, "fetched_at" INTEGER NOT NULL);
+          INSERT INTO rounds VALUES (1, 'Golfpark Moossee', 1765530000, 1, 0, 'way/1', '18 Loch');
+          INSERT INTO holes VALUES (1, 1, 1, 4, 342, 5, 2, 'hit');
+          PRAGMA user_version = 5;
+        ''');
+      },
+    );
+    final old = AppDatabase(executor);
+    addTearDown(old.close);
+    final oldRepo = RoundRepository(old);
+
+    final round = (await oldRepo.loadFinishedRounds()).single;
+    expect(round.holes.single.shots, isEmpty);
+
+    // Danach lassen sich Schläge speichern.
+    final withShot = round.updateHole(
+      0,
+      round.holes.single.addShot(
+        const Shot(from: GeoPoint(47, 7.5), to: GeoPoint(47.001, 7.5)),
+      ),
+    );
+    await oldRepo.savePausedRound(withShot, 0);
+    final paused = (await oldRepo.loadPausedRound())!.round;
+    expect(paused.holes.single.shots, hasLength(1));
   });
 }

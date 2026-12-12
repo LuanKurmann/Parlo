@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/models/hole_score.dart';
+import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/penalty.dart';
+import 'package:parlo/models/shot.dart';
 
 void main() {
   // Hilfsfunktion: ein frisches Par-4-Loch für jeden Test.
@@ -109,6 +111,56 @@ void main() {
       expect(hole.addStroke().scoreName, 'Bogey');
       expect(hole.addStroke().addStroke().scoreName, 'Doppelbogey');
       expect(hole.addStroke().addStroke().addStroke().scoreName, '+3');
+    });
+  });
+
+  group('Schläge von der Karte', () {
+    const tee = GeoPoint(47, 7.5);
+    const fairway = GeoPoint(47.002, 7.5); // ≈ 222 m
+    const green = GeoPoint(47.003, 7.5);
+    const drive = Shot(from: tee, to: fairway, club: Club.driver);
+    const approach = Shot(
+      from: fairway,
+      to: green,
+      club: Club.iron8,
+      onGreen: true,
+    );
+
+    test('Distanz eines Schlags', () {
+      expect(drive.meters, 222);
+    });
+
+    test('unterwegs zählen nur die Schläge, auf dem Grün die Putts dazu', () {
+      var hole = par4().addShot(drive);
+      expect(hole.strokes, 1);
+      expect(hole.putts, 2); // bleibt für später
+      expect(hole.lastShot, drive);
+
+      hole = hole.addShot(approach);
+      expect(hole.strokes, 4); // 2 Schläge + 2 Putts
+      expect(hole.scoreName, 'Par');
+    });
+
+    test('Strafschläge zählen mit', () {
+      final hole = par4().addShot(drive).addPenalty(PenaltyType.water);
+      expect(hole.strokes, 2);
+      expect(hole.addShot(approach).strokes, 5);
+    });
+
+    test('Rückgängig rechnet neu, bis zum Startwert', () {
+      var hole = par4().addShot(drive).addShot(approach);
+      hole = hole.removeLastShot();
+      expect(hole.strokes, 1);
+      expect(hole.shots, [drive]);
+      hole = hole.removeLastShot();
+      expect(hole.strokes, 4); // Par
+      expect(hole.lastShot, isNull);
+      expect(identical(hole.removeLastShot(), hole), isTrue);
+    });
+
+    test('Schläge bleiben bei anderen Änderungen erhalten', () {
+      final hole = par4().addShot(drive).addPutt().setFairway(Fairway.left);
+      expect(hole.shots, [drive]);
     });
   });
 }

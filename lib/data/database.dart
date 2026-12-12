@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../models/penalty.dart';
 import '../models/settings.dart';
+import '../models/shot.dart';
 
 // Diese Datei erzeugt `build_runner` aus den Tabellen unten.
 // Neu erzeugen nach jeder Änderung: dart run build_runner build
@@ -52,6 +53,20 @@ class Holes extends Table {
 
 /// Ein Strafschlag auf einem Loch.
 @DataClassName('PenaltyRow')
+/// Einzelne Schläge eines Lochs (von der Karte), in Reihenfolge.
+class Shots extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get holeId =>
+      integer().references(Holes, #id, onDelete: KeyAction.cascade)();
+  IntColumn get position => integer()();
+  RealColumn get fromLat => real()();
+  RealColumn get fromLon => real()();
+  RealColumn get toLat => real()();
+  RealColumn get toLon => real()();
+  TextColumn get club => textEnum<Club>().nullable()();
+  BoolColumn get onGreen => boolean()();
+}
+
 class Penalties extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get holeId =>
@@ -103,7 +118,7 @@ class Courses extends Table {
 }
 
 @DriftDatabase(
-  tables: [Rounds, Holes, Penalties, Profiles, AppSettings, Courses],
+  tables: [Rounds, Holes, Penalties, Shots, Profiles, AppSettings, Courses],
 )
 class AppDatabase extends _$AppDatabase {
   /// [executor] ist austauschbar: In der App eine Datei auf dem Gerät,
@@ -120,7 +135,7 @@ class AppDatabase extends _$AppDatabase {
   /// Version 4: dazu die Tabelle Courses (Plätze aus OpenStreetMap).
   /// Version 5: Runden merken sich Anlage und Platz (course_key, layout_name).
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -143,6 +158,9 @@ class AppDatabase extends _$AppDatabase {
         // bekommen null, deshalb müssen die Spalten nullable sein.
         await m.addColumn(rounds, rounds.courseKey);
         await m.addColumn(rounds, rounds.layoutName);
+      }
+      if (from < 6) {
+        await m.createTable(shots);
       }
     },
     beforeOpen: (details) async {

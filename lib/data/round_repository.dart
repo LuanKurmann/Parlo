@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart';
 
 import '../models/hole_score.dart';
+import '../models/geo_point.dart';
 import '../models/penalty.dart';
+import '../models/shot.dart';
 import '../models/round.dart';
 import 'database.dart';
 
@@ -118,6 +120,23 @@ class RoundRepository {
               ),
             );
       }
+
+      for (final (position, shot) in hole.shots.indexed) {
+        await _db
+            .into(_db.shots)
+            .insert(
+              ShotsCompanion.insert(
+                holeId: holeId,
+                position: position,
+                fromLat: shot.from.lat,
+                fromLon: shot.from.lon,
+                toLat: shot.to.lat,
+                toLon: shot.to.lon,
+                club: Value(shot.club),
+                onGreen: shot.onGreen,
+              ),
+            );
+      }
     }
   }
 
@@ -150,6 +169,23 @@ class RoundRepository {
       (penaltiesByHole[p.holeId] ??= []).add(p.type);
     }
 
+    final shotRows =
+        await (_db.select(_db.shots)
+              ..where((s) => s.holeId.isIn(holeIds))
+              ..orderBy([(s) => OrderingTerm.asc(s.position)]))
+            .get();
+    final shotsByHole = <int, List<Shot>>{};
+    for (final s in shotRows) {
+      (shotsByHole[s.holeId] ??= []).add(
+        Shot(
+          from: GeoPoint(s.fromLat, s.fromLon),
+          to: GeoPoint(s.toLat, s.toLon),
+          club: s.club,
+          onGreen: s.onGreen,
+        ),
+      );
+    }
+
     final holesByRound = <int, List<HoleScore>>{};
     for (final h in holeRows) {
       (holesByRound[h.roundId] ??= []).add(
@@ -161,6 +197,7 @@ class RoundRepository {
           putts: h.putts,
           fairway: h.fairway,
           penalties: penaltiesByHole[h.id] ?? const [],
+          shots: shotsByHole[h.id] ?? const [],
         ),
       );
     }

@@ -422,7 +422,9 @@ void main() {
     testWidgets('Abschlag neben dem Fairway setzt Fairway links', (
       tester,
     ) async {
-      phone(tester, const Size(393, 852));
+      // Breiter als ein Handy: Die Test-Schrift ist breiter als die echte,
+      // sonst läuft die Fairway-Zeile über.
+      phone(tester, const Size(800, 1000));
       final gps = StreamController<GeoPoint>(sync: true);
       addTearDown(gps.close);
       Round? saved;
@@ -469,6 +471,18 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
       await tester.pump();
       expect(saved!.holes[0].fairway, Fairway.left);
+      await tester.tap(find.text('Scorecard'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Links')),
+        isSemantics(isSelected: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Getroffen')),
+        isSemantics(isSelected: false),
+      );
+      await tester.tap(find.text('Karte'));
+      await tester.pumpAndSettle();
 
       // Zweiter Schlag ändert das Fairway nicht mehr.
       gps.add(const GeoPoint(46.9993, 7.5)); // auf dem Fairway

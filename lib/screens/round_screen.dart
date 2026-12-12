@@ -833,28 +833,37 @@ class _FairwayPicker extends StatelessWidget {
         const Expanded(child: Text('Fairway', style: _rowLabelStyle)),
         for (final option in Fairway.values) ...[
           const SizedBox(width: 6),
-          FilledButton(
-            onPressed: () => onSelect(option),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+          // Für Screenreader: welche der drei Tasten gewählt ist. Die Farbe
+          // allein sieht man nur. MergeSemantics: zusammen mit dem Knopf
+          // ein einziger Eintrag.
+          MergeSemantics(
+            child: Semantics(
+              selected: option == selected,
+              inMutuallyExclusiveGroup: true,
+              child: FilledButton(
+                onPressed: () => onSelect(option),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  backgroundColor: option != selected
+                      ? AppColors.surfaceMuted
+                      : option == Fairway.hit
+                      ? AppColors.green
+                      : AppColors.text,
+                  foregroundColor: option == selected
+                      ? Colors.white
+                      : AppColors.text,
+                ),
+                child: Text(option.label),
               ),
-              textStyle: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-              backgroundColor: option != selected
-                  ? AppColors.surfaceMuted
-                  : option == Fairway.hit
-                  ? AppColors.green
-                  : AppColors.text,
-              foregroundColor: option == selected
-                  ? Colors.white
-                  : AppColors.text,
             ),
-            child: Text(option.label),
           ),
         ],
       ],

@@ -28,4 +28,11 @@ void main() {
     expect(formatDistance(100, DistanceUnit.yards), '109 yd'); // 109.36
     expect(formatDistance(0, DistanceUnit.yards), '0 yd');
   });
+
+  test('formatTravelDistance in km oder Meilen', () {
+    expect(formatTravelDistance(4230, DistanceUnit.meters), '4.2 km');
+    expect(formatTravelDistance(23400, DistanceUnit.meters), '23 km');
+    expect(formatTravelDistance(800, DistanceUnit.meters), '0.8 km');
+    expect(formatTravelDistance(4230, DistanceUnit.yards), '2.6 mi');
+  });
 }

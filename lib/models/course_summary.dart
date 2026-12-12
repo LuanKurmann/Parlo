@@ -1,3 +1,5 @@
+import 'geo_point.dart';
+
 /// Ein Eintrag der Platzliste: nur das, was für Suche und Anzeige nötig
 /// ist. Löcher und Formen kommen erst später aus OSM (Schritt 9a-3).
 class CourseSummary {
@@ -30,6 +32,8 @@ class CourseSummary {
   final double latitude;
   final double longitude;
 
+  GeoPoint get location => GeoPoint(latitude, longitude);
+
   /// OSM-Flächen des Platzes, z. B. ["way/164019638"]. Mehrere, wenn eine
   /// Anlage aus mehreren Plätzen besteht (18 Loch + Kurzplatz).
   final List<String> osmIds;
@@ -56,6 +60,16 @@ const _accents = {
 /// Kleinbuchstaben ohne Akzente, damit die Suche tolerant ist.
 String normalizeForSearch(String text) =>
     text.toLowerCase().split('').map((c) => _accents[c] ?? c).join();
+
+/// Plätze nach Entfernung zu [from] sortiert, nächster zuerst.
+List<CourseSummary> sortByDistance(
+  List<CourseSummary> courses,
+  GeoPoint from,
+) => [...courses]
+  ..sort(
+    (a, b) =>
+        a.location.distanceTo(from).compareTo(b.location.distanceTo(from)),
+  );
 
 /// Sucht in [courses]. Leerer Suchbegriff: alle Plätze.
 List<CourseSummary> searchCourses(List<CourseSummary> courses, String query) =>

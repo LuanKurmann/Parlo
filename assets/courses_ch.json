@@ -417,15 +417,6 @@
    ]
   },
   {
-   "name": "Golf Driving Range Pieterlen",
-   "place": "Pieterlen",
-   "lat": 47.17209,
-   "lon": 7.32677,
-   "osm": [
-    "relation/4461352"
-   ]
-  },
-  {
    "name": "Golf Emmental",
    "place": "Oberburg",
    "lat": 47.02519,

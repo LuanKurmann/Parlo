@@ -37,7 +37,7 @@ out body;
 
 /// Namen, die in OSM als Golfplatz eingetragen sind, aber keiner sind.
 final _notGolf = RegExp(
-  r'footgolf|minigolf|swingolf|^driving range$',
+  r'footgolf|minigolf|swingolf|driving range',
   caseSensitive: false,
 );
 

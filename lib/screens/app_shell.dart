@@ -9,11 +9,13 @@ import '../data/round_repository.dart';
 import '../data/settings_repository.dart';
 import '../models/course.dart';
 import '../models/course_summary.dart';
+import '../models/geo_point.dart';
 import '../models/profile.dart';
 import '../models/progress.dart';
 import '../models/round.dart';
 import '../models/round_start.dart';
 import '../models/settings.dart';
+import '../services/location_service.dart';
 import '../theme/app_colors.dart';
 import 'course_detail_screen.dart';
 import 'courses_screen.dart';
@@ -41,6 +43,7 @@ class AppShell extends StatefulWidget {
     required this.profileRepository,
     required this.settingsRepository,
     required this.courseRepository,
+    this.locationService,
     this.catalog,
     this.today,
   });
@@ -56,6 +59,9 @@ class AppShell extends StatefulWidget {
 
   /// Plätze aus OpenStreetMap, einmal geladen und gespeichert.
   final CourseRepository courseRepository;
+
+  /// Standort. null = echtes GPS.
+  final LocationService? locationService;
 
   /// Liste der Schweizer Golfplätze. null = die mitgelieferte Datei.
   final CourseCatalog? catalog;
@@ -91,6 +97,13 @@ class _AppShellState extends State<AppShell> {
   /// Alle Plätze für den Tab "Plätze".
   List<CourseSummary> _courses = [];
 
+  late final LocationService _location =
+      widget.locationService ?? GeolocatorLocationService();
+  LocationAccess? _locationAccess;
+
+  /// Letzte bekannte Position (für "Plätze in der Nähe").
+  GeoPoint? _position;
+
   DateTime get _now => widget.today ?? DateTime.now();
 
   RoundRepository get _repo => widget.repository;
@@ -120,6 +133,30 @@ class _AppShellState extends State<AppShell> {
       _pausedHole = paused?.holeIndex ?? 0;
       _loading = false;
     });
+    await _checkLocation();
+  }
+
+  /// Nur nachsehen, ob der Standort erlaubt ist (kein Dialog). Wenn ja,
+  /// gleich die Position holen.
+  Future<void> _checkLocation() async {
+    final access = await _location.checkAccess();
+    if (!mounted) return;
+    setState(() => _locationAccess = access);
+    if (access == LocationAccess.granted) await _updatePosition();
+  }
+
+  /// "Standort freigeben": zeigt den System-Dialog.
+  Future<void> _requestLocation() async {
+    final access = await _location.requestAccess();
+    if (!mounted) return;
+    setState(() => _locationAccess = access);
+    if (access == LocationAccess.granted) await _updatePosition();
+  }
+
+  Future<void> _updatePosition() async {
+    final position = await _location.currentPosition();
+    if (!mounted || position == null) return;
+    setState(() => _position = position);
   }
 
   void _finishOnboarding(Profile profile) {
@@ -127,7 +164,14 @@ class _AppShellState extends State<AppShell> {
     unawaited(widget.profileRepository.save(profile));
   }
 
-  void _selectTab(int index) => setState(() => _tab = index);
+  void _selectTab(int index) {
+    setState(() => _tab = index);
+    // Beim Öffnen von "Plätze" die Position auffrischen (man könnte
+    // inzwischen woanders sein).
+    if (index == _coursesTab && _locationAccess == LocationAccess.granted) {
+      unawaited(_updatePosition());
+    }
+  }
 
   /// "Neue Runde" auf Home: Wieder auf dem letzten Platz oder einen
   /// anderen wählen. Wurde noch nie auf einem echten Platz gespielt, geht
@@ -384,7 +428,15 @@ class _AppShellState extends State<AppShell> {
             onOpenRounds: _openRounds,
             onOpenRound: _openRoundDetail,
           ),
-          CoursesScreen(courses: _courses, onOpenCourse: _openCourse),
+          CoursesScreen(
+            courses: _courses,
+            onOpenCourse: _openCourse,
+            position: _position,
+            locationAccess: _locationAccess,
+            onRequestLocation: _requestLocation,
+            onOpenLocationSettings: _location.openSettings,
+            distanceUnit: _settings.distanceUnit,
+          ),
           StatsScreen(rounds: _rounds, today: _now),
           ProfileScreen(
             profile: _profile!,

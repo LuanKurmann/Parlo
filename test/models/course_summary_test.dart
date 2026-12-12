@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/models/course_summary.dart';
+import 'package:parlo/models/geo_point.dart';
 
 void main() {
   const moossee = CourseSummary(
@@ -36,5 +37,12 @@ void main() {
 
   test('leere Suche zeigt alle Plätze', () {
     expect(searchCourses(all, '  '), all);
+  });
+
+  test('nach Entfernung sortieren', () {
+    const bern = GeoPoint(46.95, 7.45);
+    expect(sortByDistance(all, bern), [moossee, dolder]);
+    const zuerich = GeoPoint(47.37, 8.54);
+    expect(sortByDistance(all, zuerich), [dolder, moossee]);
   });
 }

@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Standort für Plätze in der Nähe und Distanz zum Grün.
+         FINE = GPS-genau, COARSE = ungefähr (Android verlangt beide). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <application
         android:label="parlo"
         android:name="${applicationName}"

@@ -11,6 +11,7 @@ dependencies:
   drift_flutter: ^0.3.1
   flutter:
     sdk: flutter
+  geolocator: ^14.2.0
   http: ^1.7.0
 
 dev_dependencies:

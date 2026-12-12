@@ -80,3 +80,16 @@ String formatDistance(int meters, DistanceUnit unit) => switch (unit) {
   DistanceUnit.meters => '$meters m',
   DistanceUnit.yards => '${(meters / _metersPerYard).round()} yd',
 };
+
+/// Weite Entfernung, z. B. zu einem Golfplatz: "4.2 km", "23 km" oder in
+/// Meilen ("2.6 mi"), wenn Yards eingestellt sind.
+String formatTravelDistance(double meters, DistanceUnit unit) {
+  final (value, label) = switch (unit) {
+    DistanceUnit.meters => (meters / 1000, 'km'),
+    DistanceUnit.yards => (meters / 1609.344, 'mi'),
+  };
+  // Unter 10 eine Nachkommastelle, darüber ganze Zahlen.
+  return value < 10
+      ? '${value.toStringAsFixed(1)} $label'
+      : '${value.round()} $label';
+}

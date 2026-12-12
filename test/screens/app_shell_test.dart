@@ -14,15 +14,20 @@ import 'package:parlo/data/profile_repository.dart';
 import 'package:parlo/data/round_repository.dart';
 import 'package:parlo/data/settings_repository.dart';
 import 'package:parlo/models/course_summary.dart';
+import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/profile.dart';
 import 'package:parlo/screens/app_shell.dart';
+import 'package:parlo/services/location_service.dart';
 import 'package:parlo/theme/app_theme.dart';
+
+import '../fakes/fake_location_service.dart';
 
 void main() {
   late AppDatabase db;
   late RoundRepository repository;
   late ProfileRepository profiles;
   late SettingsRepository settings;
+  late FakeLocationService location;
 
   // Jeder Test bekommt eine eigene, leere Datenbank im Arbeitsspeicher.
   // Das Onboarding gilt als erledigt (leeres Profil), damit die Tests
@@ -32,6 +37,8 @@ void main() {
     repository = RoundRepository(db);
     profiles = ProfileRepository(db);
     settings = SettingsRepository(db);
+    // Standort in Bern, aber noch nicht freigegeben.
+    location = FakeLocationService(position: const GeoPoint(46.95, 7.45));
     addTearDown(db.close);
     await profiles.save(const Profile());
   });
@@ -45,6 +52,7 @@ void main() {
           profileRepository: profiles,
           settingsRepository: settings,
           catalog: _TestCatalog(),
+          locationService: location,
           courseRepository: CourseRepository(
             db,
             overpass: OverpassClient(
@@ -368,6 +376,21 @@ void main() {
     await tester.tap(find.text('Runde fortsetzen  →'));
     await tester.pumpAndSettle();
     expect(find.text('Par 4 · 351 yd'), findsOneWidget); // 321 / 0.9144
+  });
+
+  testWidgets('Standort freigeben zeigt die Entfernung', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Plätze'));
+    await tester.pump();
+
+    expect(find.text('Standort freigeben'), findsOneWidget);
+    await tester.tap(find.text('Standort freigeben'));
+    await tester.pumpAndSettle();
+
+    expect(location.requests, 1);
+    expect(location.access, LocationAccess.granted);
+    expect(find.text('Standort freigeben'), findsNothing);
+    expect(find.text('7.8 km'), findsOneWidget); // Bern – Moossee
   });
 
   testWidgets('Platz öffnen lädt die Details aus OSM', (tester) async {

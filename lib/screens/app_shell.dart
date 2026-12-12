@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/demo_course.dart';
+import '../data/profile_repository.dart';
 import '../data/round_repository.dart';
+import '../models/profile.dart';
 import '../models/progress.dart';
 import '../models/round.dart';
 import '../theme/app_colors.dart';
 import 'home_screen.dart';
+import 'onboarding_screen.dart';
 import 'placeholder_screen.dart';
 import 'profile_screen.dart';
 import 'round_detail_screen.dart';
@@ -23,10 +26,18 @@ import 'summary_screen.dart';
 /// "State nach oben heben" (lifting state up): Der gemeinsame Zustand wohnt
 /// beim nächsten gemeinsamen Eltern-Widget und wird nach unten weitergegeben.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.repository, this.today});
+  const AppShell({
+    super.key,
+    required this.repository,
+    required this.profileRepository,
+    this.today,
+  });
 
   /// Speichert und lädt Runden (Datenbank).
   final RoundRepository repository;
+
+  /// Speichert und lädt Name und Handicap.
+  final ProfileRepository profileRepository;
 
   /// Nur für Tests: festes "heute" statt der aktuellen Zeit.
   final DateTime? today;
@@ -36,9 +47,9 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  static const _home = 0, _stats = 2, _profile = 3;
+  static const _homeTab = 0, _statsTab = 2, _profileTab = 3;
 
-  int _tab = _home;
+  int _tab = _homeTab;
 
   /// true, bis die Runden aus der Datenbank geladen sind.
   bool _loading = true;
@@ -50,6 +61,9 @@ class _AppShellState extends State<AppShell> {
   /// Pausierte Runde und auf welchem Loch sie steht (null = keine).
   Round? _pausedRound;
   int _pausedHole = 0;
+
+  /// Name und Handicap; null, solange das Onboarding nicht fertig ist.
+  Profile? _profile;
 
   DateTime get _now => widget.today ?? DateTime.now();
 
@@ -67,13 +81,20 @@ class _AppShellState extends State<AppShell> {
   Future<void> _load() async {
     final rounds = await _repo.loadFinishedRounds();
     final paused = await _repo.loadPausedRound();
+    final profile = await widget.profileRepository.load();
     if (!mounted) return;
     setState(() {
+      _profile = profile;
       _rounds = rounds;
       _pausedRound = paused?.round;
       _pausedHole = paused?.holeIndex ?? 0;
       _loading = false;
     });
+  }
+
+  void _finishOnboarding(Profile profile) {
+    setState(() => _profile = profile);
+    unawaited(widget.profileRepository.save(profile));
   }
 
   void _selectTab(int index) => setState(() => _tab = index);
@@ -199,6 +220,9 @@ class _AppShellState extends State<AppShell> {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    if (_profile == null) {
+      return OnboardingScreen(onDone: _finishOnboarding);
+    }
 
     return Scaffold(
       // Inhalt läuft hinter der schwebenden Tab-Leiste weiter.
@@ -210,19 +234,24 @@ class _AppShellState extends State<AppShell> {
         children: [
           HomeScreen(
             today: _now,
+            name: _profile!.name,
             pausedRound: _pausedRound,
             pausedHole: _pausedHole,
             lastRound: _rounds.firstOrNull,
             onStartRound: _startNewRound,
             onResumeRound: _resumeRound,
-            onOpenStats: () => _selectTab(_stats),
-            onOpenBadges: () => _selectTab(_profile),
+            onOpenStats: () => _selectTab(_statsTab),
+            onOpenBadges: () => _selectTab(_profileTab),
             onOpenRounds: _openRounds,
             onOpenRound: _openRoundDetail,
           ),
           const PlaceholderScreen(title: 'Plätze'),
           StatsScreen(rounds: _rounds, today: _now),
-          ProfileScreen(rounds: _rounds, onOpenRounds: _openRounds),
+          ProfileScreen(
+            profile: _profile!,
+            rounds: _rounds,
+            onOpenRounds: _openRounds,
+          ),
         ],
       ),
       bottomNavigationBar: _TabBar(selected: _tab, onSelect: _selectTab),

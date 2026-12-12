@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:parlo/data/database.dart';
+import 'package:parlo/data/profile_repository.dart';
 import 'package:parlo/data/round_repository.dart';
+import 'package:parlo/models/profile.dart';
 import 'package:parlo/main.dart';
 
 /// Integrationstest: läuft in der echten App auf einem Simulator oder Gerät,
@@ -20,9 +22,14 @@ void main() {
   ) async {
     final db = AppDatabase(); // echte Datei auf dem Gerät
     final repository = RoundRepository(db);
-    await repository.clearPausedRound(); // bekannter Ausgangszustand
+    final profiles = ProfileRepository(db);
+    // Bekannter Ausgangszustand: keine pausierte Runde, Onboarding erledigt.
+    await repository.clearPausedRound();
+    await profiles.save(const Profile());
 
-    await tester.pumpWidget(ParloApp(repository: repository));
+    await tester.pumpWidget(
+      ParloApp(repository: repository, profileRepository: profiles),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Runde starten  →'));

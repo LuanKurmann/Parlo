@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/profile.dart';
 import '../models/progress.dart';
 import '../models/round.dart';
 import '../theme/app_colors.dart';
@@ -10,10 +11,12 @@ import '../widgets/badge_medal.dart';
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({
     super.key,
+    required this.profile,
     required this.rounds,
     required this.onOpenRounds,
   });
 
+  final Profile profile;
   final List<Round> rounds;
   final VoidCallback onOpenRounds;
 
@@ -26,7 +29,20 @@ class ProfileScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
         children: [
-          Text('Profil', style: Theme.of(context).textTheme.headlineMedium),
+          Text(
+            profile.name.isEmpty ? 'Profil' : profile.name,
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${profile.handicapText} · ${rounds.length} '
+            '${rounds.length == 1 ? 'Runde' : 'Runden'}',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textMuted,
+            ),
+          ),
           const SizedBox(height: 14),
           _LevelCard(progress: progress),
           const SizedBox(height: 12),

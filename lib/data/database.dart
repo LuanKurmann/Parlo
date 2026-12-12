@@ -56,7 +56,18 @@ class Penalties extends Table {
   IntColumn get position => integer()();
 }
 
-@DriftDatabase(tables: [Rounds, Holes, Penalties])
+/// Name und Handicap. Hat höchstens eine Zeile; fehlt sie, wurde das
+/// Onboarding noch nicht abgeschlossen.
+@DataClassName('ProfileRow')
+class Profiles extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+
+  /// null = noch kein Handicap.
+  RealColumn get handicap => real().nullable()();
+}
+
+@DriftDatabase(tables: [Rounds, Holes, Penalties, Profiles])
 class AppDatabase extends _$AppDatabase {
   /// [executor] ist austauschbar: In der App eine Datei auf dem Gerät,
   /// in Tests eine Datenbank nur im Arbeitsspeicher.
@@ -65,11 +76,23 @@ class AppDatabase extends _$AppDatabase {
 
   /// Version des Tabellen-Aufbaus. Ändern sich Tabellen später, wird sie
   /// erhöht und eine "Migration" beschrieben, die alte Daten umbaut.
+  ///
+  /// Version 1: Runden, Löcher, Strafschläge.
+  /// Version 2: dazu die Tabelle Profiles (Name, Handicap).
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    // Neue Installation: alle Tabellen anlegen.
+    onCreate: (m) => m.createAll(),
+    // Update einer bestehenden Datenbank von Version [from] auf [to].
+    // Jede Stufe einzeln, damit auch ein Sprung von 1 auf 5 klappt.
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(profiles);
+      }
+    },
     beforeOpen: (details) async {
       // SQLite prüft Verweise (und löscht per cascade) nur, wenn man es
       // ausdrücklich einschaltet.

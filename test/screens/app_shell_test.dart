@@ -2,25 +2,37 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/database.dart';
+import 'package:parlo/data/profile_repository.dart';
 import 'package:parlo/data/round_repository.dart';
+import 'package:parlo/models/profile.dart';
 import 'package:parlo/screens/app_shell.dart';
 import 'package:parlo/theme/app_theme.dart';
 
 void main() {
+  late AppDatabase db;
   late RoundRepository repository;
+  late ProfileRepository profiles;
 
   // Jeder Test bekommt eine eigene, leere Datenbank im Arbeitsspeicher.
-  setUp(() {
-    final db = AppDatabase(NativeDatabase.memory());
+  // Das Onboarding gilt als erledigt (leeres Profil), damit die Tests
+  // direkt auf Home starten. Die Onboarding-Tests löschen es wieder.
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
     repository = RoundRepository(db);
+    profiles = ProfileRepository(db);
     addTearDown(db.close);
+    await profiles.save(const Profile());
   });
 
   Future<void> pumpApp(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
-        home: AppShell(repository: repository, today: DateTime(2026, 12, 12)),
+        home: AppShell(
+          repository: repository,
+          profileRepository: profiles,
+          today: DateTime(2026, 12, 12),
+        ),
       ),
     );
     // Warten, bis die Runden aus der Datenbank geladen sind.
@@ -298,5 +310,99 @@ void main() {
     await tester.tap(find.text('Statistik').last);
     await tester.pump();
     expect(find.text('100 %'), findsOneWidget);
+  });
+
+  group('Onboarding', () {
+    // Wie eine frische Installation: kein Profil gespeichert.
+    setUp(() => db.delete(db.profiles).go());
+
+    testWidgets('erster Start zeigt das Onboarding', (tester) async {
+      await pumpApp(tester);
+
+      expect(find.text('Hoi, ich bin Pfiff!'), findsOneWidget);
+      expect(find.text('Hoi.'), findsNothing);
+    });
+
+    testWidgets('Name und Handicap landen auf Home und im Profil', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+
+      await tester.tap(find.text('Los gehts'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Luan');
+      // 36.0 -> 35.8
+      await tester.tap(find.bySemanticsLabel('Handicap weniger'));
+      await tester.tap(find.bySemanticsLabel('Handicap weniger'));
+      await tester.pump();
+      expect(find.text('35.8'), findsOneWidget);
+
+      await tester.tap(find.text('Weiter'));
+      await tester.pumpAndSettle();
+      expect(find.text('So läufts'), findsOneWidget);
+      await tester.tap(find.text('Zur App'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hoi Luan.'), findsOneWidget);
+      await tester.tap(find.text('Profil'));
+      await tester.pump();
+      expect(find.text('Luan'), findsOneWidget);
+      expect(find.text('Handicap 35.8 · 0 Runden'), findsOneWidget);
+
+      // Gespeichert: nach einem Neustart kein Onboarding mehr.
+      await restartApp(tester);
+      expect(find.text('Hoi Luan.'), findsOneWidget);
+    });
+
+    testWidgets('ohne Name und ohne Handicap', (tester) async {
+      await pumpApp(tester);
+
+      await tester.tap(find.text('Los gehts'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Noch kein Handicap'));
+      await tester.pump();
+      expect(find.bySemanticsLabel('Handicap mehr'), findsNothing);
+      await tester.tap(find.text('Weiter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zur App'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hoi.'), findsOneWidget);
+      expect((await profiles.load())!.handicap, isNull);
+    });
+
+    testWidgets('Zurück-Geste geht eine Seite zurück', (tester) async {
+      await pumpApp(tester);
+
+      await tester.tap(find.text('Los gehts'));
+      await tester.pumpAndSettle();
+      expect(find.text('Weiter'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Los gehts'), findsOneWidget);
+    });
+
+    testWidgets('gedrückt halten zählt weiter', (tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.text('Los gehts'));
+      await tester.pumpAndSettle();
+
+      // Finger auflegen, 2 Sekunden halten, loslassen.
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel('Handicap mehr')),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await gesture.up();
+      await tester.pump();
+
+      // Nach 0.5 s beginnt das Wiederholen alle 80 ms, erst in 0.1er-,
+      // dann in 1er-Schritten: deutlich mehr als nur ein paar Zehntel.
+      final shown = double.parse(
+        tester.widget<Text>(find.textContaining(RegExp(r'^\d+\.\d$'))).data!,
+      );
+      expect(shown, greaterThan(40));
+      expect(shown, lessThanOrEqualTo(54));
+    });
   });
 }

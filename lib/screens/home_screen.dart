@@ -16,6 +16,7 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
     required this.today,
+    this.name = '',
     required this.pausedRound,
     required this.pausedHole,
     required this.lastRound,
@@ -28,6 +29,9 @@ class HomeScreen extends StatelessWidget {
   });
 
   final DateTime today;
+
+  /// Vorname für die Begrüssung; leer = nur "Hoi.".
+  final String name;
 
   /// Pausierte Runde (null = keine) und ihr aktuelles Loch (ab 0).
   final Round? pausedRound;
@@ -74,7 +78,7 @@ class HomeScreen extends StatelessWidget {
         children: [
           Text(formatDateLong(today).toUpperCase(), style: AppTheme.overline),
           const SizedBox(height: 6),
-          Text('Hoi.', style: text.headlineLarge),
+          Text(name.isEmpty ? 'Hoi.' : 'Hoi $name.', style: text.headlineLarge),
           const SizedBox(height: 14),
           _HeroCard(
             message: message,

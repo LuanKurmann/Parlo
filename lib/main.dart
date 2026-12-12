@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'data/database.dart';
+import 'data/profile_repository.dart';
 import 'data/round_repository.dart';
 import 'screens/app_shell.dart';
 import 'theme/app_theme.dart';
@@ -8,14 +9,24 @@ import 'theme/app_theme.dart';
 void main() {
   // Die Datenbank wird genau einmal beim Start erzeugt und dann
   // weitergereicht. Die Datei liegt im privaten Speicher der App.
-  final repository = RoundRepository(AppDatabase());
-  runApp(ParloApp(repository: repository));
+  final db = AppDatabase();
+  runApp(
+    ParloApp(
+      repository: RoundRepository(db),
+      profileRepository: ProfileRepository(db),
+    ),
+  );
 }
 
 class ParloApp extends StatelessWidget {
-  const ParloApp({super.key, required this.repository});
+  const ParloApp({
+    super.key,
+    required this.repository,
+    required this.profileRepository,
+  });
 
   final RoundRepository repository;
+  final ProfileRepository profileRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +34,10 @@ class ParloApp extends StatelessWidget {
       title: 'Parlo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: AppShell(repository: repository),
+      home: AppShell(
+        repository: repository,
+        profileRepository: profileRepository,
+      ),
     );
   }
 }

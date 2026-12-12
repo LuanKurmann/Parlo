@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/demo_course.dart';
+import 'package:parlo/models/profile.dart';
 import 'package:parlo/models/round.dart';
 import 'package:parlo/screens/profile_screen.dart';
 import 'package:parlo/theme/app_theme.dart';
@@ -9,12 +10,14 @@ void main() {
   Future<void> pumpProfile(
     WidgetTester tester,
     List<Round> rounds, {
+    Profile profile = const Profile(),
     VoidCallback? onOpenRounds,
   }) => tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light,
       home: Scaffold(
         body: ProfileScreen(
+          profile: profile,
           rounds: rounds,
           onOpenRounds: onOpenRounds ?? () {},
         ),
@@ -72,5 +75,23 @@ void main() {
 
     await tester.tap(find.text('Meine Runden'));
     expect(opened, isTrue);
+  });
+
+  testWidgets('Kopf zeigt Name und Handicap', (tester) async {
+    await pumpProfile(tester, [
+      DemoCourse.newRound(),
+    ], profile: const Profile(name: 'Luan', handicap: 27.4));
+
+    expect(find.text('Luan'), findsOneWidget);
+    expect(find.text('Handicap 27.4 · 1 Runde'), findsOneWidget);
+  });
+
+  testWidgets('ohne Name: "Profil", ohne Handicap: "Kein Handicap"', (
+    tester,
+  ) async {
+    await pumpProfile(tester, []);
+
+    expect(find.text('Profil'), findsOneWidget);
+    expect(find.text('Kein Handicap · 0 Runden'), findsOneWidget);
   });
 }

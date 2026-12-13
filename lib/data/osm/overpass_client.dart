@@ -28,6 +28,7 @@ class OverpassClient {
     this.servers = defaultServers,
     this.attempts = 3,
     this.firstDelay = const Duration(seconds: 5),
+    this.requestTimeout = const Duration(seconds: 100),
     Future<void> Function(Duration)? wait,
   }) : _client = client ?? http.Client(),
        _wait = wait ?? Future<void>.delayed;
@@ -51,6 +52,10 @@ class OverpassClient {
   final List<String> servers;
   final int attempts;
   final Duration firstDelay;
+
+  /// So lange warten wir auf eine Antwort. Etwas länger als das Limit in
+  /// der Abfrage (`[timeout:90]`), damit der Server zuerst aufgibt.
+  final Duration requestTimeout;
 
   /// Austauschbar, damit Tests nicht wirklich warten müssen.
   final Future<void> Function(Duration) _wait;
@@ -106,7 +111,7 @@ class OverpassClient {
             // Als Formular senden: data=<Abfrage>
             body: {'data': query},
           )
-          .timeout(const Duration(seconds: 100));
+          .timeout(requestTimeout);
       final body = utf8.decode(response.bodyBytes, allowMalformed: true);
       if (response.statusCode != 200 || !body.trimLeft().startsWith('{')) {
         return failed;
@@ -138,13 +143,16 @@ class OverpassClient {
 /// knapp ausserhalb (Wald, Bäche, Gebäude am Rand).
 ///
 /// [osmIds] wie "way/164019638" oder "relation/11544398".
-String courseDetailsQuery(List<String> osmIds) {
+///
+/// [serverSeconds]: so lange darf der Server rechnen. Die App bleibt beim
+/// Standard; das Werkzeug für die mitgelieferten Daten darf länger.
+String courseDetailsQuery(List<String> osmIds, {int serverSeconds = 90}) {
   final ids = osmIds.map((id) {
     final [type, number] = id.split('/');
     return '$type($number);';
   }).join();
   return '''
-[out:json][timeout:90];
+[out:json][timeout:$serverSeconds];
 ($ids)->.c;
 .c out geom;
 .c map_to_area->.a;

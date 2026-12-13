@@ -44,12 +44,16 @@ Parlo ist eine Golf-Tracking-App für eine Person (kein Mehrspieler, vorerst kei
 - `flutter pub get`: Abhängigkeiten aus `pubspec.yaml` installieren
 - `dart run build_runner build`: Code neu erzeugen (z. B. `lib/data/database.g.dart`), nötig nach jeder Änderung an den Drift-Tabellen. Erzeugte `.g.dart`-Dateien werden mit committet.
 - `dart run tool/build_legal_site.dart`: Webseiten Datenschutz/Impressum in `site/` neu erzeugen
+- `dart run tool/fetch_course_details.dart` (`--all` für alle neu): Details aller Plätze nach `assets/course_details/` (dauert, schont den Server)
 - `dart run tool/fetch_swiss_courses.dart`: Liste der Schweizer Plätze aus OSM neu erzeugen (`assets/courses_ch.json`, wird mit der App ausgeliefert)
+- `flutter test tool/marketing/render_icon_test.dart`, dann `dart run flutter_launcher_icons`: App-Icon (Pfiff) neu zeichnen nach `branding/icon/` und alle Icon-Grössen für iOS/Android erzeugen. Danach `ios/Runner.xcodeproj/project.pbxproj` zurücksetzen (`git checkout`), das Tool verbiegt dort fälschlich `ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS`.
+- Store-Bilder: `tool/marketing/take_screenshots.sh` (echte Screenshots auf dem eigenen Simulator „Parlo Store“, iPhone 17 Pro Max 1320×2868, nach `branding/screenshots/raw/`), dann `flutter test tool/marketing/render_store_test.dart` (Rahmen und Überschriften nach `branding/store/`), dann `tool/marketing/export_store.sh` (JPEG ohne Alpha nach `branding/store/upload/`). Der Aufnahme-Test `integration_test/store_screenshots_test.dart` läuft nur mit `--dart-define=STORE_SCREENSHOTS=true`, löscht die App-Daten und nutzt ein eigenes GPS (`ParloApp.locationService`), damit iOS nie nach der Erlaubnis fragt. Nie auf dem Alltags-Simulator laufen lassen.
+- Vorschauvideo (App Store): `tool/marketing/record_video.sh` (spielt `integration_test/store_video_test.dart` mit Animationen auf „Parlo Store“ und nimmt pro Szene einen Clip auf, nach `branding/video/raw/`), dann `flutter test tool/marketing/render_video_captions_test.dart` (Textbänder), dann `tool/marketing/build_video.sh` (Schnitt, Musik aus `tool/marketing/make_music.py`, nach `branding/store/upload/appstore/preview.mp4`, 886×1920, 30 fps). Szenen und Längen stehen in `build_video.sh`, Texte im Caption-Test. Seeding der Demo-Daten für Bilder und Video: `integration_test/store_demo.dart`.
 - `flutter test integration_test`: Integrationstests auf Simulator/Gerät. **Achtung:** deinstalliert die App und löscht ihre Daten, vorher nachfragen.
 
 ## Speichern
 
-Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaVersion` 11). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`, `CourseRepository`, `ClubRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/` und melden Änderungen per Callback an `AppShell`, das speichert.
+Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaVersion` 12). Nur die Repositories (`RoundRepository`, `ProfileRepository`, `SettingsRepository`, `CourseRepository`, `ClubRepository`) greifen auf die Datenbank zu; Bildschirme arbeiten mit den Modellen in `lib/models/` und melden Änderungen per Callback an `AppShell`, das speichert.
 
 - Bei Tabellenänderungen `schemaVersion` erhöhen, eine Migration schreiben und einen Migrationstest mit dem alten SQL-Schema (`PRAGMA user_version = N`) ergänzen.
 - `createTable` legt eine Tabelle immer nach dem *heutigen* Bauplan an. Ein späteres `addColumn` auf dieselbe Tabelle nur ausführen, wenn sie vorher schon existierte (sonst „duplicate column“).
@@ -59,7 +63,7 @@ Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaV
 
 ## Platzdaten und Karte
 
-- Platzliste: gebündelt in `assets/courses_ch.json` (`CourseCatalog`). Details eines Platzes kommen beim Öffnen live von der Overpass API (`lib/data/osm/`) und werden in der Tabelle `courses` als JSON zwischengespeichert (offline nutzbar).
+- Platzliste: gebündelt in `assets/courses_ch.json` (`CourseCatalog`). Details aller Plätze ebenfalls gebündelt, gzip-gepackt in `assets/course_details/` (`BundledCourses`, erzeugt mit `dart run tool/fetch_course_details.dart`). Reihenfolge beim Öffnen: Datenbank (ergänzt/neu geladen), dann mitgeliefert, erst dann Overpass API (`lib/data/osm/`). In der Tabelle `courses` landet ein Platz erst, wenn er ergänzt oder neu geladen wird.
 - „Platzdaten neu laden“ (`CourseRepository.reload`) holt den Platz neu aus OSM und behält eigene Ergänzungen (`CourseDetails.keepingEditsFrom`): OSM-Par gilt, sonst das eigene; eigene Längen und in OSM fehlende Löcher bleiben.
 - Eigene Plätze (`CourseLayout.own`, z. B. ein 6-Loch-Kurzplatz, der in OSM fehlt): 1–18 Löcher (`holeCount`), liegen im selben JSON wie die OSM-Daten und bleiben beim Neu-Laden. Abschlag und Grün setzt man im Platz-Editor (`hole_placement_screen.dart`, Karte mit Norden oben, `HoleProjection.northUp`); daraus wird die Spiellinie [Abschlag, Grün].
 - Testdaten: `test/fixtures/moossee_overpass.json` (Golfpark Moossee, unser Testplatz).

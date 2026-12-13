@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'data/bundled_courses.dart';
 import 'data/club_repository.dart';
 import 'data/course_repository.dart';
 import 'data/database.dart';
@@ -8,6 +9,7 @@ import 'data/round_repository.dart';
 import 'data/settings_repository.dart';
 import 'legal/licenses.dart';
 import 'screens/app_shell.dart';
+import 'services/location_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_motion.dart';
 
@@ -21,7 +23,7 @@ void main() {
       repository: RoundRepository(db),
       profileRepository: ProfileRepository(db),
       settingsRepository: SettingsRepository(db),
-      courseRepository: CourseRepository(db),
+      courseRepository: CourseRepository(db, bundled: BundledCourses().load),
       clubRepository: ClubRepository(db),
       deleteAllData: db.deleteEverything,
     ),
@@ -39,9 +41,14 @@ class ParloApp extends StatefulWidget {
     required this.courseRepository,
     required this.clubRepository,
     this.deleteAllData,
+    this.locationService,
   });
 
   final RoundRepository repository;
+
+  /// Standort. null = echtes GPS. Die Aufnahmen für den App Store
+  /// (integration_test/store_screenshots_test.dart) setzen Positionen selbst.
+  final LocationService? locationService;
 
   /// "Alle Daten löschen", wird an AppShell weitergereicht.
   final Future<void> Function()? deleteAllData;
@@ -74,6 +81,7 @@ class _ParloAppState extends State<ParloApp> {
         courseRepository: widget.courseRepository,
         clubRepository: widget.clubRepository,
         deleteAllData: widget.deleteAllData,
+        locationService: widget.locationService,
         onAnimationsChanged: (on) {
           if (on != _animations) setState(() => _animations = on);
         },

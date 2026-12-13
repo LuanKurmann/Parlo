@@ -165,4 +165,66 @@ void main() {
     final courses = CourseRepository(old);
     expect(await courses.loadSaved(ids), isNull);
   });
+
+  group('mitgelieferte Plätze', () {
+    const bundledCourse = CourseDetails(
+      name: 'Golfpark Moossee',
+      features: [],
+      layouts: [
+        CourseLayout(
+          name: '18 Loch',
+          boundary: [],
+          holes: [CourseHole(number: 1, par: 4)],
+        ),
+      ],
+    );
+    late List<List<String>> asked;
+
+    CourseRepository withBundle() {
+      asked = [];
+      return CourseRepository(
+        db,
+        overpass: OverpassClient(
+          client: MockClient((_) async {
+            requests++;
+            return http.Response.bytes(utf8.encode(fixture), 200);
+          }),
+          wait: (_) async {},
+        ),
+        bundled: (osmIds) async {
+          asked.add(osmIds);
+          return osmIds == ids ? bundledCourse : null;
+        },
+      );
+    }
+
+    test('öffnet ohne Internet und ohne zu speichern', () async {
+      final repo = withBundle();
+      final course = await repo.details(name: 'Golfpark Moossee', osmIds: ids);
+      expect(course.layouts.single.hole(1)!.par, 4);
+      expect(requests, 0);
+      expect(await repo.loadSaved(ids), isNull);
+    });
+
+    test('Gespeichertes (z. B. ergänzt) geht vor', () async {
+      final repo = withBundle();
+      await repo.save(
+        ids,
+        const CourseDetails(
+          name: 'Golfpark Moossee',
+          layouts: [],
+          features: [],
+        ),
+      );
+      final course = await repo.details(name: 'Golfpark Moossee', osmIds: ids);
+      expect(course.layouts, isEmpty);
+      expect(asked, isEmpty);
+    });
+
+    test('nicht mitgeliefert: aus OSM', () async {
+      final repo = withBundle();
+      await repo.details(name: 'Anderer Platz', osmIds: const ['way/1']);
+      expect(requests, 1);
+    });
+  });
 }

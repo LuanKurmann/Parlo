@@ -3,21 +3,29 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../models/course.dart';
+import 'bundled_courses.dart' show BundledCourses;
 import 'database.dart';
 import 'osm/course_parser.dart';
 import 'osm/overpass_client.dart';
 
 /// Speichert und lädt Plätze aus OpenStreetMap.
 ///
-/// [details] holt einen Platz aus der Datenbank. Ist er dort noch nicht,
-/// wird er einmal aus OSM geladen und gespeichert. Danach geht alles
-/// offline, auch auf dem Golfplatz ohne Empfang.
+/// [details] sucht einen Platz der Reihe nach:
+/// 1. in der Datenbank (schon geöffnet oder ergänzt),
+/// 2. in den mitgelieferten Daten ([bundled]), ohne Internet,
+/// 3. erst dann bei OSM (Platz ist neuer als die App-Version).
 class CourseRepository {
-  CourseRepository(this._db, {OverpassClient? overpass})
+  // `this._bundled`: privates Feld, aber von aussen heisst der Parameter
+  // einfach `bundled` (neuere Dart-Versionen erlauben das).
+  CourseRepository(this._db, {OverpassClient? overpass, this._bundled})
     : _overpass = overpass ?? OverpassClient();
 
   final AppDatabase _db;
   final OverpassClient _overpass;
+
+  /// Mitgelieferte Details (in der App: [BundledCourses.load]).
+  /// null = keine (z. B. in Tests).
+  final Future<CourseDetails?> Function(List<String> osmIds)? _bundled;
 
   /// Schlüssel einer Anlage in der Datenbank.
   static String keyFor(List<String> osmIds) => osmIds.join(',');
@@ -39,6 +47,10 @@ class CourseRepository {
   }) async {
     final saved = await loadSaved(osmIds);
     if (saved != null) return saved;
+    // Mitgeliefert: nicht speichern. Erst eigene Ergänzungen landen in
+    // der Datenbank; bis dahin liefert die nächste App-Version frischere
+    // Daten.
+    if (await _bundled?.call(osmIds) case final bundled?) return bundled;
 
     final course = await _fetch(name: name, osmIds: osmIds);
     await save(osmIds, course);
@@ -54,7 +66,7 @@ class CourseRepository {
     required List<String> osmIds,
   }) async {
     final fresh = await _fetch(name: name, osmIds: osmIds);
-    final saved = await loadSaved(osmIds);
+    final saved = await loadSaved(osmIds) ?? await _bundled?.call(osmIds);
     final course = saved == null ? fresh : fresh.keepingEditsFrom(saved);
     await save(osmIds, course);
     return course;

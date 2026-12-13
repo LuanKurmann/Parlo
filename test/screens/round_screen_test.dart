@@ -9,6 +9,7 @@ import 'package:parlo/models/green.dart';
 import 'package:parlo/models/penalty.dart';
 import 'package:parlo/models/round.dart';
 import 'package:parlo/models/settings.dart';
+import 'package:parlo/models/shot.dart';
 import 'package:parlo/screens/round_screen.dart';
 import 'package:parlo/theme/app_theme.dart';
 
@@ -334,6 +335,33 @@ void main() {
     });
   });
 
+  // Grosse Schrift (iPhone-Einstellungen): nichts darf überlaufen.
+  for (final scale in const [1.3, 1.6, 2.0]) {
+    testWidgets('Scorecard mit Schrift ×$scale', (tester) async {
+      // Breit: Die Test-Schrift ist breiter als die echte (CLAUDE.md).
+      tester.view.physicalSize = const Size(800, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: RoundScreen(
+            round: DemoCourse.newRound(),
+            onFinish: (_) {},
+            onPause: (_, _) {},
+            onChanged: (_, _) {},
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   group('Schläge auf der Karte', () {
     // Loch 1 des Demo-Platzes (Par 4) mit einer Linie nach Norden aufs
     // Grün von oben.
@@ -391,6 +419,93 @@ void main() {
         expect(map.height, greaterThan(120));
       });
     }
+
+    // Grosse Schrift (iPhone-Einstellungen): nichts darf überlaufen.
+    // Flutter meldet einen Überlauf als Fehler, takeException fängt ihn.
+    for (final scale in const [1.3, 1.6, 2.0]) {
+      testWidgets('Kartenansicht mit Schrift ×$scale', (tester) async {
+        // Breit: Die Test-Schrift ist breiter als die echte (CLAUDE.md).
+        phone(tester, const Size(800, 1000));
+        final start = DemoCourse.newRound();
+        final round = start.updateHole(
+          0,
+          start.holes[0].addShot(
+            const Shot(
+              from: tee,
+              to: GeoPoint(46.9991, 7.5),
+              club: Club.driver,
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: RoundScreen(
+              round: round,
+              onFinish: (_) {},
+              onPause: (_, _) {},
+              onChanged: (_, _) {},
+              greens: const {1: green},
+              positions: Stream.value(const GeoPoint(46.9991, 7.5)),
+              course: course,
+              layout: course.layouts.first,
+              startWithMap: true,
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        // Die Karte bleibt brauchbar gross.
+        final map = tester.getSize(find.bySemanticsLabel('Karte von Loch 1'));
+        expect(map.height, greaterThan(120));
+      });
+    }
+
+    // Die Quellenangabe ist Pflicht (ODbL, swisstopo). Früher lag
+    // "Rückgängig" genau darüber.
+    testWidgets('Rückgängig und Verlauf verdecken die Quelle nicht', (
+      tester,
+    ) async {
+      // Breit: Die Test-Schrift ist breiter als die echte (CLAUDE.md).
+      phone(tester, const Size(800, 1000));
+      final start = DemoCourse.newRound();
+      final round = start.updateHole(
+        0,
+        start.holes[0].addShot(
+          const Shot(from: tee, to: GeoPoint(46.9991, 7.5), club: Club.driver),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RoundScreen(
+            round: round,
+            onFinish: (_) {},
+            onPause: (_, _) {},
+            onChanged: (_, _) {},
+            greens: const {1: green},
+            positions: const Stream.empty(),
+            course: course,
+            layout: course.layouts.first,
+            startWithMap: true,
+          ),
+        ),
+      );
+      final source = tester.getRect(find.text('© OpenStreetMap'));
+      for (final pill in ['↶ Rückgängig', 'Verlauf · 1']) {
+        final rect = tester.getRect(find.text(pill));
+        expect(rect.overlaps(source), isFalse, reason: pill);
+      }
+      // Die Knöpfe funktionieren weiterhin.
+      await tester.tap(find.text('↶ Rückgängig'));
+      await tester.pump();
+      expect(find.text('↶ Rückgängig'), findsNothing);
+    });
 
     testWidgets('Strafe auf der Karte: droppen, alte Stelle, ohne Drop', (
       tester,
@@ -583,6 +698,53 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Letzten Schlag rückgängig'));
       await tester.pump();
       expect(find.text('1'), findsOneWidget);
+    });
+
+    testWidgets('Ball nicht im Loch: nachfragen beim Verlassen', (
+      tester,
+    ) async {
+      phone(tester, const Size(393, 852));
+      final gps = StreamController<GeoPoint>(sync: true);
+      addTearDown(gps.close);
+      Round? changed;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RoundScreen(
+            round: DemoCourse.newRound(),
+            onFinish: (_) {},
+            onPause: (_, _) {},
+            onChanged: (round, _) => changed = round,
+            greens: const {1: green},
+            positions: gps.stream,
+            course: course,
+            layout: course.layouts.first,
+            startWithMap: true,
+          ),
+        ),
+      );
+      gps.add(const GeoPoint(46.9991, 7.5));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
+      await tester.pump();
+
+      // Abbrechen: bleibt auf Loch 1.
+      await tester.tap(find.text('Nächstes Loch'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ball noch nicht im Loch'), findsOneWidget);
+      await tester.tap(find.text('Zurück zum Loch'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ball noch nicht im Loch'), findsNothing);
+      expect(changed?.holes[0].inPlay ?? true, isTrue);
+
+      // Nachtragen: 1 Schlag + 1 aufs Grün + 2 Putts = 4.
+      await tester.tap(find.text('Nächstes Loch'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Loch mit 4 Schlägen beenden'));
+      await tester.pumpAndSettle();
+      final hole = changed!.holes[0];
+      expect((hole.strokes, hole.putts, hole.holedOut), (4, 2, true));
+      expect(find.text('Ball noch nicht im Loch'), findsNothing);
     });
 
     testWidgets('Abschlag neben dem Fairway setzt Fairway links', (

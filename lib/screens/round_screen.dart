@@ -17,6 +17,7 @@ import '../theme/app_colors.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
 import '../widgets/hole_map.dart';
+import '../widgets/hole_out_sheet.dart';
 import '../widgets/hole_sheet.dart';
 import '../widgets/penalty_sheet.dart';
 import '../widgets/pfiff.dart';
@@ -234,7 +235,19 @@ class _RoundScreenState extends State<RoundScreen> {
     _notifyChanged();
   }
 
-  void _next() {
+  /// Vor dem Verlassen eines Lochs: Liegt der Ball laut Karte noch nicht
+  /// auf dem Grün, nachfragen (Schläge nachtragen oder aufgehoben).
+  /// false = abgebrochen, auf dem Loch bleiben.
+  Future<bool> _finishHole() async {
+    if (!_hole.inPlay) return true;
+    final done = await showHoleOutSheet(context, _hole);
+    if (done == null || !mounted) return false;
+    _updateHole((_) => done);
+    return true;
+  }
+
+  Future<void> _next() async {
+    if (!await _finishHole()) return;
     if (_isLastHole) {
       widget.onFinish(_round);
     } else {
@@ -246,7 +259,8 @@ class _RoundScreenState extends State<RoundScreen> {
     }
   }
 
-  void _previous() {
+  Future<void> _previous() async {
+    if (!await _finishHole()) return;
     setState(() {
       _holeIndex--;
       _resetMapInput();
@@ -301,10 +315,15 @@ class _RoundScreenState extends State<RoundScreen> {
       drop: type,
       back: back,
     );
-    _updateHole((h) => h.addShot(shot));
+    // Abschlag in die Strafe: Das Fairway wurde sicher nicht getroffen.
+    final fromTee = _hole.shots.isEmpty;
+    _updateHole((h) {
+      final withShot = h.addShot(shot);
+      return fromTee ? withShot.clearFairway() : withShot;
+    });
     setState(_resetMapInput);
     final left = formatDistance(
-      to.distanceTo(mapHole.green).round(),
+      to.distanceTo(mapHole.green),
       widget.distanceUnit,
     );
     _say((
@@ -406,32 +425,26 @@ class _RoundScreenState extends State<RoundScreen> {
           ),
           const SizedBox(height: 10),
           Expanded(
-            // Stack: Rückgängig und Verlauf schweben über der Karte.
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: HoleMap(
-                    target: target,
-                    onTargetChanged: (t) => setState(() => _target = t),
-                    shots: hole.shots,
-                    course: widget.course!,
-                    hole: mapHole,
-                    position: _position,
-                    unit: widget.distanceUnit,
-                    overlay: _pfiffBubble(),
-                    aerialTiles: widget.aerialTiles,
-                    aerial: _aerial,
-                    onAerialChanged: (v) {
-                      setState(() => _aerial = v);
-                      widget.onAerialChanged?.call(v);
-                    },
-                  ),
-                ),
-                if (hole.shots.isNotEmpty) ...[
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: _MapPill(
+            child: HoleMap(
+              target: target,
+              onTargetChanged: (t) => setState(() => _target = t),
+              shots: hole.shots,
+              course: widget.course!,
+              hole: mapHole,
+              position: _position,
+              unit: widget.distanceUnit,
+              overlay: _pfiffBubble(),
+              aerialTiles: widget.aerialTiles,
+              aerial: _aerial,
+              onAerialChanged: (v) {
+                setState(() => _aerial = v);
+                widget.onAerialChanged?.call(v);
+              },
+              // Rückgängig und Verlauf schweben über der Karte, unter der
+              // Quellenangabe (HoleMap ordnet sie an).
+              topLeft: hole.shots.isEmpty
+                  ? null
+                  : _MapPill(
                       label: '↶ Rückgängig',
                       semanticLabel: 'Letzten Schlag rückgängig',
                       onPressed: () {
@@ -439,11 +452,9 @@ class _RoundScreenState extends State<RoundScreen> {
                         _updateHole((h) => h.removeLastShot());
                       },
                     ),
-                  ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: _MapPill(
+              topRight: hole.shots.isEmpty
+                  ? null
+                  : _MapPill(
                       label: 'Verlauf · ${hole.shots.length}',
                       onPressed: () => showHoleSheet(
                         context,
@@ -451,18 +462,20 @@ class _RoundScreenState extends State<RoundScreen> {
                         unit: widget.distanceUnit,
                       ),
                     ),
-                  ),
-                ],
-              ],
             ),
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: _greenTile(mapHole, from, isGps: gps != null)),
-              const SizedBox(width: 8),
-              Expanded(child: _clubTile(suggestion)),
-            ],
+          // IntrinsicHeight + stretch: Beide Kacheln werden so hoch wie
+          // die höhere, auch wenn nur eine bei grosser Schrift wächst.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _greenTile(mapHole, from, isGps: gps != null)),
+                const SizedBox(width: 8),
+                Expanded(child: _clubTile(suggestion)),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           if (_dropFor case final type?)
@@ -1153,21 +1166,26 @@ class _GreenValue extends StatelessWidget {
         excludeSemantics: true,
         child: Column(
           children: [
-            Text.rich(
-              TextSpan(
-                text: value,
-                children: [
-                  TextSpan(
-                    text: ' ${unit.label}',
-                    style: TextStyle(fontSize: big ? 16 : 12),
-                  ),
-                ],
-              ),
-              style: TextStyle(
-                color: big ? AppColors.lime : Colors.white,
-                fontSize: big ? 38 : 22,
-                fontWeight: FontWeight.w800,
-                height: 1.1,
+            // Wert und Einheit bleiben auf einer Zeile. Bei grosser Schrift
+            // wird der Text verkleinert, statt dass "m" umbricht.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
+                TextSpan(
+                  text: value,
+                  children: [
+                    TextSpan(
+                      text: ' ${unit.label}',
+                      style: TextStyle(fontSize: big ? 16 : 12),
+                    ),
+                  ],
+                ),
+                style: TextStyle(
+                  color: big ? AppColors.lime : Colors.white,
+                  fontSize: big ? 38 : 22,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
+                ),
               ),
             ),
             Text(
@@ -1318,8 +1336,10 @@ class _InfoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = Container(
-      height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      // Mindesthöhe statt fester Höhe: Bei grosser Schrift (iPhone-
+      // Einstellungen) wächst die Kachel mit, statt unten überzulaufen.
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(16),
@@ -1524,7 +1544,7 @@ class _DropPanel extends StatelessWidget {
     final note = to == null
         ? 'Tippe auf die Karte, wo du den Ball droppst.'
         : 'Drop hier: noch '
-              '${formatDistance(to.distanceTo(green).round(), unit)} '
+              '${formatDistance(to.distanceTo(green), unit)} '
               'bis zum Grün.';
     ButtonStyle style(Color bg, Color fg) => TextButton.styleFrom(
       backgroundColor: bg,

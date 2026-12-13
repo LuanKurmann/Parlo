@@ -19,6 +19,9 @@ class HoleScore {
     this.fairway,
     this.penalties = const [],
     this.shots = const [],
+    this.pickedUp = false,
+    this.holedOut = false,
+    this.manualStrokes,
   });
 
   /// Startwerte wie im Prototyp: Schläge = Par, 2 Putts, Fairway getroffen.
@@ -56,6 +59,20 @@ class HoleScore {
   /// Scorecard benutzt wurde.
   final List<Shot> shots;
 
+  /// Aufgehoben: Ball nicht fertig gespielt. Zählt nicht für XP, Abzeichen
+  /// und Statistik; im Total steht Par + 2 (Doppelbogey, so wie es auch die
+  /// Handicap-Regeln als Höchstwert vorsehen).
+  final bool pickedUp;
+
+  /// Fertig, obwohl der letzte Kartenschlag nicht auf dem Grün endete:
+  /// Die restlichen Schläge wurden beim Verlassen des Lochs nachgetragen.
+  final bool holedOut;
+
+  /// Schläge ohne Strafen, wie sie vor dem ersten Kartenschlag auf der
+  /// Scorecard standen. Wird der letzte Kartenschlag rückgängig gemacht,
+  /// kommt dieser Wert zurück statt Par. null = noch kein Kartenschlag.
+  final int? manualStrokes;
+
   bool get hasFairway => par > 3;
 
   int get penaltyStrokes => penalties.fold(0, (sum, p) => sum + p.strokes);
@@ -63,22 +80,69 @@ class HoleScore {
   /// Negativ = unter Par (gut), positiv = über Par.
   int get toPar => strokes - par;
 
-  String get scoreName => switch (toPar) {
-    <= -2 => 'Eagle',
-    -1 => 'Birdie',
-    0 => 'Par',
-    1 => 'Bogey',
-    2 => 'Doppelbogey',
-    final d => '+$d',
-  };
+  String get scoreName => pickedUp
+      ? 'Aufgehoben'
+      : strokes == 1
+      ? 'Hole-in-one'
+      : switch (toPar) {
+          <= -3 => 'Albatros',
+          -2 => 'Eagle',
+          -1 => 'Birdie',
+          0 => 'Par',
+          1 => 'Bogey',
+          2 => 'Doppelbogey',
+          final d => '+$d',
+        };
+
+  /// So viele Schläge sind durch Karte, Strafen und Putts sicher belegt.
+  /// Weniger geht nicht: Mit "−" kommt man nie darunter.
+  int get _floor {
+    if (shots.isEmpty) return minStrokes + penaltyStrokes;
+    return _fromShots(shots);
+  }
+
+  /// Schläge aus der Karte: Kartenschläge + Strafen, auf dem Grün oder
+  /// eingelocht + Putts.
+  int _fromShots(List<Shot> list) {
+    final done = list.isNotEmpty && (list.last.onGreen || holedOut);
+    return list.length + penaltyStrokes + (done ? putts : 0);
+  }
+
+  /// Zusätzlich mit "+" eingetragene Schläge, wenn es Kartenschläge gibt
+  /// (z. B. einen vergessenen Schlag). Bleibt erhalten, wenn danach weitere
+  /// Kartenschläge oder Putts dazukommen.
+  int get _extra => shots.isEmpty ? 0 : max(0, strokes - _fromShots(shots));
 
   HoleScore addStroke() => _copy(strokes: min(maxStrokes, strokes + 1));
 
-  /// Weniger Schläge. Putts werden mitgekürzt, damit es nie mehr Putts als
-  /// Schläge minus eins gibt (der erste Schlag ist nie ein Putt).
+  /// Weniger Schläge, aber nie weniger als belegt ([_floor]). Putts werden
+  /// mitgekürzt, damit es nie mehr Putts als Schläge minus eins gibt (der
+  /// erste Schlag ist nie ein Putt).
   HoleScore removeStroke() {
-    final newStrokes = max(minStrokes, strokes - 1);
+    // Ball auf dem Grün, nichts von Hand ergänzt: einen Putt weniger.
+    final done = shots.isNotEmpty && (shots.last.onGreen || holedOut);
+    if (done && _extra == 0 && putts > 0) {
+      return _copy(strokes: strokes - 1, putts: putts - 1);
+    }
+    final newStrokes = max(_floor, strokes - 1);
+    if (newStrokes == strokes) return this;
     return _copy(strokes: newStrokes, putts: min(putts, newStrokes - 1));
+  }
+
+  /// "Aufgehoben": Loch ohne fertiges Ergebnis. Im Total Par + 2 (oder die
+  /// bisherigen Schläge, wenn es schon mehr waren).
+  HoleScore pickUp() =>
+      _copy(strokes: min(maxStrokes, max(strokes, par + 2)), pickedUp: true);
+
+  /// Ball noch nicht auf dem Grün, aber das Loch ist fertig: [toGreen]
+  /// Schläge bis aufs Grün und [newPutts] Putts nachtragen.
+  HoleScore holeOut({required int toGreen, required int newPutts}) {
+    final total = shots.length + penaltyStrokes + _extra + toGreen + newPutts;
+    return _copy(
+      strokes: total.clamp(minStrokes, maxStrokes),
+      putts: newPutts,
+      holedOut: true,
+    );
   }
 
   HoleScore addPutt() => _copy(putts: min(strokes - 1, putts + 1));
@@ -119,14 +183,15 @@ class HoleScore {
       return delta > 0 ? addPutt() : removePutt();
     }
     final newPutts = max(0, putts + delta);
-    final newStrokes = shots.length + penaltyStrokes + newPutts;
+    final newStrokes = shots.length + penaltyStrokes + _extra + newPutts;
     if (newPutts == putts || newStrokes > maxStrokes) return this;
     return _copy(strokes: newStrokes, putts: newPutts);
   }
 
   /// Läuft das Loch noch? Schläge erfasst, aber der Ball ist noch nicht
   /// auf dem Grün. Dann ist [strokes] ein Zwischenstand, kein Ergebnis.
-  bool get inPlay => shots.isNotEmpty && !shots.last.onGreen;
+  bool get inPlay =>
+      shots.isNotEmpty && !shots.last.onGreen && !holedOut && !pickedUp;
 
   /// Wo der Ball gerade liegt: Ende des letzten Schlags. null = noch auf
   /// dem Abschlag.
@@ -149,29 +214,69 @@ class HoleScore {
   }
 
   /// Setzt die Schläge passend zu [list]:
-  /// - keine Schläge: Startwert (Par) plus Strafschläge,
+  /// - keine Schläge mehr: wieder der Wert von vor dem ersten Kartenschlag
+  ///   ([manualStrokes]) plus Strafschläge,
   /// - Ball noch nicht auf dem Grün: Schläge plus Strafschläge,
   /// - Ball auf dem Grün: zusätzlich die Putts.
+  /// Mit "+" zusätzlich eingetragene Schläge ([_extra]) bleiben dabei.
   ///
   /// Die Putts bleiben unterwegs unangetastet (Vorgabe 2), damit sie beim
-  /// Erreichen des Grüns noch stimmen.
+  /// Erreichen des Grüns noch stimmen. Ein neuer Kartenschlag hebt
+  /// "eingelocht" wieder auf.
   HoleScore _withShots(List<Shot> list) {
-    final onGreen = list.isNotEmpty && list.last.onGreen;
-    final played = list.isEmpty ? par : list.length + (onGreen ? putts : 0);
+    if (list.isEmpty) {
+      final manual = manualStrokes ?? par;
+      return HoleScore(
+        number: number,
+        par: par,
+        lengthMeters: lengthMeters,
+        strokes: (manual + penaltyStrokes).clamp(minStrokes, maxStrokes),
+        putts: putts,
+        fairway: fairway,
+        penalties: penalties,
+      );
+    }
+    final onGreen = list.last.onGreen;
+    final extra = _extra;
+    final played = list.length + (onGreen ? putts : 0) + extra;
     final newStrokes = (played + penaltyStrokes).clamp(minStrokes, maxStrokes);
-    return _copy(
+    return HoleScore(
+      number: number,
+      par: par,
+      lengthMeters: lengthMeters,
       strokes: newStrokes,
       putts: onGreen ? min(putts, newStrokes - 1) : putts,
+      fairway: fairway,
+      penalties: penalties,
       shots: list,
+      // Erster Kartenschlag: den Stand der Scorecard merken.
+      manualStrokes: shots.isEmpty ? strokes - penaltyStrokes : manualStrokes,
     );
   }
 
+  /// Fairway zurücksetzen (z. B. Abschlag ins Aus: nicht getroffen, Seite
+  /// unbekannt). Zählt in der Statistik als verfehlt.
+  HoleScore clearFairway() => HoleScore(
+    number: number,
+    par: par,
+    lengthMeters: lengthMeters,
+    strokes: strokes,
+    putts: putts,
+    penalties: penalties,
+    shots: shots,
+    holedOut: holedOut,
+    manualStrokes: manualStrokes,
+  );
+
+  /// Kopie mit Änderungen. Jede Änderung hebt "aufgehoben" auf (man spielt
+  /// das Loch ja offenbar weiter), ausser [pickedUp] wird mitgegeben.
   HoleScore _copy({
     int? strokes,
     int? putts,
     Fairway? fairway,
     List<PenaltyType>? penalties,
-    List<Shot>? shots,
+    bool pickedUp = false,
+    bool? holedOut,
   }) {
     return HoleScore(
       number: number,
@@ -181,7 +286,10 @@ class HoleScore {
       putts: putts ?? this.putts,
       fairway: fairway ?? this.fairway,
       penalties: penalties ?? this.penalties,
-      shots: shots ?? this.shots,
+      shots: shots,
+      pickedUp: pickedUp,
+      holedOut: holedOut ?? this.holedOut,
+      manualStrokes: manualStrokes,
     );
   }
 }

@@ -80,6 +80,17 @@ void main() {
       expect(copy.holesToComplete, [2, 3, 4, 5, 6]);
     });
 
+    test('OSM-Kurzplatz mit 6 Löchern, lückenhafter Platz bleibt 9', () {
+      CourseLayout withHoles(List<int> numbers) => CourseLayout(
+        name: 'Platz',
+        holes: [for (final n in numbers) CourseHole(number: n, par: 3)],
+        boundary: const [],
+      );
+      expect(withHoles([1, 2, 3, 4, 5, 6]).expectedHoles, 6);
+      expect(withHoles([1, 2, 5, 6]).expectedHoles, 9);
+      expect(withHoles([1, 2, 3, 4, 5, 6, 7]).expectedHoles, 9);
+    });
+
     test('alte gespeicherte Plätze ohne die neuen Felder', () {
       final json = const CourseLayout(
         name: '9 Loch',

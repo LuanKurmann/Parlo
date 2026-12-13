@@ -63,6 +63,9 @@ int zoomFor({
 }) {
   // Meter pro Kachelpixel auf Stufe 0 am Äquator: Erdumfang / 256.
   const metersPerPixelZ0 = 156543.03392;
+  // Karte noch ohne Grösse (0 Pixel pro Meter): log(0) wäre -unendlich,
+  // und round() darauf stürzt ab.
+  if (!(pixelsPerMeter > 0) || !(devicePixelRatio > 0)) return minZoom;
   final wanted = 1 / (pixelsPerMeter * devicePixelRatio);
   final z = log(metersPerPixelZ0 * cos(latitude * pi / 180) / wanted) / ln2;
   return z.round().clamp(minZoom, maxZoom);

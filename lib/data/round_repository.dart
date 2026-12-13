@@ -107,6 +107,9 @@ class RoundRepository {
               strokes: hole.strokes,
               putts: hole.putts,
               fairway: Value(hole.fairway),
+              pickedUp: Value(hole.pickedUp),
+              holedOut: Value(hole.holedOut),
+              manualStrokes: Value(hole.manualStrokes),
             ),
           );
 
@@ -207,6 +210,9 @@ class RoundRepository {
           fairway: h.fairway,
           penalties: penaltiesByHole[h.id] ?? const [],
           shots: shotsByHole[h.id] ?? const [],
+          pickedUp: h.pickedUp,
+          holedOut: h.holedOut,
+          manualStrokes: h.manualStrokes,
         ),
       );
     }

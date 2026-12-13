@@ -246,6 +246,60 @@ void main() {
     expect(shot.back, isFalse);
   });
 
+  test('Migration von Version 11: Löcher bekommen Aufgehoben & Co.', () async {
+    final executor = NativeDatabase.memory(
+      setup: (raw) {
+        raw.execute('''
+          CREATE TABLE "rounds" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "course_name" TEXT NOT NULL, "date" INTEGER NOT NULL, "finished" INTEGER NOT NULL CHECK ("finished" IN (0, 1)), "current_hole" INTEGER NOT NULL DEFAULT 0, "course_key" TEXT NULL, "layout_name" TEXT NULL);
+          CREATE TABLE "holes" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "round_id" INTEGER NOT NULL REFERENCES rounds (id) ON DELETE CASCADE, "number" INTEGER NOT NULL, "par" INTEGER NOT NULL, "length_meters" INTEGER NOT NULL, "strokes" INTEGER NOT NULL, "putts" INTEGER NOT NULL, "fairway" TEXT NULL);
+          CREATE TABLE "penalties" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "hole_id" INTEGER NOT NULL REFERENCES holes (id) ON DELETE CASCADE, "type" TEXT NOT NULL, "position" INTEGER NOT NULL);
+          CREATE TABLE "profiles" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "name" TEXT NOT NULL, "handicap" REAL NULL);
+          CREATE TABLE "app_settings" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "distance_unit" TEXT NOT NULL, "start_with_map" INTEGER NOT NULL DEFAULT 0 CHECK ("start_with_map" IN (0, 1)), "aerial" INTEGER NOT NULL DEFAULT 0 CHECK ("aerial" IN (0, 1)), "nine_holes" INTEGER NOT NULL DEFAULT 0 CHECK ("nine_holes" IN (0, 1)), "animations" INTEGER NOT NULL DEFAULT 1 CHECK ("animations" IN (0, 1)));
+          CREATE TABLE "courses" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "osm_key" TEXT NOT NULL UNIQUE, "name" TEXT NOT NULL, "data" TEXT NOT NULL, "fetched_at" INTEGER NOT NULL);
+          CREATE TABLE "shots" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "hole_id" INTEGER NOT NULL REFERENCES holes (id) ON DELETE CASCADE, "position" INTEGER NOT NULL, "from_lat" REAL NOT NULL, "from_lon" REAL NOT NULL, "to_lat" REAL NOT NULL, "to_lon" REAL NOT NULL, "club" TEXT NULL, "on_green" INTEGER NOT NULL CHECK ("on_green" IN (0, 1)), "drop_for" TEXT NULL, "drop_back" INTEGER NOT NULL DEFAULT 0 CHECK ("drop_back" IN (0, 1)));
+          CREATE TABLE "custom_clubs" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "name" TEXT NOT NULL, "meters" INTEGER NOT NULL);
+          CREATE TABLE "bag_clubs" ("club_key" TEXT NOT NULL, "position" INTEGER NOT NULL, PRIMARY KEY ("club_key"));
+          INSERT INTO rounds VALUES (1, 'Golfpark Moossee', 1765530000, 1, 0, 'way/1', '18 Loch');
+          INSERT INTO holes VALUES (1, 1, 1, 4, 342, 5, 2, 'hit');
+          PRAGMA user_version = 11;
+        ''');
+      },
+    );
+    final old = AppDatabase(executor);
+    addTearDown(old.close);
+
+    final hole = (await RoundRepository(
+      old,
+    ).loadFinishedRounds()).single.holes.single;
+    expect(hole.strokes, 5);
+    expect(
+      (hole.pickedUp, hole.holedOut, hole.manualStrokes),
+      (false, false, null),
+    );
+  });
+
+  test(
+    'aufgehoben, eingelocht und Scorecard-Stand bleiben gespeichert',
+    () async {
+      var round = sampleRound();
+      round = round.updateHole(2, round.holes[2].pickUp());
+      round = round.updateHole(
+        3,
+        round.holes[3]
+            .addShot(
+              const Shot(from: GeoPoint(47, 7.5), to: GeoPoint(47.001, 7.5)),
+            )
+            .holeOut(toGreen: 1, newPutts: 1),
+      );
+      await repo.saveFinishedRound(round);
+      final loaded = (await repo.loadFinishedRounds()).single;
+      expect(loaded.holes[2].pickedUp, isTrue);
+      expect(loaded.holes[3].holedOut, isTrue);
+      expect(loaded.holes[3].manualStrokes, round.holes[3].manualStrokes);
+      expect(loaded.holes[3].strokes, 3);
+    },
+  );
+
   test('Migration von Version 5: Tabelle für Schläge kommt dazu', () async {
     final executor = NativeDatabase.memory(
       setup: (raw) {

@@ -70,6 +70,25 @@ void main() {
     );
   });
 
+  test('langes Fairway: nah an der Kante zählt, auch weit weg von Ecken', () {
+    const long = MapFeature(
+      kind: FeatureKind.fairway,
+      rings: [
+        [
+          GeoPoint(47.0005, 7.4998),
+          GeoPoint(47.0005, 7.5002),
+          GeoPoint(47.0030, 7.5002),
+          GeoPoint(47.0030, 7.4998),
+        ],
+      ],
+    );
+    // ≈ 91 m neben der Kante, aber ≈ 166 m von der nächsten Ecke.
+    expect(
+      fairwayFor(hole, const GeoPoint(47.00175, 7.5014), [long]),
+      Fairway.right,
+    );
+  });
+
   test('ohne Fairway in der Nähe: unbekannt', () {
     expect(fairwayFor(hole, const GeoPoint(47.0019, 7.5006), const []), isNull);
     // Fairway über 120 m weg.

@@ -29,12 +29,18 @@ class Round {
   int get totalStrokes => holes.fold(0, (sum, h) => sum + h.strokes);
   int get totalPar => holes.fold(0, (sum, h) => sum + h.par);
   int get toPar => totalStrokes - totalPar;
-  int get totalPutts => holes.fold(0, (sum, h) => sum + h.putts);
+
+  /// Löcher mit echtem Ergebnis, ohne aufgehobene. Nur sie zählen für
+  /// Putts, Fairways, XP und Abzeichen.
+  Iterable<HoleScore> get scoredHoles => holes.where((h) => !h.pickedUp);
+
+  int get totalPutts => scoredHoles.fold(0, (sum, h) => sum + h.putts);
   int get penaltyStrokes => holes.fold(0, (sum, h) => sum + h.penaltyStrokes);
 
   /// Löcher, auf denen es ein Fairway gibt (Par 4 und 5).
-  int get fairwayHoles => holes.where((h) => h.hasFairway).length;
-  int get fairwaysHit => holes.where((h) => h.fairway == Fairway.hit).length;
+  int get fairwayHoles => scoredHoles.where((h) => h.hasFairway).length;
+  int get fairwaysHit =>
+      scoredHoles.where((h) => h.fairway == Fairway.hit).length;
 
   /// Ersetzt ein Loch und gibt eine neue Runde zurück.
   Round updateHole(int index, HoleScore hole) {

@@ -48,6 +48,12 @@ class Holes extends Table {
   /// Als Text gespeichert ("left", "hit", "right"). Text statt Zahl, damit
   /// ein späteres Umsortieren des Enums keine alten Daten verfälscht.
   TextColumn get fairway => textEnum<Fairway>().nullable()();
+
+  /// Seit Version 12: aufgehoben, eingelocht ohne Kartenschlag aufs Grün,
+  /// Schläge der Scorecard vor dem ersten Kartenschlag (siehe HoleScore).
+  BoolColumn get pickedUp => boolean().withDefault(const Constant(false))();
+  BoolColumn get holedOut => boolean().withDefault(const Constant(false))();
+  IntColumn get manualStrokes => integer().nullable()();
 }
 
 /// Ein Strafschlag auf einem Loch.
@@ -196,8 +202,11 @@ class AppDatabase extends _$AppDatabase {
   /// Version 3: dazu die Tabelle AppSettings (Meter/Yards).
   /// Version 4: dazu die Tabelle Courses (Plätze aus OpenStreetMap).
   /// Version 5: Runden merken sich Anlage und Platz (course_key, layout_name).
+  /// …
+  /// Version 12: Löcher können aufgehoben oder ohne Grün-Schlag
+  /// eingelocht sein.
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -241,6 +250,12 @@ class AppDatabase extends _$AppDatabase {
       if (from >= 3 && from < 11) {
         await m.addColumn(appSettings, appSettings.nineHoles);
         await m.addColumn(appSettings, appSettings.animations);
+      }
+      // Die Tabelle holes gibt es seit Version 1, also immer anhängen.
+      if (from < 12) {
+        await m.addColumn(holes, holes.pickedUp);
+        await m.addColumn(holes, holes.holedOut);
+        await m.addColumn(holes, holes.manualStrokes);
       }
       // Die Tabelle shots gibt es seit Version 6.
       if (from >= 6 && from < 10) {

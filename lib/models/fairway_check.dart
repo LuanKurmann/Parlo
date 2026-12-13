@@ -20,8 +20,13 @@ Fairway? fairwayFor(
     for (final f in features)
       if (f.kind == FeatureKind.fairway && f.rings.isNotEmpty) f,
   ];
+  // Nah = innerhalb der Fläche oder nah an ihrem Rand (an einer Kante,
+  // nicht nur an einem Eckpunkt: Lange Fairways haben oft Ecken, die
+  // weit auseinanderliegen).
   final near = fairways.any(
-    (f) => f.rings.first.any((p) => p.distanceTo(landing) <= _nearMeters),
+    (f) =>
+        containsPoint(f.rings.first, landing) ||
+        _distanceToRing(f.rings.first, landing) <= _nearMeters,
   );
   if (!near) return null;
 
@@ -33,6 +38,26 @@ Fairway? fairwayFor(
     if (!inHole) return Fairway.hit;
   }
   return _side(hole.line, landing);
+}
+
+/// Kürzester Abstand in Metern von [p] zum Rand [ring] (zu einer Kante).
+double _distanceToRing(List<GeoPoint> ring, GeoPoint p) {
+  const m = 111195.0;
+  final k = math.cos(p.lat * math.pi / 180);
+  (double, double) xy(GeoPoint q) =>
+      ((q.lon - p.lon) * k * m, (q.lat - p.lat) * m);
+  var best = double.infinity;
+  for (var i = 0; i < ring.length; i++) {
+    final (ax, ay) = xy(ring[i]);
+    final (bx, by) = xy(ring[(i + 1) % ring.length]);
+    final dx = bx - ax, dy = by - ay;
+    final len2 = dx * dx + dy * dy;
+    final t = len2 == 0 ? 0.0 : ((-ax) * dx + (-ay) * dy) / len2;
+    final c = t.clamp(0.0, 1.0);
+    final qx = ax + c * dx, qy = ay + c * dy;
+    best = math.min(best, math.sqrt(qx * qx + qy * qy));
+  }
+  return best;
 }
 
 /// So nah muss ein Fairway sein, damit wir den Daten trauen.

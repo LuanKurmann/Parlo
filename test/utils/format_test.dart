@@ -27,6 +27,8 @@ void main() {
     expect(formatDistance(342, DistanceUnit.yards), '374 yd'); // 374.02
     expect(formatDistance(100, DistanceUnit.yards), '109 yd'); // 109.36
     expect(formatDistance(0, DistanceUnit.yards), '0 yd');
+    // Genaue Meter: 100.4 m = 109.80 yd → 110, nicht über 100 m → 109.
+    expect(formatDistance(100.4, DistanceUnit.yards), '110 yd');
   });
 
   test('formatTravelDistance in km oder Meilen', () {

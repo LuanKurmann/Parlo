@@ -19,9 +19,10 @@ class Progress {
   static const xpPerLevel = 200;
 
   /// XP für ein Loch: +10 fürs Spielen, +10 bei Par,
-  /// +25 bei Birdie oder besser.
-  static int xpForHole(HoleScore hole) =>
-      10 + (hole.toPar < 0 ? 25 : (hole.toPar == 0 ? 10 : 0));
+  /// +25 bei Birdie oder besser. Aufgehoben: nichts.
+  static int xpForHole(HoleScore hole) => hole.pickedUp
+      ? 0
+      : 10 + (hole.toPar < 0 ? 25 : (hole.toPar == 0 ? 10 : 0));
 
   static int xpForRound(Round round) =>
       round.holes.fold(0, (sum, h) => sum + xpForHole(h));
@@ -70,7 +71,7 @@ class Achievement {
 }
 
 List<Achievement> _badges(List<Round> rounds) {
-  final holes = [for (final r in rounds) ...r.holes];
+  final holes = [for (final r in rounds) ...r.scoredHoles];
   final anyBirdie = holes.any((h) => h.toPar < 0);
   final streak = rounds.fold(0, (best, r) => math.max(best, _parStreak(r)));
 
@@ -79,10 +80,12 @@ List<Achievement> _badges(List<Round> rounds) {
       ? null
       : full.map((r) => r.totalStrokes).reduce(math.min);
 
-  final bestPutts = rounds.isEmpty
+  // Nur Runden mit gewerteten Löchern: Sonst gäbe es 0 / 0 = NaN.
+  final puttRounds = rounds.where((r) => r.scoredHoles.isNotEmpty);
+  final bestPutts = puttRounds.isEmpty
       ? null
-      : rounds
-            .map((r) => r.totalPutts / r.holes.length)
+      : puttRounds
+            .map((r) => r.totalPutts / r.scoredHoles.length)
             .reduce((a, b) => math.min(a, b));
 
   return [
@@ -147,7 +150,7 @@ int _parStreak(Round round) {
   var best = 0;
   var current = 0;
   for (final hole in round.holes) {
-    current = hole.toPar <= 0 ? current + 1 : 0;
+    current = !hole.pickedUp && hole.toPar <= 0 ? current + 1 : 0;
     best = math.max(best, current);
   }
   return best;

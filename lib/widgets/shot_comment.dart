@@ -16,7 +16,8 @@ import 'pfiff.dart';
   Fairway? fairway,
 }) {
   final shot = hole.shots.last;
-  final count = hole.shots.length;
+  // Strafschläge zählen mit: Aus vom Abschlag, dann aufs Grün = "in 3".
+  final count = hole.shots.length + hole.penaltyStrokes;
 
   if (shot.onGreen) {
     // Grün "in Regulation": spätestens mit Par minus 2 Schlägen.
@@ -35,7 +36,7 @@ import 'pfiff.dart';
       (club != null && club.exists ? ' mit dem ${club.label}' : '');
 
   // Abschlag auf Par 4 und 5: Pfiff kommentiert das Fairway.
-  if (count == 1 && hole.hasFairway && fairway != null) {
+  if (hole.shots.length == 1 && hole.hasFairway && fairway != null) {
     return switch (fairway) {
       Fairway.hit => (PfiffMood.cheer, 'Mitten aufs Fairway, $distance!'),
       Fairway.left => (PfiffMood.happy, '$distance, leicht links. Passt.'),

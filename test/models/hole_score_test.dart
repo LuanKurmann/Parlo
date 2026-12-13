@@ -114,6 +114,30 @@ void main() {
     });
   });
 
+  group('Score-Name: Seltenes und Aufgehoben', () {
+    HoleScore par5() => HoleScore.start(number: 1, par: 5, lengthMeters: 480);
+    HoleScore down(HoleScore h, int n) {
+      for (var i = 0; i < n; i++) {
+        h = h.removeStroke();
+      }
+      return h;
+    }
+
+    test('Albatros, Hole-in-one und aufgehoben', () {
+      expect(down(par5(), 3).scoreName, 'Albatros'); // 2 auf Par 5
+      expect(down(par5(), 4).scoreName, 'Hole-in-one');
+      final picked = par5().pickUp();
+      expect((picked.scoreName, picked.strokes), ('Aufgehoben', 7));
+      // Weiter erfassen hebt "aufgehoben" auf.
+      expect(picked.addPutt().pickedUp, isFalse);
+    });
+
+    test('mit "−" nie weniger Schläge als Strafschläge + 1', () {
+      final hole = down(par5().addPenalty(PenaltyType.water), 10);
+      expect(hole.strokes, 2);
+    });
+  });
+
   group('Schläge von der Karte', () {
     const tee = GeoPoint(47, 7.5);
     const fairway = GeoPoint(47.002, 7.5); // ≈ 222 m
@@ -125,6 +149,41 @@ void main() {
       club: Club.iron8,
       onGreen: true,
     );
+
+    group('Scorecard und Karte zusammen', () {
+      HoleScore start() =>
+          HoleScore.start(number: 1, par: 4, lengthMeters: 340);
+
+      test('Rückgängig bringt den Scorecard-Stand zurück, nicht Par', () {
+        var hole = start().addStroke().addStroke().addStroke(); // 7
+        hole = hole.addShot(drive);
+        expect(hole.strokes, 1); // Karte übernimmt
+        expect(hole.removeLastShot().strokes, 7);
+      });
+
+      test('mit "+" ergänzter Schlag bleibt bei weiteren Schlägen', () {
+        var hole = start().addShot(drive).addStroke(); // vergessener Schlag
+        expect(hole.strokes, 2);
+        hole = hole.addShot(approach); // aufs Grün, 2 Putts
+        expect(hole.strokes, 5); // 2 Kartenschläge + 1 ergänzt + 2 Putts
+        expect(hole.changeGreenPutts(1).strokes, 6);
+      });
+
+      test('"−" geht nicht unter die Kartenschläge', () {
+        final hole = start().addShot(drive).addShot(approach); // 2 + 2 Putts
+        expect(hole.removeStroke().strokes, 3); // ein Putt weniger geht
+        expect(hole.removeStroke().removeStroke().removeStroke().strokes, 2);
+      });
+
+      test('Ball nicht auf dem Grün, Loch fertig: nachtragen', () {
+        final hole = start().addShot(drive);
+        expect(hole.inPlay, isTrue);
+        final done = hole.holeOut(toGreen: 1, newPutts: 2);
+        expect((done.strokes, done.putts, done.inPlay), (4, 2, false));
+        // Noch ein Kartenschlag: wieder offen.
+        expect(done.addShot(drive).holedOut, isFalse);
+      });
+    });
 
     group('Schlag mit Strafe', () {
       // Abschlag ins Aus: Der Ball bleibt auf dem Abschlag.

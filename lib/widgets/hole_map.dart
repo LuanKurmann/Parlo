@@ -57,6 +57,8 @@ class HoleMap extends StatefulWidget {
     this.position,
     this.unit = DistanceUnit.meters,
     this.overlay,
+    this.topLeft,
+    this.topRight,
     this.aerialTiles,
     this.aerial = false,
     this.onAerialChanged,
@@ -74,6 +76,11 @@ class HoleMap extends StatefulWidget {
 
   /// Schwebt unten links über der Karte (z. B. Pfiffs Kommentar).
   final Widget? overlay;
+
+  /// Knöpfe oben links und rechts (z. B. "Rückgängig" und "Verlauf").
+  /// Sie liegen unter der Quellenangabe, damit sie diese nie verdecken.
+  /// Die Angabe ist Pflicht (Lizenzen von OpenStreetMap und swisstopo).
+  final Widget? topLeft, topRight;
 
   /// Luftbild-Kacheln. null = kein Luftbild, auch kein Umschaltknopf.
   final AerialTiles? aerialTiles;
@@ -162,7 +169,7 @@ class _HoleMapState extends State<HoleMap> {
     }
     final player = _player;
     final from = player ?? ballPosition(widget.hole, shots);
-    String fmt(double m) => formatDistance(m.round(), widget.unit);
+    String fmt(double m) => formatDistance(m, widget.unit);
     final text =
         '${fmt(from.distanceTo(target))} zum Ziel, danach '
         '${fmt(target.distanceTo(widget.hole.green))} bis Grün.';
@@ -247,10 +254,47 @@ class _HoleMapState extends State<HoleMap> {
                           // Links oben: Unten in der Mitte liegt der
                           // Abschlag, oben in der Mitte die Fahne, unten
                           // links Pfiffs Blase.
+                          // Column statt zwei getrennter Positioned: Die
+                          // Knöpfe rutschen so immer unter die Angabe, auch
+                          // wenn sie bei grosser Schrift höher wird.
+                          // Taps neben den Knöpfen gehen weiter an die Karte
+                          // (Row und Column fangen nur Taps auf Kindern).
                           Positioned(
                             left: 8,
+                            right: 8,
                             top: 8,
-                            child: MapAttribution(aerial: aerial),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                MapAttribution(aerial: aerial),
+                                if (widget.topLeft != null ||
+                                    widget.topRight != null) ...[
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      // Zu wenig Platz (kleines Handy,
+                                      // grosse Schrift): Knöpfe verkleinern
+                                      // statt überlaufen.
+                                      if (widget.topLeft case final left?)
+                                        Flexible(
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: left,
+                                          ),
+                                        ),
+                                      const Spacer(),
+                                      if (widget.topRight case final right?)
+                                        Flexible(
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: right,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                           if (widget.overlay case final overlay?)
                             Positioned(

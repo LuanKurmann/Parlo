@@ -131,7 +131,7 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
     final tee = _tee, green = _green;
     if (tee == null) return 'Tippe auf den Abschlag.';
     if (green == null) return 'Jetzt auf das Grün tippen.';
-    final length = formatDistance(tee.distanceTo(green).round(), widget.unit);
+    final length = formatDistance(tee.distanceTo(green), widget.unit);
     return 'Länge $length. Tippe, um einen Punkt zu verschieben.';
   }
 

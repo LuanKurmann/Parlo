@@ -150,4 +150,26 @@ void main() {
       expect(reward.newBadges.map((b) => b.name), ['Erster Birdie']);
     });
   });
+
+  group('aufgehobene Löcher', () {
+    test('bringen keine XP und zählen nicht für Putts', () {
+      final round = DemoCourse.newRound();
+      final picked = round.updateHole(0, round.holes[0].pickUp());
+      expect(Progress.xpForHole(picked.holes[0]), 0);
+      expect(
+        Progress.xpForRound(picked),
+        Progress.xpForRound(round) - Progress.xpForHole(round.holes[0]),
+      );
+      expect(picked.totalPutts, round.totalPutts - 2);
+    });
+
+    test('nur aufgehobene Löcher: kein NaN beim Putt-Meister', () {
+      var round = DemoCourse.newRound();
+      for (var i = 0; i < round.holes.length; i++) {
+        round = round.updateHole(i, round.holes[i].pickUp());
+      }
+      final putts = Progress.from([round]).badges.last;
+      expect(putts.progressText, 'Noch keine Runde');
+    });
+  });
 }

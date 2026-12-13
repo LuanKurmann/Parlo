@@ -189,11 +189,15 @@ class CourseLayout {
   final List<GeoPoint> boundary;
 
   /// Wie viele Löcher der Platz haben sollte: bei eigenen Plätzen die
-  /// gewählte Zahl, sonst 9 oder 18, abgeleitet von der höchsten
-  /// Lochnummer.
+  /// gewählte Zahl, sonst abgeleitet von der höchsten Lochnummer: bis 9
+  /// neun, darüber 18. Ausnahme Kurzplätze: höchstens 6 Löcher und alle
+  /// von 1 an lückenlos in OSM, dann genau so viele. (Fehlen Nummern,
+  /// ist es eher ein unvollständig erfasster 9-Loch-Platz.)
   int get expectedHoles {
     if (holeCount case final count?) return count;
     final highest = holes.isEmpty ? 0 : holes.last.number;
+    final complete = holes.length == highest;
+    if (highest > 0 && highest <= 6 && complete) return highest;
     return highest <= 9 ? 9 : 18;
   }
 

@@ -561,6 +561,47 @@ class $HolesTable extends Holes with TableInfo<$HolesTable, HoleRow> {
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       ).withConverter<Fairway?>($HolesTable.$converterfairwayn);
+  static const VerificationMeta _pickedUpMeta = const VerificationMeta(
+    'pickedUp',
+  );
+  @override
+  late final GeneratedColumn<bool> pickedUp = GeneratedColumn<bool>(
+    'picked_up',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("picked_up" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _holedOutMeta = const VerificationMeta(
+    'holedOut',
+  );
+  @override
+  late final GeneratedColumn<bool> holedOut = GeneratedColumn<bool>(
+    'holed_out',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("holed_out" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _manualStrokesMeta = const VerificationMeta(
+    'manualStrokes',
+  );
+  @override
+  late final GeneratedColumn<int> manualStrokes = GeneratedColumn<int>(
+    'manual_strokes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -571,6 +612,9 @@ class $HolesTable extends Holes with TableInfo<$HolesTable, HoleRow> {
     strokes,
     putts,
     fairway,
+    pickedUp,
+    holedOut,
+    manualStrokes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -638,6 +682,27 @@ class $HolesTable extends Holes with TableInfo<$HolesTable, HoleRow> {
     } else if (isInserting) {
       context.missing(_puttsMeta);
     }
+    if (data.containsKey('picked_up')) {
+      context.handle(
+        _pickedUpMeta,
+        pickedUp.isAcceptableOrUnknown(data['picked_up']!, _pickedUpMeta),
+      );
+    }
+    if (data.containsKey('holed_out')) {
+      context.handle(
+        _holedOutMeta,
+        holedOut.isAcceptableOrUnknown(data['holed_out']!, _holedOutMeta),
+      );
+    }
+    if (data.containsKey('manual_strokes')) {
+      context.handle(
+        _manualStrokesMeta,
+        manualStrokes.isAcceptableOrUnknown(
+          data['manual_strokes']!,
+          _manualStrokesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -681,6 +746,18 @@ class $HolesTable extends Holes with TableInfo<$HolesTable, HoleRow> {
           data['${effectivePrefix}fairway'],
         ),
       ),
+      pickedUp: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}picked_up'],
+      )!,
+      holedOut: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}holed_out'],
+      )!,
+      manualStrokes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}manual_strokes'],
+      ),
     );
   }
 
@@ -710,6 +787,12 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
   /// Als Text gespeichert ("left", "hit", "right"). Text statt Zahl, damit
   /// ein späteres Umsortieren des Enums keine alten Daten verfälscht.
   final Fairway? fairway;
+
+  /// Seit Version 12: aufgehoben, eingelocht ohne Kartenschlag aufs Grün,
+  /// Schläge der Scorecard vor dem ersten Kartenschlag (siehe HoleScore).
+  final bool pickedUp;
+  final bool holedOut;
+  final int? manualStrokes;
   const HoleRow({
     required this.id,
     required this.roundId,
@@ -719,6 +802,9 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
     required this.strokes,
     required this.putts,
     this.fairway,
+    required this.pickedUp,
+    required this.holedOut,
+    this.manualStrokes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -735,6 +821,11 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
         $HolesTable.$converterfairwayn.toSql(fairway),
       );
     }
+    map['picked_up'] = Variable<bool>(pickedUp);
+    map['holed_out'] = Variable<bool>(holedOut);
+    if (!nullToAbsent || manualStrokes != null) {
+      map['manual_strokes'] = Variable<int>(manualStrokes);
+    }
     return map;
   }
 
@@ -750,6 +841,11 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
       fairway: fairway == null && nullToAbsent
           ? const Value.absent()
           : Value(fairway),
+      pickedUp: Value(pickedUp),
+      holedOut: Value(holedOut),
+      manualStrokes: manualStrokes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(manualStrokes),
     );
   }
 
@@ -769,6 +865,9 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
       fairway: $HolesTable.$converterfairwayn.fromJson(
         serializer.fromJson<String?>(json['fairway']),
       ),
+      pickedUp: serializer.fromJson<bool>(json['pickedUp']),
+      holedOut: serializer.fromJson<bool>(json['holedOut']),
+      manualStrokes: serializer.fromJson<int?>(json['manualStrokes']),
     );
   }
   @override
@@ -785,6 +884,9 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
       'fairway': serializer.toJson<String?>(
         $HolesTable.$converterfairwayn.toJson(fairway),
       ),
+      'pickedUp': serializer.toJson<bool>(pickedUp),
+      'holedOut': serializer.toJson<bool>(holedOut),
+      'manualStrokes': serializer.toJson<int?>(manualStrokes),
     };
   }
 
@@ -797,6 +899,9 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
     int? strokes,
     int? putts,
     Value<Fairway?> fairway = const Value.absent(),
+    bool? pickedUp,
+    bool? holedOut,
+    Value<int?> manualStrokes = const Value.absent(),
   }) => HoleRow(
     id: id ?? this.id,
     roundId: roundId ?? this.roundId,
@@ -806,6 +911,11 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
     strokes: strokes ?? this.strokes,
     putts: putts ?? this.putts,
     fairway: fairway.present ? fairway.value : this.fairway,
+    pickedUp: pickedUp ?? this.pickedUp,
+    holedOut: holedOut ?? this.holedOut,
+    manualStrokes: manualStrokes.present
+        ? manualStrokes.value
+        : this.manualStrokes,
   );
   HoleRow copyWithCompanion(HolesCompanion data) {
     return HoleRow(
@@ -819,6 +929,11 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
       strokes: data.strokes.present ? data.strokes.value : this.strokes,
       putts: data.putts.present ? data.putts.value : this.putts,
       fairway: data.fairway.present ? data.fairway.value : this.fairway,
+      pickedUp: data.pickedUp.present ? data.pickedUp.value : this.pickedUp,
+      holedOut: data.holedOut.present ? data.holedOut.value : this.holedOut,
+      manualStrokes: data.manualStrokes.present
+          ? data.manualStrokes.value
+          : this.manualStrokes,
     );
   }
 
@@ -832,7 +947,10 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
           ..write('lengthMeters: $lengthMeters, ')
           ..write('strokes: $strokes, ')
           ..write('putts: $putts, ')
-          ..write('fairway: $fairway')
+          ..write('fairway: $fairway, ')
+          ..write('pickedUp: $pickedUp, ')
+          ..write('holedOut: $holedOut, ')
+          ..write('manualStrokes: $manualStrokes')
           ..write(')'))
         .toString();
   }
@@ -847,6 +965,9 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
     strokes,
     putts,
     fairway,
+    pickedUp,
+    holedOut,
+    manualStrokes,
   );
   @override
   bool operator ==(Object other) =>
@@ -859,7 +980,10 @@ class HoleRow extends DataClass implements Insertable<HoleRow> {
           other.lengthMeters == this.lengthMeters &&
           other.strokes == this.strokes &&
           other.putts == this.putts &&
-          other.fairway == this.fairway);
+          other.fairway == this.fairway &&
+          other.pickedUp == this.pickedUp &&
+          other.holedOut == this.holedOut &&
+          other.manualStrokes == this.manualStrokes);
 }
 
 class HolesCompanion extends UpdateCompanion<HoleRow> {
@@ -871,6 +995,9 @@ class HolesCompanion extends UpdateCompanion<HoleRow> {
   final Value<int> strokes;
   final Value<int> putts;
   final Value<Fairway?> fairway;
+  final Value<bool> pickedUp;
+  final Value<bool> holedOut;
+  final Value<int?> manualStrokes;
   const HolesCompanion({
     this.id = const Value.absent(),
     this.roundId = const Value.absent(),
@@ -880,6 +1007,9 @@ class HolesCompanion extends UpdateCompanion<HoleRow> {
     this.strokes = const Value.absent(),
     this.putts = const Value.absent(),
     this.fairway = const Value.absent(),
+    this.pickedUp = const Value.absent(),
+    this.holedOut = const Value.absent(),
+    this.manualStrokes = const Value.absent(),
   });
   HolesCompanion.insert({
     this.id = const Value.absent(),
@@ -890,6 +1020,9 @@ class HolesCompanion extends UpdateCompanion<HoleRow> {
     required int strokes,
     required int putts,
     this.fairway = const Value.absent(),
+    this.pickedUp = const Value.absent(),
+    this.holedOut = const Value.absent(),
+    this.manualStrokes = const Value.absent(),
   }) : roundId = Value(roundId),
        number = Value(number),
        par = Value(par),
@@ -905,6 +1038,9 @@ class HolesCompanion extends UpdateCompanion<HoleRow> {
     Expression<int>? strokes,
     Expression<int>? putts,
     Expression<String>? fairway,
+    Expression<bool>? pickedUp,
+    Expression<bool>? holedOut,
+    Expression<int>? manualStrokes,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -915,6 +1051,9 @@ class HolesCompanion extends UpdateCompanion<HoleRow> {
       if (strokes != null) 'strokes': strokes,
       if (putts != null) 'putts': putts,
       if (fairway != null) 'fairway': fairway,
+      if (pickedUp != null) 'picked_up': pickedUp,
+      if (holedOut != null) 'holed_out': holedOut,
+      if (manualStrokes != null) 'manual_strokes': manualStrokes,
     });
   }
 
@@ -927,6 +1066,9 @@ class HolesCompanion extends UpdateCompanion<HoleRow> {
     Value<int>? strokes,
     Value<int>? putts,
     Value<Fairway?>? fairway,
+    Value<bool>? pickedUp,
+    Value<bool>? holedOut,
+    Value<int?>? manualStrokes,
   }) {
     return HolesCompanion(
       id: id ?? this.id,
@@ -937,6 +1079,9 @@ class HolesCompanion extends UpdateCompanion<HoleRow> {
       strokes: strokes ?? this.strokes,
       putts: putts ?? this.putts,
       fairway: fairway ?? this.fairway,
+      pickedUp: pickedUp ?? this.pickedUp,
+      holedOut: holedOut ?? this.holedOut,
+      manualStrokes: manualStrokes ?? this.manualStrokes,
     );
   }
 
@@ -969,6 +1114,15 @@ class HolesCompanion extends UpdateCompanion<HoleRow> {
         $HolesTable.$converterfairwayn.toSql(fairway.value),
       );
     }
+    if (pickedUp.present) {
+      map['picked_up'] = Variable<bool>(pickedUp.value);
+    }
+    if (holedOut.present) {
+      map['holed_out'] = Variable<bool>(holedOut.value);
+    }
+    if (manualStrokes.present) {
+      map['manual_strokes'] = Variable<int>(manualStrokes.value);
+    }
     return map;
   }
 
@@ -982,7 +1136,10 @@ class HolesCompanion extends UpdateCompanion<HoleRow> {
           ..write('lengthMeters: $lengthMeters, ')
           ..write('strokes: $strokes, ')
           ..write('putts: $putts, ')
-          ..write('fairway: $fairway')
+          ..write('fairway: $fairway, ')
+          ..write('pickedUp: $pickedUp, ')
+          ..write('holedOut: $holedOut, ')
+          ..write('manualStrokes: $manualStrokes')
           ..write(')'))
         .toString();
   }
@@ -3844,6 +4001,9 @@ typedef $$HolesTableCreateCompanionBuilder = HolesCompanion Function({
   required int strokes,
   required int putts,
   Value<Fairway?> fairway,
+  Value<bool> pickedUp,
+  Value<bool> holedOut,
+  Value<int?> manualStrokes,
 });
 typedef $$HolesTableUpdateCompanionBuilder = HolesCompanion Function({
   Value<int> id,
@@ -3854,6 +4014,9 @@ typedef $$HolesTableUpdateCompanionBuilder = HolesCompanion Function({
   Value<int> strokes,
   Value<int> putts,
   Value<Fairway?> fairway,
+  Value<bool> pickedUp,
+  Value<bool> holedOut,
+  Value<int?> manualStrokes,
 });
 
 final class $$HolesTableReferences
@@ -3958,6 +4121,21 @@ class $$HolesTableFilterComposer extends Composer<_$AppDatabase, $HolesTable> {
         column: $table.fairway,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<bool> get pickedUp => $composableBuilder(
+    column: $table.pickedUp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get holedOut => $composableBuilder(
+    column: $table.holedOut,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get manualStrokes => $composableBuilder(
+    column: $table.manualStrokes,
+    builder: (column) => ColumnFilters(column),
+  );
 
   $$RoundsTableFilterComposer get roundId {
     final $$RoundsTableFilterComposer composer = $composerBuilder(
@@ -4077,6 +4255,21 @@ class $$HolesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get pickedUp => $composableBuilder(
+    column: $table.pickedUp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get holedOut => $composableBuilder(
+    column: $table.holedOut,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get manualStrokes => $composableBuilder(
+    column: $table.manualStrokes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RoundsTableOrderingComposer get roundId {
     final $$RoundsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4132,6 +4325,17 @@ class $$HolesTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<Fairway?, String> get fairway =>
       $composableBuilder(column: $table.fairway, builder: (column) => column);
+
+  GeneratedColumn<bool> get pickedUp =>
+      $composableBuilder(column: $table.pickedUp, builder: (column) => column);
+
+  GeneratedColumn<bool> get holedOut =>
+      $composableBuilder(column: $table.holedOut, builder: (column) => column);
+
+  GeneratedColumn<int> get manualStrokes => $composableBuilder(
+    column: $table.manualStrokes,
+    builder: (column) => column,
+  );
 
   $$RoundsTableAnnotationComposer get roundId {
     final $$RoundsTableAnnotationComposer composer = $composerBuilder(
@@ -4247,6 +4451,9 @@ class $$HolesTableTableManager
                 Value<int> strokes = const Value.absent(),
                 Value<int> putts = const Value.absent(),
                 Value<Fairway?> fairway = const Value.absent(),
+                Value<bool> pickedUp = const Value.absent(),
+                Value<bool> holedOut = const Value.absent(),
+                Value<int?> manualStrokes = const Value.absent(),
               }) => HolesCompanion(
                 id: id,
                 roundId: roundId,
@@ -4256,6 +4463,9 @@ class $$HolesTableTableManager
                 strokes: strokes,
                 putts: putts,
                 fairway: fairway,
+                pickedUp: pickedUp,
+                holedOut: holedOut,
+                manualStrokes: manualStrokes,
               ),
           createCompanionCallback:
               ({
@@ -4267,6 +4477,9 @@ class $$HolesTableTableManager
                 required int strokes,
                 required int putts,
                 Value<Fairway?> fairway = const Value.absent(),
+                Value<bool> pickedUp = const Value.absent(),
+                Value<bool> holedOut = const Value.absent(),
+                Value<int?> manualStrokes = const Value.absent(),
               }) => HolesCompanion.insert(
                 id: id,
                 roundId: roundId,
@@ -4276,6 +4489,9 @@ class $$HolesTableTableManager
                 strokes: strokes,
                 putts: putts,
                 fairway: fairway,
+                pickedUp: pickedUp,
+                holedOut: holedOut,
+                manualStrokes: manualStrokes,
               ),
           withReferenceMapper: (p0) => p0
               .map(

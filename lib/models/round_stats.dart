@@ -15,7 +15,7 @@ class RoundStats {
 
   /// [rounds] in beliebiger Reihenfolge; der Verlauf wird nach Datum sortiert.
   factory RoundStats.from(List<Round> rounds, {int trendLength = 10}) {
-    final holes = [for (final round in rounds) ...round.holes];
+    final holes = [for (final round in rounds) ...round.scoredHoles];
     final fairwayHoles = holes.where((h) => h.hasFairway).length;
     final fairwaysHit = rounds.fold(0, (sum, r) => sum + r.fairwaysHit);
     final putts = rounds.fold(0, (sum, r) => sum + r.totalPutts);

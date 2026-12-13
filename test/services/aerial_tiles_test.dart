@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -57,6 +58,8 @@ void main() {
         20,
       );
       expect(zoomFor(pixelsPerMeter: 0.0001, latitude: 47), 12);
+      // Karte noch ohne Grösse: kein Absturz.
+      expect(zoomFor(pixelsPerMeter: 0, latitude: 47), 12);
     });
 
     test('Kacheln, die ein Gebiet abdecken', () {
@@ -85,11 +88,19 @@ void main() {
       final tiles = AerialTiles(source);
       addTearDown(tiles.dispose);
       var notified = 0;
-      tiles.addListener(() => notified++);
+      // Das Dekodieren des Bilds läuft echt asynchron und dauert unter Last
+      // unterschiedlich lang: auf die Meldung warten statt auf eine feste
+      // Anzahl Ereignisse.
+      final loaded = Completer<void>();
+      tiles.addListener(() {
+        notified++;
+        if (!loaded.isCompleted) loaded.complete();
+      });
       const key = TileKey(18, 1, 2);
 
       expect(tiles.image(key), isNull); // noch nicht da
       expect(tiles.image(key), isNull); // lädt schon, nicht doppelt
+      await loaded.future.timeout(const Duration(seconds: 10));
       await pumpEventQueue();
 
       expect(notified, 1);

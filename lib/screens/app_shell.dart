@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/club_repository.dart';
 import '../data/course_catalog.dart';
+import '../tracker/tracker_course.dart';
 import '../data/course_repository.dart';
 import '../data/profile_repository.dart';
 import '../data/round_repository.dart';
@@ -528,6 +530,16 @@ class _AppShellState extends State<AppShell> {
           onProfileChanged: _saveProfile,
           onReplayOnboarding: _replayOnboarding,
           onDeleteAllData: widget.deleteAllData == null ? null : _deleteAllData,
+          // Nur in Debug-Versionen gebraucht (versteckter Tracker-Bereich)
+          trackerCourses: kDebugMode
+              ? TrackerCourseSource(
+                  courses: _courses,
+                  load: (summary) => widget.courseRepository.details(
+                    name: summary.name,
+                    osmIds: summary.osmIds,
+                  ),
+                )
+              : null,
         ),
       ),
     );

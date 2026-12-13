@@ -37,3 +37,12 @@ CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="Parlo Tracker"
 CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=512
 # Speicher von NimBLE ins PSRAM, das interne RAM braucht das Display
 CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+
+# Anzeige: Schriftdateien (TTF) direkt darstellen statt vorab umwandeln,
+# genug Zeichen im Zwischenspeicher. Speicher von LVGL aus dem PSRAM
+# (main/lvgl_memory.c) statt eines festen 64-KB-Topfs im internen RAM.
+CONFIG_LV_USE_TINY_TTF=y
+CONFIG_LV_TINY_TTF_CACHE_GLYPH_CNT=256
+CONFIG_LV_USE_CUSTOM_MALLOC=y
+# Bildschirmfoto für die Diagnose-Version (ui.c)
+CONFIG_LV_USE_SNAPSHOT=y

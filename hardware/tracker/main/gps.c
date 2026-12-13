@@ -292,6 +292,11 @@ static void gps_task(void *arg)
     }
 }
 
+void gps_get_state(gps_state_t *out)
+{
+    *out = state;
+}
+
 void gps_set_callback(void (*on_update)(const gps_state_t *state))
 {
     update_cb = on_update;

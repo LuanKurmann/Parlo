@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../models/profile.dart';
 import '../models/settings.dart';
@@ -7,6 +9,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_card.dart';
 import 'legal_screen.dart';
+import 'tracker_screen.dart';
+import '../tracker/tracker_course.dart';
 import '../widgets/circle_back_button.dart';
 import '../widgets/hold_button.dart';
 import '../widgets/segmented_choice.dart';
@@ -15,6 +19,10 @@ import '../widgets/segmented_choice.dart';
 ///
 /// Stateful, weil sich die Anzeige sofort ändern soll, wenn man umschaltet.
 /// Gespeichert wird über [onChanged] beim Eltern-Widget (AppShell).
+/// Versteckter Tracker-Bereich (ESP über Bluetooth), nur in Debug-Versionen:
+/// 7× auf die Version tippen. Bleibt freigeschaltet, solange die App läuft.
+bool trackerUnlocked = false;
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -24,6 +32,7 @@ class SettingsScreen extends StatefulWidget {
     required this.onProfileChanged,
     this.onReplayOnboarding,
     this.onDeleteAllData,
+    this.trackerCourses,
   });
 
   final Settings settings;
@@ -34,6 +43,9 @@ class SettingsScreen extends StatefulWidget {
 
   /// "Alle Daten löschen", nach der Rückfrage. null = kein Eintrag.
   final Future<void> Function()? onDeleteAllData;
+
+  /// Plätze für den versteckten Tracker-Bereich (nur Debug-Versionen).
+  final TrackerCourseSource? trackerCourses;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -49,6 +61,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// Handicap, das "Noch kein Handicap" überlebt: Schaltet man es aus und
   /// wieder ein, ist der alte Wert noch da.
   late double _lastHandicap = widget.profile.handicap ?? 36.0;
+
+  /// App-Version, nur in Debug-Versionen angezeigt.
+  String? _version;
+  int _versionTaps = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // kDebugMode ist eine Konstante: In der Store-Version (release) wirft
+    // der Compiler alles weg, was nur bei true läuft.
+    if (kDebugMode) {
+      PackageInfo.fromPlatform().then(
+        (info) {
+          if (mounted) {
+            setState(() => _version = '${info.version} (${info.buildNumber})');
+          }
+        },
+        onError: (Object _) {}, // in Tests gibt es kein PackageInfo
+      );
+    }
+  }
+
+  void _tapVersion() {
+    if (trackerUnlocked) return _openTracker();
+    _versionTaps++;
+    final left = 7 - _versionTaps;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (left <= 0) {
+      setState(() => trackerUnlocked = true);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Tracker freigeschaltet')),
+      );
+      _openTracker();
+    } else if (_versionTaps >= 3) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Noch $left× tippen'),
+          duration: const Duration(milliseconds: 800),
+        ),
+      );
+    }
+  }
+
+  void _openTracker() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => TrackerScreen(courses: widget.trackerCourses),
+    ),
+  );
 
   @override
   void dispose() {
@@ -275,6 +335,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         title: 'Einführung erneut ansehen',
                         onTap: replay,
                       ),
+                    if (kDebugMode && trackerUnlocked)
+                      _LinkRow(title: 'Tracker', onTap: _openTracker),
                   ],
                 ),
               ),
@@ -329,6 +391,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
+            if (kDebugMode && _version != null) ...[
+              const SizedBox(height: 22),
+              Center(
+                child: GestureDetector(
+                  onTap: _tapVersion,
+                  // Auch auf den Rand um den Text tippen können
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Text(
+                      'Parlo $_version',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

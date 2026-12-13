@@ -71,6 +71,16 @@ Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaV
 - Luftbild: SWISSIMAGE-Kacheln von swisstopo (`lib/services/aerial_tiles.dart`, Web-Mercator, frei mit Quellenangabe „© swisstopo“, nur Schweiz/Liechtenstein). Jede Kachel wird per Transformation an ihre Ecken auf die gedrehte Karte gelegt. Kacheln nur im Speicher (kein Offline-Cache). In Tests eine eigene `TileSource`, nie echtes Netz.
 - GPS nur über das Interface `LocationService` (`lib/services/`); in Tests `FakeLocationService` aus `test/fakes/`.
 
+## ESP-Tracker (nur Branch `esp-tracker`)
+
+- Firmware in `hardware/tracker/` (ESP-IDF). Version: `PROJECT_VER` in `hardware/tracker/CMakeLists.txt`, bei jeder neuen Firmware erhöhen.
+- App: versteckter Bildschirm `lib/screens/tracker_screen.dart`, nur in Debug-Versionen (`kDebugMode`): Einstellungen → 7× auf „Parlo <Version>“ tippen. Bluetooth-Erlaubnis nur im Debug-Manifest (`android/app/src/debug/`).
+- Bluetooth über `universal_ble` (BSD). **Nicht** `flutter_blue_plus`: eigene Lizenz, kostenpflichtig für kommerzielle Apps, sendet Daten beim Bauen.
+- Protokoll in `lib/tracker/tracker_protocol.dart` (Gegenstück `hardware/tracker/main/tracker_ble.c`): Update-Pakete ohne Einzel-Quittung, je mit 4 Bytes Position; der Tracker meldet `ack`/`resend`. Tests mit `FakeTrackerLink` (`test/fakes/`).
+- Plätze auf den Tracker: `trackerCourseJson` (`lib/tracker/tracker_course.dart`) macht ein kompaktes JSON (pro Loch Par, Abschlag, Grün-Mitte, Umriss mit max. 24 Punkten, nur ASCII, weil die Tracker-Schrift keine Umlaute kennt). Übertragen mit Befehl `course <Bytes>` statt `begin`; der Tracker (`hardware/tracker/main/course.c`) speichert es auf der SD-Karte (`/sdcard/courses/`, 8.3-Namen) und merkt sich den aktiven Platz in `active.txt`. BOOT = nächstes Loch, PWR = vorheriges.
+- Tracker-Anzeige: `hardware/tracker/main/ui.c` (LVGL, Plus Jakarta Sans als TTF eingebettet, Tiny TTF). LVGL-Speicher aus dem PSRAM (`lvgl_memory.c`), sonst fehlt dem Display der DMA-Puffer (schwarze Rechtecke). Bildschirmfoto: Diagnose-Version `idf.py -DSCREENSHOT=1 build` flashen, dann `tools/screenshot.py <port> bild.png`; `tools/tracker_cmd.py <port> demo|live|home|next` (demo = Position auf dem Fairway vortäuschen).
+- Neue Firmware in die App: `hardware/tracker/tools/copy_to_app.sh` (baut und kopiert nach `assets/tracker/`). Vom Mac testen: `hardware/tracker/tools/ble_tool.py info|update <bin>`.
+
 ## Rechtliches
 
 - Datenschutzerklärung und Impressum: `lib/legal/legal_texts.dart`, angezeigt unter Einstellungen → Rechtliches. **Anpassen, sobald die App neue Daten speichert oder einen neuen Server kontaktiert.** Dieselben Texte als Webseite (für die Stores): `dart run tool/build_legal_site.dart` schreibt `site/`, der Workflow `pages.yml` veröffentlicht sie auf https://luankurmann.github.io/Parlo/. Nach jeder Textänderung neu erzeugen, sonst schlägt `legal_site_test` fehl.

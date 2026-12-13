@@ -8,6 +8,8 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Parlo zeigt dir Plätze in der Nähe und die Distanz zum Grün. Dein Standort bleibt auf dem Gerät.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Parlo verbindet sich mit deinem Parlo Tracker.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Parlo</string>
 	<key>CFBundleExecutable</key>

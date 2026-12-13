@@ -4,4 +4,11 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Bluetooth für den versteckten Tracker-Bereich (ESP), nur in
+         Debug-Versionen. Die Store-Version fragt nie nach Bluetooth.
+         neverForLocation: Wir bestimmen mit Bluetooth keinen Standort, darum
+         braucht die Suche ab Android 12 keine Standort-Erlaubnis. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 </manifest>

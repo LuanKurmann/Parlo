@@ -13,6 +13,8 @@ dependencies:
     sdk: flutter
   geolocator: ^14.2.0
   http: ^1.7.0
+  package_info_plus: ^10.2.2
+  universal_ble: ^3.1.0
 
 dev_dependencies:
   flutter_test:
@@ -32,6 +34,8 @@ flutter:
     - assets/courses_ch.json
     # Details aller Plätze (tool/fetch_course_details.dart), gzip-gepackt.
     - assets/course_details/
+    # Firmware für den ESP-Tracker (hardware/tracker/tools/copy_to_app.sh).
+    - assets/tracker/
     # Lizenz der Schrift, erscheint auf der Lizenzseite der App.
     - assets/fonts/OFL.txt
 

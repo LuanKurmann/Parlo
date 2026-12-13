@@ -22,5 +22,8 @@ void gps_flush_bus(void);
 // GPS starten (eigene Task, fragt alle 500 ms ab).
 void gps_start(void);
 
+// Aktuellen Stand kopieren (z. B. für Bluetooth).
+void gps_get_state(gps_state_t *out);
+
 // Wer bei jeder neuen Meldung informiert werden will (z. B. die Anzeige).
 void gps_set_callback(void (*on_update)(const gps_state_t *state));

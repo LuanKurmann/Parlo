@@ -79,12 +79,19 @@ class _Segment extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             boxShadow: selected ? AppColors.cardShadow : null,
           ),
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.text,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          // Bei grosser Schrift verkleinern statt abschneiden
+          // ("Scorecard" wurde sonst zu "Score").
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
+              ),
             ),
           ),
         ),

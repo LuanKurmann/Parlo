@@ -46,3 +46,11 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Store-Bilder: Nur Icon-Quellen (branding/icon) und die fertigen
+# Upload-Bilder (branding/store/upload) gehören ins Repo. Rohbilder und
+# Zwischenstufen erzeugen die Skripte in tool/marketing/ jederzeit neu.
+/branding/screenshots/raw/
+/branding/store/appstore/
+/branding/store/play/
+/branding/video/

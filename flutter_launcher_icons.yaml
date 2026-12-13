@@ -1,0 +1,18 @@
+# Einstellungen für `dart run flutter_launcher_icons`.
+# Die Bilder erzeugt `flutter test tool/marketing/render_icon_test.dart`.
+flutter_launcher_icons:
+  image_path: "branding/icon/icon.png"
+
+  ios: true
+  # Der App Store verlangt ein Icon ohne Transparenz.
+  remove_alpha_ios: true
+
+  android: "ic_launcher"
+  min_sdk_android: 21
+  # Adaptives Icon (ab Android 8): zwei Ebenen, die das Gerät zuschneidet.
+  adaptive_icon_background: "branding/icon/background.png"
+  adaptive_icon_foreground: "branding/icon/foreground.png"
+  # Für ältere Android-Versionen wird image_path verwendet.
+  # Kein zusätzlicher Einzug: Die Grösse im sicheren Bereich legt schon
+  # das Render-Skript fest (Pfiff dort auf 74 % verkleinert).
+  adaptive_icon_foreground_inset: 0

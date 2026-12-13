@@ -1,0 +1,39 @@
+# Grundeinstellungen des Projekts. ESP-IDF erzeugt daraus beim ersten Build
+# die Datei sdkconfig (nicht im Git). Nur was hier steht, ist abgemacht.
+
+# Hardware des Boards: 16 MB Flash, 8 MB PSRAM (Octal, im Chip gestapelt)
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+
+# Grosse Schrift für die Anzeige (LVGL bringt Montserrat mit)
+CONFIG_LV_FONT_MONTSERRAT_48=y
+
+# Lange Dateinamen auf der SD-Karte (sonst nur 8.3 wie "PARLO.TXT")
+CONFIG_FATFS_LFN_HEAP=y
+
+# Meldungen direkt über USB (statt über UART0 an Pin 43/44). Erkennt,
+# wann der Mac wieder zuhört, und verstummt nicht dauerhaft.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# Speicheraufteilung mit zwei Firmware-Plätzen (partitions.csv), damit
+# Updates über Bluetooth möglich sind.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+# Startet eine neue Firmware nicht sauber (sie bestätigt sich nicht selbst),
+# kehrt der ESP beim nächsten Start zur alten zurück.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# Bluetooth Low Energy mit NimBLE (schlanker als Bluedroid), nur als
+# Peripherie (das Handy verbindet sich mit uns, nicht umgekehrt).
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="Parlo Tracker"
+# Grosse Pakete (bis 512 Bytes), damit Updates schneller gehen
+CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=512
+# Speicher von NimBLE ins PSRAM, das interne RAM braucht das Display
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y

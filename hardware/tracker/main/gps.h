@@ -1,0 +1,26 @@
+// GPS-Modul LC76G (Quectel) am I2C-Bus des Boards.
+#pragma once
+
+#include <stdbool.h>
+
+// Letzter bekannter Stand des GPS.
+typedef struct {
+    bool fix;          // true, sobald eine gültige Position vorliegt
+    int satellites;    // Anzahl genutzter Satelliten
+    int in_view;       // Anzahl sichtbarer Satelliten (alle Systeme)
+    double latitude;   // Breite in Grad (Norden positiv)
+    double longitude;  // Länge in Grad (Osten positiv)
+    bool responding;   // true, sobald das Modul überhaupt Daten liefert
+} gps_state_t;
+
+// Startet eine Task, die das GPS jede Sekunde abfragt.
+// on_update wird nach jeder Abfrage aufgerufen (in der GPS-Task!).
+// Ganz am Anfang von app_main aufrufen, vor allem anderen am I2C-Bus:
+// Bringt eine vom letzten Lauf angefangene Übertragung des GPS zu Ende.
+void gps_flush_bus(void);
+
+// GPS starten (eigene Task, fragt alle 500 ms ab).
+void gps_start(void);
+
+// Wer bei jeder neuen Meldung informiert werden will (z. B. die Anzeige).
+void gps_set_callback(void (*on_update)(const gps_state_t *state));

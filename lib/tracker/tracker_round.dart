@@ -19,13 +19,21 @@ import '../models/shot.dart';
 ///
 /// Gibt null zurück, wenn kein Loch gespielt wurde. [now] gilt als Datum,
 /// wenn das GPS beim Spielen noch keine Zeit kannte.
-Round? roundFromTracker(String text, {required DateTime now}) {
+///
+/// [clubFor] übersetzt die Schlüssel der Schläger (`club 0 1 iron7`) in
+/// Schläger der App; ohne bleiben die Schläge ohne Schläger.
+Round? roundFromTracker(
+  String text, {
+  required DateTime now,
+  Club Function(String key)? clubFor,
+}) {
   String? id, name;
   DateTime? date;
   final holes = <({int number, int par, int length})>[];
   final marks = <int, List<GeoPoint>>{};
   final balls = <int, GeoPoint?>{};
   final putts = <int, int>{};
+  final clubs = <(int, int), String>{};
 
   for (final line in text.split('\n')) {
     final trimmed = line.trim();
@@ -54,6 +62,9 @@ Round? roundFromTracker(String text, {required DateTime now}) {
       case 'ball' when f.length == 4:
         final hole = int.tryParse(f[0]);
         if (hole != null) balls[hole] = f[1] == '1' ? _point(f[2], f[3]) : null;
+      case 'club' when f.length == 3:
+        final hole = int.tryParse(f[0]), shot = int.tryParse(f[1]);
+        if (hole != null && shot != null) clubs[(hole, shot)] = f[2];
       case 'putts' when f.length == 2:
         final hole = int.tryParse(f[0]);
         final count = int.tryParse(f[1]);
@@ -69,6 +80,10 @@ Round? roundFromTracker(String text, {required DateTime now}) {
     final strokes = points.length + holePutts;
     if (strokes == 0) continue; // nicht gespielt
     final ball = balls[i];
+    Club? club(int s) => switch (clubs[(i, s)]) {
+      final key? => clubFor?.call(key),
+      null => null,
+    };
     scores.add(
       HoleScore(
         number: hole.number,
@@ -83,9 +98,9 @@ Round? roundFromTracker(String text, {required DateTime now}) {
           // Er zählt trotzdem (strokes), hat aber keine Distanz.
           for (var s = 0; s < points.length; s++)
             if (s + 1 < points.length)
-              Shot(from: points[s], to: points[s + 1])
+              Shot(from: points[s], to: points[s + 1], club: club(s))
             else if (ball != null)
-              Shot(from: points[s], to: ball, onGreen: true),
+              Shot(from: points[s], to: ball, club: club(s), onGreen: true),
         ],
       ),
     );

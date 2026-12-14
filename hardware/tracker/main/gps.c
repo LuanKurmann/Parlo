@@ -117,7 +117,10 @@ static void parse_sentence(char *sentence)
 
     // RMC: Datum und Zeit (UTC). f[1] = hhmmss.ss, f[9] = ddmmyy; das Modul
     // kennt sie, sobald es Satelliten empfängt (auch vor dem Fix)
-    if (strcmp(type, "RMC") == 0 && n > 9 && strlen(f[1]) >= 6 && strlen(f[9]) == 6) {
+    // Nur mit Status "A" (gültig): ohne Fix meldet das Modul sonst ein
+    // Phantasiedatum (z. B. 2080)
+    if (strcmp(type, "RMC") == 0 && n > 9 && f[2][0] == 'A' && strlen(f[1]) >= 6 &&
+        strlen(f[9]) == 6) {
         const char *t = f[1], *d = f[9];
         snprintf(state.utc, sizeof state.utc, "20%c%c-%c%c-%c%cT%c%c:%c%c:%c%cZ", d[4], d[5],
                  d[2], d[3], d[0], d[1], t[0], t[1], t[2], t[3], t[4], t[5]);

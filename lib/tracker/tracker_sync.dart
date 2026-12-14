@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../models/club.dart';
 import '../models/round.dart';
 import 'ble_tracker.dart';
 import 'tracker_protocol.dart';
@@ -14,6 +15,7 @@ class TrackerRoundSync {
     required this.bluetooth,
     required this.save,
     this.prepareRound,
+    this.clubFor,
     this.searchTime = const Duration(seconds: 6),
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
@@ -26,6 +28,9 @@ class TrackerRoundSync {
 
   /// Ergänzt die Runde mit Daten der App (richtiger Name, Längen).
   final Future<Round> Function(Round round)? prepareRound;
+
+  /// Schläger zu einem Schlüssel (Bag der App, eigene Schläger).
+  final Club Function(String key)? clubFor;
 
   final Duration searchTime;
   final DateTime Function() _clock;
@@ -53,7 +58,7 @@ class TrackerRoundSync {
       final imported = <Round>[];
       for (final name in await rounds.list()) {
         final text = await rounds.fetch(name);
-        var round = roundFromTracker(text, now: _clock());
+        var round = roundFromTracker(text, now: _clock(), clubFor: clubFor);
         if (round != null) {
           round = await prepareRound?.call(round) ?? round;
           await save(round);

@@ -16,9 +16,11 @@ import '../models/club.dart';
 import '../models/club_distances.dart';
 import '../models/course.dart';
 import '../models/course_summary.dart';
+import '../models/fairway_check.dart';
 import '../models/geo_point.dart';
 import '../models/green.dart';
 import '../models/hole_score.dart';
+import '../models/penalty.dart';
 import '../models/profile.dart';
 import '../models/progress.dart';
 import '../models/round.dart';
@@ -207,6 +209,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       : TrackerRoundSync(
           bluetooth: widget.trackerBluetooth!,
           prepareRound: _completeTrackerRound,
+          clubFor: (key) =>
+              Club.standardByKey(key) ??
+              _customClubs.where((c) => c.key == key).firstOrNull ??
+              Club.unknown(key),
           save: _saveTrackerRound,
         );
   Timer? _syncTimer;
@@ -265,12 +271,25 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               strokes: hole.strokes,
               putts: hole.putts,
               shots: hole.shots,
+              fairway: _trackerFairway(details, layout, hole),
             ),
         ],
       );
     } catch (_) {
       return round; // offline o. Ä.: Namen vom Tracker behalten
     }
+  }
+
+  /// Fairway wie in der App: Wo ist der Abschlag gelandet? (Nur Par 4/5
+  /// und nur, wenn OSM dort ein Fairway kennt.)
+  Fairway? _trackerFairway(
+    CourseDetails course,
+    CourseLayout layout,
+    HoleScore hole,
+  ) {
+    final mapHole = layout.hole(hole.number);
+    if (!hole.hasFairway || mapHole == null || hole.shots.isEmpty) return null;
+    return fairwayFor(mapHole, hole.shots.first.to, course.features);
   }
 
   Future<void> _saveTrackerRound(Round round) async {
@@ -696,6 +715,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           trackerCourses: kDebugMode
               ? TrackerCourseSource(
                   courses: _courses,
+                  clubs: [
+                    for (final d in clubDistances(_rounds, _bag))
+                      if (_bag.contains(d.club)) d,
+                  ],
                   load: (summary) => widget.courseRepository.details(
                     name: summary.name,
                     osmIds: summary.osmIds,

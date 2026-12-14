@@ -61,6 +61,10 @@ if s.get("active"):
     tee, green = hole["t"], hole["g"]
     t.set_position(tee[0] + 0.5 * (green[0] - tee[0]), tee[1] + 0.5 * (green[1] - tee[1]))
     ok &= check("Runde mit Distanz")
+    t.command("boot")  # Schlag: Schlägerwahl erscheint (falls der Platz Schläger hat)
+    ok &= check("Schlaeger waehlen")
+    t.command("pwr")   # übernehmen
+    t.command("pwr")   # Schlag wieder löschen
     t.command("end")
     ok &= check("Runde beenden")
     t.command("boot")  # weiter

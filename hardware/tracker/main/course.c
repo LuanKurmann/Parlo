@@ -43,9 +43,18 @@ typedef struct {
     point_t outline[MAX_OUTLINE];
 } hole_t;
 
+// Schläger aus dem Bag der App (mit dem Platz geschickt)
+typedef struct {
+    char key[24];    // Schlüssel der App, z. B. "iron7" oder "custom:3"
+    char name[24];   // Anzeige, z. B. "Eisen 7"
+    int meters;      // typische Distanz (gemessen oder Standard)
+} club_t;
+
 typedef struct {
     char id[128];   // Kennung der App: "<Anlage>|<Platz>"
     char name[64];
+    int club_count;
+    club_t clubs[COURSE_MAX_CLUBS];
     int hole_count;
     hole_t holes[MAX_HOLES];
 } course_t;
@@ -64,6 +73,7 @@ static void (*change_cb)(void);
 #define ROUND_FILE ROUND_DIR "/CURRENT.TXT"
 static point_t shots[MAX_HOLES][MAX_SHOTS];
 static int shot_count[MAX_HOLES];
+static signed char shot_club[MAX_HOLES][MAX_SHOTS];   // Index in course.clubs, -1 = keiner
 static int putts[MAX_HOLES];
 // Wo der Ball auf dem Grün liegt: Ende des letzten Schlags. Erst danach
 // zählen Putts. has_ball_pos = false, wenn beim Markieren kein GPS da war.
@@ -121,6 +131,20 @@ static bool parse(const char *json, size_t length, course_t *out)
                      layout->valuestring);
         } else {
             snprintf(out->name, sizeof out->name, "%s", name->valuestring);
+        }
+        // "c": [["driver", "Driver", 210], ...], vom längsten zum kürzesten
+        const cJSON *club;
+        cJSON_ArrayForEach(club, cJSON_GetObjectItem(root, "c")) {
+            const cJSON *key = cJSON_GetArrayItem(club, 0);
+            const cJSON *label = cJSON_GetArrayItem(club, 1);
+            const cJSON *meters = cJSON_GetArrayItem(club, 2);
+            if (out->club_count < COURSE_MAX_CLUBS && cJSON_IsString(key) &&
+                cJSON_IsString(label) && cJSON_IsNumber(meters)) {
+                club_t *c = &out->clubs[out->club_count++];
+                snprintf(c->key, sizeof c->key, "%s", key->valuestring);
+                snprintf(c->name, sizeof c->name, "%s", label->valuestring);
+                c->meters = meters->valueint;
+            }
         }
         const cJSON *item;
         cJSON_ArrayForEach(item, holes) {
@@ -300,6 +324,7 @@ static bool load_and_start(const char *file, int hole)
 //   hole <Nummer> <Par> <Meter Abschlag-Grün, 0 = unbekannt> (pro Loch, in
 //                                  der Reihenfolge: Index = Loch 0-basiert)
 //   shot <Loch 0-basiert> <Breite> <Länge>
+//   club <Loch> <Schlag 0-basiert> <Schlüssel der App>
 //   ball <Loch> <mit Position 0/1> <Breite> <Länge>
 //   putts <Loch> <Anzahl>
 static double distance(double lat1, double lon1, double lat2, double lon2);
@@ -334,6 +359,10 @@ static void save_round_locked(void)
     for (int h = 0; h < course.hole_count; h++) {
         for (int i = 0; i < shot_count[h]; i++) {
             fprintf(file, "shot %d %.7f %.7f\n", h, shots[h][i].lat, shots[h][i].lon);
+            int c = shot_club[h][i];
+            if (c >= 0 && c < course.club_count) {
+                fprintf(file, "club %d %d %s\n", h, i, course.clubs[c].key);
+            }
         }
         if (ball_marked[h]) {
             fprintf(file, "ball %d %d %.7f %.7f\n", h, has_ball_pos[h], ball_pos[h].lat,
@@ -361,6 +390,7 @@ static void load_round_locked(const char *file_name)
     while (fgets(line, sizeof line, file)) {
         int h, n;
         double lat, lon;
+        char key[24];
         if (sscanf(line, "course %31s", name) == 1) {
             if (strcmp(name, file_name) != 0) {
                 break;   // andere Runde: nicht übernehmen
@@ -369,7 +399,15 @@ static void load_round_locked(const char *file_name)
             // gelesen
         } else if (sscanf(line, "shot %d %lf %lf", &h, &lat, &lon) == 3 && h >= 0 &&
                    h < MAX_HOLES && shot_count[h] < MAX_SHOTS) {
+            shot_club[h][shot_count[h]] = -1;
             shots[h][shot_count[h]++] = (point_t){lat, lon};
+        } else if (sscanf(line, "club %d %d %23s", &h, &n, key) == 3 && h >= 0 &&
+                   h < MAX_HOLES && n >= 0 && n < shot_count[h]) {
+            for (int c = 0; c < course.club_count; c++) {
+                if (strcmp(course.clubs[c].key, key) == 0) {
+                    shot_club[h][n] = c;
+                }
+            }
         } else if (sscanf(line, "putts %d %d", &h, &n) == 2 && h >= 0 && h < MAX_HOLES) {
             putts[h] = n;
         } else if (sscanf(line, "ball %d %d %lf %lf", &h, &n, &lat, &lon) == 4 && h >= 0 &&
@@ -421,6 +459,7 @@ int course_mark_shot(double lat, double lon)
     int count = 0;
     xSemaphoreTake(lock, portMAX_DELAY);
     if (active && shot_count[hole_index] < MAX_SHOTS) {
+        shot_club[hole_index][shot_count[hole_index]] = -1;
         shots[hole_index][shot_count[hole_index]++] = (point_t){lat, lon};
         count = shot_count[hole_index];
         save_round_locked();
@@ -920,4 +959,57 @@ bool course_round_sent(const char *name)
         ESP_LOGI(TAG, "Runde übertragen: %s", name);
     }
     return ok;
+}
+
+// ---------------------------------------------------------------------
+// Schläger
+// ---------------------------------------------------------------------
+
+int course_clubs(char names[][24], int max)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    int count = active ? course.club_count : 0;
+    if (count > max) {
+        count = max;
+    }
+    for (int i = 0; i < count; i++) {
+        snprintf(names[i], 24, "%s", course.clubs[i].name);
+    }
+    xSemaphoreGive(lock);
+    return count;
+}
+
+int course_suggest_club(double lat, double lon)
+{
+    int best = -1;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    const hole_t *hole = active ? &course.holes[hole_index] : NULL;
+    if (hole && hole->has_green && course.club_count > 0) {
+        // Der Schläger, dessen Distanz am nächsten an der Distanz zum Grün
+        // liegt (wie der Tipp in der App, nur ohne Ziel)
+        double left = distance(lat, lon, hole->green.lat, hole->green.lon);
+        double best_gap = 1e9;
+        for (int i = 0; i < course.club_count; i++) {
+            double gap = fabs(course.clubs[i].meters - left);
+            if (gap < best_gap) {
+                best_gap = gap;
+                best = i;
+            }
+        }
+    } else if (active && course.club_count > 0) {
+        best = 0;
+    }
+    xSemaphoreGive(lock);
+    return best;
+}
+
+void course_set_last_club(int club)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    int n = active ? shot_count[hole_index] : 0;
+    if (n > 0 && club >= -1 && club < course.club_count) {
+        shot_club[hole_index][n - 1] = club;
+        save_round_locked();
+    }
+    xSemaphoreGive(lock);
 }

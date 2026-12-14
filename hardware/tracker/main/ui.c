@@ -81,6 +81,13 @@ static lv_obj_t *no_putt_button;      // "Nicht putten"
 static lv_obj_t *bottom_row;          // "Beenden" und "Putten"
 static lv_obj_t *ball_prompt;         // Grün: zuerst Ball markieren
 static lv_obj_t *confirm_view;        // Rückfrage darüber
+static lv_obj_t *club_view;           // Schläger wählen nach einem Schlag
+static lv_obj_t *club_ring;           // läuft ab: dann gilt die Wahl
+static lv_obj_t *club_prev, *club_name, *club_next, *club_info;
+static char club_names[COURSE_MAX_CLUBS][24];
+static int club_total, club_index, club_suggested, club_shot;
+static int64_t club_until;
+#define CLUB_PICK_US (8 * 1000000LL)
 
 // Immer sichtbar
 static lv_obj_t *battery_text;
@@ -412,8 +419,16 @@ static void on_confirm_end(lv_event_t *event)
 }
 
 // Wischen in der Runde: nach links = nächstes Loch, nach rechts = voriges
+static void club_step(int delta);
+
 static void on_gesture(lv_event_t *event)
 {
+    if (!lv_obj_has_flag(club_view, LV_OBJ_FLAG_HIDDEN)) {
+        // Schlägerwahl: wischen blättert (links/oben = kürzer)
+        lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
+        club_step(dir == LV_DIR_LEFT || dir == LV_DIR_TOP ? 1 : -1);
+        return;
+    }
     if (lv_obj_has_flag(course_screen, LV_OBJ_FLAG_HIDDEN) ||
         !lv_obj_has_flag(confirm_view, LV_OBJ_FLAG_HIDDEN) ||
         !lv_obj_has_flag(warning_view, LV_OBJ_FLAG_HIDDEN)) {
@@ -610,6 +625,114 @@ static void build_confirm(lv_obj_t *screen)
 }
 
 
+// ---------------------------------------------------------------------
+// Schläger wählen: nach jedem Schlag, Vorschlag nach Distanz zum Grün.
+// BOOT oder wischen = blättern, PWR oder antippen = übernehmen. Nach
+// 8 Sekunden ohne Eingabe gilt, was gerade steht.
+// ---------------------------------------------------------------------
+
+static void show_club(void)
+{
+    int prev = (club_index + club_total - 1) % club_total;
+    int next = (club_index + 1) % club_total;
+    lv_label_set_text(club_name, club_names[club_index]);
+    lv_label_set_text(club_prev, club_total > 2 ? club_names[prev] : "");
+    lv_label_set_text(club_next, club_total > 1 ? club_names[next] : "");
+    club_until = esp_timer_get_time() + CLUB_PICK_US;
+}
+
+static void club_step(int delta)
+{
+    club_index = (club_index + delta + club_total) % club_total;
+    show_club();
+}
+
+static void close_club(bool take)
+{
+    if (lv_obj_has_flag(club_view, LV_OBJ_FLAG_HIDDEN)) {
+        return;
+    }
+    lv_obj_add_flag(club_view, LV_OBJ_FLAG_HIDDEN);
+    if (take) {
+        course_set_last_club(club_index);
+        char text[48];
+        snprintf(text, sizeof text, "Schlag %d · %s", club_shot, club_names[club_index]);
+        ui_set_message(text);
+    }
+    update_hints();
+}
+
+static void on_club_clicked(lv_event_t *event)
+{
+    close_club(true);
+}
+
+// Läuft im LVGL-Task (Anzeige gesperrt): Ring nachführen, am Ende übernehmen
+static void club_tick(lv_timer_t *timer)
+{
+    if (lv_obj_has_flag(club_view, LV_OBJ_FLAG_HIDDEN)) {
+        return;
+    }
+    int64_t left = club_until - esp_timer_get_time();
+    if (left <= 0) {
+        close_club(true);
+    } else {
+        lv_arc_set_value(club_ring, (int)(left * 1000 / CLUB_PICK_US));
+    }
+}
+
+// false = keine Auswahl (der Platz kam ohne Schläger)
+static bool open_club(int shot, double lat, double lon, int meters_to_green)
+{
+    club_total = course_clubs(club_names, COURSE_MAX_CLUBS);
+    if (club_total == 0) {
+        return false;
+    }
+    club_shot = shot;
+    club_suggested = course_suggest_club(lat, lon);
+    club_index = club_suggested >= 0 ? club_suggested : 0;
+    if (meters_to_green >= 0) {
+        lv_label_set_text_fmt(club_info, "Schlag %d · %d m zum Grün", shot, meters_to_green);
+    } else {
+        lv_label_set_text_fmt(club_info, "Schlag %d", shot);
+    }
+    show_club();
+    lv_arc_set_value(club_ring, 1000);
+    lv_obj_remove_flag(club_view, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(message_text, LV_OBJ_FLAG_HIDDEN);   // nichts über dem Titel
+    return true;
+}
+
+static void build_club(lv_obj_t *screen)
+{
+    club_view = full_screen(screen);
+    lv_obj_set_style_bg_color(club_view, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(club_view, LV_OPA_COVER, 0);
+    lv_obj_add_flag(club_view, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(club_view, on_club_clicked, LV_EVENT_CLICKED, NULL);
+    club_ring = ring(club_view);
+    lv_obj_set_style_arc_color(club_ring, lv_color_hex(COLOR_LIME), LV_PART_INDICATOR);
+
+    lv_obj_t *title = label(club_view, font_small, COLOR_MUTED);
+    lv_label_set_text(title, "Schläger");
+    lv_obj_align(title, LV_ALIGN_CENTER, 0, -118);
+    club_prev = label(club_view, font_small, COLOR_TRACK_LIGHT);
+    lv_obj_align(club_prev, LV_ALIGN_CENTER, 0, -66);
+    // Aktueller Schläger als grüne Pille in der Mitte
+    lv_obj_t *current = pill(club_view, COLOR_GREEN, 28, 12);
+    lv_obj_set_width(current, 280);
+    lv_obj_align(current, LV_ALIGN_CENTER, 0, 0);
+    club_name = label(current, font_medium, COLOR_TEXT);
+    lv_obj_set_width(club_name, LV_PCT(100));
+    lv_label_set_long_mode(club_name, LV_LABEL_LONG_DOT);
+    club_next = label(club_view, font_small, COLOR_TRACK_LIGHT);
+    lv_obj_align(club_next, LV_ALIGN_CENTER, 0, 66);
+    club_info = label(club_view, font_tiny, COLOR_MUTED);
+    lv_obj_align(club_info, LV_ALIGN_CENTER, 0, 120);
+    lv_obj_add_flag(club_view, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_create(club_tick, 100, NULL);
+}
+
 // Rundes Abzeichen genau im Ring bei der Taste, darin das Symbol. Kein
 // Text: neben dem runden Rand ist dafür kein Platz, ohne den Inhalt zu
 // stören. Die Symbole (+, Papierkorb, Play ...) erklären sich selbst.
@@ -660,6 +783,9 @@ static void update_hints(void)
     if (!lv_obj_has_flag(warning_view, LV_OBJ_FLAG_HIDDEN)) {
         set_hint(&hint_boot, LV_SYMBOL_OK, "OK");
         set_hint(&hint_pwr, LV_SYMBOL_OK, "OK");
+    } else if (!lv_obj_has_flag(club_view, LV_OBJ_FLAG_HIDDEN)) {
+        set_hint(&hint_boot, LV_SYMBOL_DOWN, "Nächster");
+        set_hint(&hint_pwr, LV_SYMBOL_OK, "OK");
     } else if (!lv_obj_has_flag(confirm_view, LV_OBJ_FLAG_HIDDEN)) {
         set_hint(&hint_boot, LV_SYMBOL_PLAY, "Weiter");
         set_hint(&hint_pwr, LV_SYMBOL_STOP, "Beenden");
@@ -701,6 +827,7 @@ void ui_init(void)
     message_until = esp_timer_get_time() + MESSAGE_SHOW_US;
 
     build_confirm(screen);
+    build_club(screen);
     build_battery_warning(screen);   // zuletzt: liegt über allem
     // Zuletzt erzeugt = liegen über allen Ansichten
     build_hint(screen, &hint_boot, BOOT_ANGLE);
@@ -831,6 +958,7 @@ void ui_update(const gps_state_t *gps, const course_view_t *course)
         update_course(gps, course);
     } else {
         lv_obj_add_flag(course_screen, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(club_view, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(confirm_view, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(home_view, LV_OBJ_FLAG_HIDDEN);
         update_home(gps);
@@ -855,6 +983,13 @@ void ui_button(button_t button, const gps_state_t *gps, const course_view_t *vie
     flash_hint(button == BUTTON_BOOT ? &hint_boot : &hint_pwr);
     if (!lv_obj_has_flag(warning_view, LV_OBJ_FLAG_HIDDEN)) {
         hide_warning();   // Taste schliesst nur die Warnung
+    } else if (in_round && !lv_obj_has_flag(club_view, LV_OBJ_FLAG_HIDDEN)) {
+        // Schlägerwahl: BOOT = nächster, PWR = übernehmen
+        if (button == BUTTON_BOOT) {
+            club_step(1);
+        } else {
+            close_club(true);
+        }
     } else if (in_round) {
         if (!lv_obj_has_flag(confirm_view, LV_OBJ_FLAG_HIDDEN)) {
             // Rückfrage offen: BOOT = weiter, PWR = beenden
@@ -883,7 +1018,9 @@ void ui_button(button_t button, const gps_state_t *gps, const course_view_t *vie
                 ui_set_message("Kein GPS: Schlag nicht erfasst");
             } else {
                 int count = course_mark_shot(gps->latitude, gps->longitude);
-                if (count > 0) {
+                if (count > 0 && !open_club(count, gps->latitude, gps->longitude,
+                                            view->has_distance ? view->center : -1)) {
+                    // Ohne Schlägerwahl gleich melden (sonst nach der Wahl)
                     char text[24];
                     snprintf(text, sizeof text, "Schlag %d", count);
                     ui_set_message(text);

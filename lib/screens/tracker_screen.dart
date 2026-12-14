@@ -272,6 +272,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
       id: '${CourseRepository.keyFor(summary.osmIds)}|${layout.name}',
       course: details,
       layout: layout,
+      clubs: source.clubs,
     );
     setState(() {
       _phase = _Phase.updating;

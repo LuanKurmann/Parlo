@@ -2,6 +2,7 @@
 
     python ble_tool.py info                 # Version und 5 s Status
     python ble_tool.py update firmware.bin  # Firmware per Bluetooth schicken
+    python ble_tool.py course platz.json    # Platz schicken (JSON wie von der App)
     python ble_tool.py rounds [--sent]      # fertige Runden holen (wie die App),
                                             # mit --sent als übertragen melden
 
@@ -45,7 +46,7 @@ async def info():
         await asyncio.sleep(5)
 
 
-async def update(path):
+async def update(path, command="begin"):
     firmware = open(path, "rb").read()
     async with BleakClient(await find_tracker()) as client:
         before = json.loads(await client.read_gatt_char(INFO))["fw"]
@@ -72,7 +73,7 @@ async def update(path):
 
         await client.start_notify(OTA_CONTROL, on_control)
 
-        await client.write_gatt_char(OTA_CONTROL, f"begin {len(firmware)}".encode(),
+        await client.write_gatt_char(OTA_CONTROL, f"{command} {len(firmware)}".encode(),
                                      response=True)
         answer = await asyncio.wait_for(answers.get(), 10)
         if answer != "ready":
@@ -116,6 +117,8 @@ async def update(path):
         print(f"Antwort: {answer}, Dauer {time.time() - start:.0f} s")
         if answer != "ok":
             sys.exit(1)
+    if command == "course":
+        return   # Platz: kein Neustart
 
     print("Tracker startet neu, prüfe Version ...")
     await asyncio.sleep(8)
@@ -158,6 +161,8 @@ if __name__ == "__main__":
         asyncio.run(info())
     elif len(sys.argv) >= 2 and sys.argv[1] == "rounds":
         asyncio.run(rounds("--sent" in sys.argv))
+    elif len(sys.argv) == 3 and sys.argv[1] == "course":
+        asyncio.run(update(sys.argv[2], "course"))
     elif len(sys.argv) == 3 and sys.argv[1] == "update":
         asyncio.run(update(sys.argv[2]))
     else:

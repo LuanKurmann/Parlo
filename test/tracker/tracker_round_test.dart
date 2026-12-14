@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:parlo/models/club.dart';
 import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/tracker/tracker_round.dart';
 
@@ -17,7 +18,9 @@ hole 1 5 452
 hole 2 3 140
 hole 3 4 330
 shot 0 47.0100000 7.4800000
+club 0 0 driver
 shot 0 47.0120000 7.4810000
+club 0 1 custom:9
 shot 0 47.0140000 7.4820000
 ball 0 1 47.0150000 7.4825000
 putts 0 2
@@ -52,6 +55,20 @@ void main() {
       // Fairway kennt der Tracker nicht: zählt nicht für die Quote
       expect(hole.fairway, isNull);
       expect(hole.fairwayRecorded, isFalse);
+    });
+
+    test('Schläger über den Schlüssel der App', () {
+      final hole = roundFromTracker(
+        _file,
+        now: now,
+        clubFor: (key) => Club.standardByKey(key) ?? Club.unknown(key),
+      )!.holes.first;
+      expect(hole.shots[0].club, Club.driver);
+      expect(hole.shots[1].club?.key, 'custom:9');
+      expect(hole.shots[2].club, isNull);
+      // Ohne Übersetzer: keine Schläger
+      final plain = roundFromTracker(_file, now: now)!.holes.first;
+      expect(plain.shots.map((s) => s.club), everyElement(isNull));
     });
 
     test('Ball ohne Position: letzter Schlag zählt, aber ohne Distanz', () {

@@ -5,6 +5,7 @@
 //
 // Format (JSON, von der App erzeugt, lib/tracker/tracker_course.dart):
 //   {"v":1, "id":"…", "name":"Golfpark Moossee", "layout":"Championship",
+//    "c":[["driver","Driver",210], …],   (Bag, vom längsten zum kürzesten)
 //    "holes":[{"n":1, "p":4, "t":[lat,lon], "g":[lat,lon],
 //              "o":[[lat,lon], …]}, …]}
 //   t = Abschlag, g = Grün-Mitte, o = Grün-Umriss (vereinfacht). Fehlt
@@ -23,6 +24,20 @@ void course_init(void (*on_change)(void));
 // startet aber keine Runde). NULL = gut, sonst ein kurzer Fehlertext
 // ("json", "sd" ...).
 const char *course_store(const char *json, size_t length);
+
+// Schläger aus dem Bag der App, mit dem Platz geschickt ("c" im JSON)
+#define COURSE_MAX_CLUBS 16
+
+// Namen der Schläger der laufenden Runde (vom längsten zum kürzesten);
+// Anzahl, 0 = der Platz kam ohne Schläger (dann keine Auswahl).
+int course_clubs(char names[][24], int max);
+
+// Vorschlag für einen Schlag von hier: Index des Schlägers, dessen
+// Distanz am besten zum Rest bis zum Grün passt (-1 = keiner).
+int course_suggest_club(double lat, double lon);
+
+// Schläger für den letzten Schlag auf diesem Loch setzen (-1 = keiner).
+void course_set_last_club(int club);
 
 // Ein gespeicherter Platz, für die Liste im Home.
 #define COURSE_MAX_ENTRIES 40

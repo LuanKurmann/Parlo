@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/osm/course_parser.dart';
+import 'package:parlo/models/club.dart';
+import 'package:parlo/models/club_distances.dart';
 import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/green.dart';
 import 'package:parlo/tracker/tracker_course.dart';
@@ -71,6 +73,30 @@ void main() {
         lessThan(0.2),
       );
     }
+  });
+
+  test('Bag kommt mit: Schlüssel, Name in ASCII, Meter', () {
+    final layout = moossee.layouts.first;
+    final json = jsonDecode(
+      trackerCourseJson(
+        id: 'x',
+        course: moossee,
+        layout: layout,
+        clubs: const [
+          ClubDistance(club: Club.driver, meters: 230, shots: 5),
+          ClubDistance(club: Club.iron7, meters: 135, shots: 0),
+        ],
+      ),
+    ) as Map<String, dynamic>;
+    expect(json['c'], [
+      ['driver', 'Driver', 230],
+      ['iron7', 'Eisen 7', 135],
+    ]);
+    // Ohne Bag kein "c"
+    final plain = jsonDecode(
+      trackerCourseJson(id: 'x', course: moossee, layout: layout),
+    ) as Map<String, dynamic>;
+    expect(plain.containsKey('c'), isFalse);
   });
 
   test('sendCourse schickt mit "course" statt "begin"', () async {

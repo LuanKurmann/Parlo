@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import '../models/club_distances.dart';
 import '../models/course.dart';
 import '../models/course_summary.dart';
 import '../models/geo_point.dart';
@@ -8,7 +9,15 @@ import '../models/green.dart';
 
 /// Woher der Tracker-Bildschirm Plätze bekommt (von der AppShell).
 class TrackerCourseSource {
-  const TrackerCourseSource({required this.courses, required this.load});
+  const TrackerCourseSource({
+    required this.courses,
+    required this.load,
+    this.clubs = const [],
+  });
+
+  /// Schläger aus dem Bag mit ihren Distanzen (für die Auswahl nach einem
+  /// Schlag auf dem Tracker), vom längsten zum kürzesten.
+  final List<ClubDistance> clubs;
 
   /// Alle bekannten Plätze (Katalog).
   final List<CourseSummary> courses;
@@ -31,6 +40,7 @@ String trackerCourseJson({
   required String id,
   required CourseDetails course,
   required CourseLayout layout,
+  List<ClubDistance> clubs = const [],
 }) {
   final greens = greensFor(course, layout);
   return jsonEncode({
@@ -38,6 +48,13 @@ String trackerCourseJson({
     'id': id,
     'name': asciiForTracker(course.name),
     'layout': asciiForTracker(layout.name),
+    // Bag: [Schlüssel, Name, typische Meter]. Höchstens 16 (der Tracker
+    // nimmt nicht mehr), im Bag sind ohnehin höchstens 14.
+    if (clubs.isNotEmpty)
+      'c': [
+        for (final c in clubs.take(16))
+          [c.club.key, asciiForTracker(c.club.label), c.meters],
+      ],
     'holes': [
       for (final hole in layout.holes)
         {

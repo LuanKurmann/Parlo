@@ -43,8 +43,12 @@ SPK = (20.0, 30.0, 6.0)    # Lautsprecher (x, y, Dicke)
 
 # Lage der Seitentasten und USB-C, Winkel von +x gegen den Uhrzeigersinn,
 # Blick von oben aufs Display (90 = oben, 270 = unten).
-ANGLE_PWR = 115.0
-ANGLE_BOOT = 65.0
+# Nach der ersten Passprobe: beide Tasten je 5 mm (am Board-Rand gemessen)
+# weiter nach aussen als ursprünglich (115 / 65 Grad).
+BTN_SHIFT = 5.0
+_BTN_SHIFT_DEG = math.degrees(BTN_SHIFT / (DISP_D / 2))
+ANGLE_PWR = 115.0 + _BTN_SHIFT_DEG     # ca. 126.9
+ANGLE_BOOT = 65.0 - _BTN_SHIFT_DEG     # ca. 53.1
 ANGLE_USB = 270.0
 # USB-C und Tasten sitzen auf der Rückseite der Platine, also innerhalb
 # der MODULE_H. Angegeben: Mitte über der Modul-Unterkante (Rückseite).
@@ -64,7 +68,7 @@ ROOF_T = 1.2         # Kunststoff über der Antenne (funkdurchlässig)
 LOBE_FLOOR_T = 1.6   # Boden unter der Antenne (Variante ohne Lautsprecher)
 CHAMFER = 1.0        # Fase an der Oberkante
 
-R_MODULE = DISP_D / 2 + 0.25                 # Hohlraum fürs Display-Modul
+R_MODULE = DISP_D / 2 + 0.5                  # Hohlraum fürs Display-Modul (Ø49)
 R_BATTERY_ZONE = 26.0                        # Hohlraum in Akku-Höhe (Akku-Diagonale!)
 R_OUT = R_BATTERY_ZONE + WALL                # Aussenradius (Ø 56)
 
@@ -181,20 +185,54 @@ def inner_cavity(speaker):
     return cavity
 
 
-def button(angle):
-    """Federzunge in der Wand: oben angebunden, unten frei. Aussen
-    vertieft, damit man sie nicht aus Versehen drückt."""
+# Tasten-Stössel: eigenes kleines Teil, steckt radial in der Wand und
+# drückt innen auf die Taste am Board. Ein Kragen innen verhindert, dass
+# er nach aussen herausfällt; nach innen hält ihn das Board.
+#
+#   innen  |Spitze|--Kragen--|====== Schaft durch die Wand ======|  aussen
+#   r:     23.95   24.5  25.7                               28.6
+PLG_TIP_R = DISP_D / 2 - 0.05   # Spitze berührt den Board-Rand (Taste)
+PLG_SHAFT_R = 1.5               # Schaft Ø3
+PLG_HOLE_R = PLG_SHAFT_R + 0.2  # Loch in der Wand Ø3.4
+PLG_COLLAR = 2.5                # Kragen 5 x 5 mm
+PLG_COLLAR_IN = R_MODULE        # Kragen liegt ganz in einer Tasche der Wand
+PLG_COLLAR_OUT = R_MODULE + 1.2
+PLG_OUT_R = R_OUT + 0.6         # steht aussen 0.6 mm vor = Tastenweg
+PLG_POCKET = PLG_COLLAR + 0.3   # Spiel um den Kragen
+
+
+def plunger_upright():
+    """Stössel in Druckrichtung: Spitze (innen) auf dem Bett bei z = 0,
+    aussen oben. Der Kragen ist unten 45 Grad angeschrägt, damit er
+    ohne Stützen druckbar ist; oben ist er flach (Anschlag)."""
+    def z(r):
+        return r - PLG_TIP_R
+    shaft = cyl(PLG_SHAFT_R, 0, z(PLG_OUT_R))
+    c = PLG_COLLAR
+    chamfer = c - PLG_SHAFT_R
+    collar = Manifold.batch_hull([
+        box(-PLG_SHAFT_R, PLG_SHAFT_R, -PLG_SHAFT_R, PLG_SHAFT_R,
+            z(PLG_COLLAR_IN), z(PLG_COLLAR_IN) + 0.01),
+        box(-c, c, -c, c, z(PLG_COLLAR_IN) + chamfer, z(PLG_COLLAR_OUT))])
+    return shaft + collar
+
+
+def plunger(angle):
+    """Stössel an seinem Platz im Gehäuse (nur für Vorschau)."""
     zc = Z_MOD_BOT + BTN_Z_ABOVE_MODULE_BOTTOM
-    # Zunge nur im Display-Bereich (dort ist die Wand 3.25 mm dick)
-    z0, z1 = Z_MOD_BOT + 0.3, Z_GLASS - 1.0
-    w, slot, tab_t = 7.0, 0.7, 1.5
-    r_in, r_out = R_MODULE, R_OUT + 1
-    cut = (box(r_in - 1, r_out, w / 2, w / 2 + slot, z0 - slot, z1)
-           + box(r_in - 1, r_out, -w / 2 - slot, -w / 2, z0 - slot, z1)
-           + box(r_in - 1, r_out, -w / 2 - slot, w / 2 + slot, z0 - slot, z0)
-           + box(r_in + tab_t, r_out, -w / 2, w / 2, z0, z1 + 1.0))
-    nub = box(r_in - 0.3, r_in + 0.1, -1.5, 1.5, zc - 1.5, zc + 1.5)
-    return at_angle(cut, angle), at_angle(nub, angle)
+    part = plunger_upright().rotate((0, 90, 0)).translate((PLG_TIP_R, 0, zc))
+    return at_angle(part, angle)
+
+
+def button(angle):
+    """Loch für den Stössel plus Tasche für den Kragen (von innen offen,
+    damit man den Stössel vor dem Display von innen einsetzen kann)."""
+    zc = Z_MOD_BOT + BTN_Z_ABOVE_MODULE_BOTTOM
+    hole = (Manifold.cylinder(10, PLG_HOLE_R, quality=32).rotate((0, 90, 0))
+            .translate((R_MODULE - 2, 0, zc)))
+    p = PLG_POCKET
+    pocket = box(R_MODULE - 2, PLG_COLLAR_OUT, -p, p, zc - p, zc + p)
+    return at_angle(hole + pocket, angle)
 
 
 def usb_cutout():
@@ -262,12 +300,8 @@ def shell(speaker):
 
     result = body - inner_cavity(speaker) - ring_hole
     result = result + Manifold.batch_boolean(bosses, BOOL_ADD)
-    nubs = []
     for angle in (ANGLE_PWR, ANGLE_BOOT):
-        cut, nub = button(angle)
-        result = result - cut
-        nubs.append(nub)
-    result = result + Manifold.batch_boolean(nubs, BOOL_ADD)
+        result = result - button(angle)
     result = result - usb_cutout()
     for h in holes:
         result = result - h
@@ -277,10 +311,20 @@ def shell(speaker):
     return result
 
 
+def plungers_on_bed(x=35.0):
+    """Beide Stössel stehend nebeneinander, bereit zum Drucken."""
+    return (plunger_upright().translate((x, -4.5, 0))
+            + plunger_upright().translate((x, 4.5, 0)))
+
+
 def fit_test():
-    """Nur der obere Ring der Schale: Display, Tasten, USB-C prüfen."""
+    """Nur der obere Ring der Schale: Display, Tasten, USB-C prüfen.
+
+    Schon druckfertig: umgedreht (Display-Seite auf dem Bett, wie die
+    Schale) und mit den zwei Tasten-Stösseln daneben."""
     ring = shell(False) ^ box(-30, 30, -30, 30, Z_MOD_BOT - 3.0, H + 1)
-    return ring
+    ring = ring.rotate((180, 0, 0)).translate((0, 0, H))
+    return ring + plungers_on_bed()
 
 
 def lid_outline(speaker):
@@ -528,8 +572,15 @@ def main():
     (HERE / "renders").mkdir(exist_ok=True)
     probe = fit_test()
     write_stl(probe, HERE / "stl" / "passprobe_display.stl")
+    write_stl(plungers_on_bed(0), HERE / "stl" / "tasten_stoessel.stl")
     render([(probe, "#15803D", 0)], HERE / "renders" / "passprobe.png",
-           title="Passprobe (Display, Tasten, USB-C)")
+           title="Passprobe (Display, Tasten, USB-C), druckfertig")
+    # Detail: Ring von innen mit eingesetzten Stösseln
+    ring = shell(False) ^ box(-30, 30, -30, 30, Z_MOD_BOT - 3.0, H + 1)
+    seated = [(ring, "#15803D", 0)] + [(plunger(a), "#C6F26B", 0)
+                                       for a in (ANGLE_PWR, ANGLE_BOOT)]
+    render(seated, HERE / "renders" / "tasten_eingesetzt.png",
+           elev=-35, azim=-90, title="Stössel eingesetzt (von innen/unten)")
     for speaker in (False, True):
         tag = "mit_lautsprecher" if speaker else "ohne_lautsprecher"
         s, l = shell(speaker), lid(speaker)

@@ -62,6 +62,18 @@ static void (*change_cb)(void);
 #define ROUND_FILE ROUND_DIR "/CURRENT.TXT"
 static point_t shots[MAX_HOLES][MAX_SHOTS];
 static int shot_count[MAX_HOLES];
+static int putts[MAX_HOLES];
+// Wo der Ball auf dem Grün liegt: Ende des letzten Schlags. Erst danach
+// zählen Putts. has_ball_pos = false, wenn beim Markieren kein GPS da war.
+static bool ball_marked[MAX_HOLES];
+static bool has_ball_pos[MAX_HOLES];
+static point_t ball_pos[MAX_HOLES];
+
+// Grün-Modus des aktuellen Lochs: aus, an (Putts zählen) oder vom Spieler
+// weggeklickt ("Nicht putten"; erst nach Verlassen des Grüns wieder scharf).
+typedef enum { GREEN_OFF, GREEN_ON, GREEN_DISMISSED } green_state_t;
+static green_state_t green_state;
+static bool green_manual;   // von Hand eingeschaltet: nicht automatisch aus
 
 // ---------------------------------------------------------------------
 // Lesen
@@ -289,6 +301,13 @@ static void save_round_locked(void)
         for (int i = 0; i < shot_count[h]; i++) {
             fprintf(file, "shot %d %.7f %.7f\n", h, shots[h][i].lat, shots[h][i].lon);
         }
+        if (ball_marked[h]) {
+            fprintf(file, "ball %d %d %.7f %.7f\n", h, has_ball_pos[h], ball_pos[h].lat,
+                    ball_pos[h].lon);
+        }
+        if (putts[h] > 0) {
+            fprintf(file, "putts %d %d\n", h, putts[h]);
+        }
     }
     fclose(file);
 }
@@ -297,13 +316,15 @@ static void save_round_locked(void)
 static void load_round_locked(const char *file_name)
 {
     memset(shot_count, 0, sizeof shot_count);
+    memset(putts, 0, sizeof putts);
+    memset(ball_marked, 0, sizeof ball_marked);
     FILE *file = fopen(ROUND_FILE, "r");
     if (file == NULL) {
         return;
     }
     char line[96], name[32] = "";
     while (fgets(line, sizeof line, file)) {
-        int h;
+        int h, n;
         double lat, lon;
         if (sscanf(line, "course %31s", name) == 1) {
             if (strcmp(name, file_name) != 0) {
@@ -312,6 +333,13 @@ static void load_round_locked(const char *file_name)
         } else if (sscanf(line, "shot %d %lf %lf", &h, &lat, &lon) == 3 && h >= 0 &&
                    h < MAX_HOLES && shot_count[h] < MAX_SHOTS) {
             shots[h][shot_count[h]++] = (point_t){lat, lon};
+        } else if (sscanf(line, "putts %d %d", &h, &n) == 2 && h >= 0 && h < MAX_HOLES) {
+            putts[h] = n;
+        } else if (sscanf(line, "ball %d %d %lf %lf", &h, &n, &lat, &lon) == 4 && h >= 0 &&
+                   h < MAX_HOLES) {
+            ball_marked[h] = true;
+            has_ball_pos[h] = n != 0;
+            ball_pos[h] = (point_t){lat, lon};
         }
     }
     fclose(file);
@@ -328,7 +356,8 @@ static void archive_round(void)
     char line[96];
     bool has_shot = false;
     while (!has_shot && fgets(line, sizeof line, file)) {
-        has_shot = strncmp(line, "shot ", 5) == 0;
+        has_shot = strncmp(line, "shot ", 5) == 0 || strncmp(line, "putts ", 6) == 0 ||
+                   strncmp(line, "ball ", 5) == 0;
     }
     fclose(file);
     if (!has_shot) {
@@ -379,6 +408,96 @@ bool course_undo_shot(void)
     return removed;
 }
 
+// Putts auf dem aktuellen Loch um delta ändern. Gibt die neue Zahl zurück,
+// -1 = nichts geändert.
+static int change_putts(int delta)
+{
+    int count = -1;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    if (active && ball_marked[hole_index] && putts[hole_index] + delta >= 0 &&
+        putts[hole_index] + delta <= 20) {
+        putts[hole_index] += delta;
+        count = putts[hole_index];
+        save_round_locked();
+    }
+    xSemaphoreGive(lock);
+    if (count >= 0) {
+        notify_change();
+    }
+    return count;
+}
+
+int course_add_putt(void)
+{
+    return change_putts(1);
+}
+
+bool course_mark_ball(double lat, double lon, bool fix)
+{
+    bool done = false;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    if (active && !ball_marked[hole_index]) {
+        ball_marked[hole_index] = true;
+        has_ball_pos[hole_index] = fix;
+        ball_pos[hole_index] = (point_t){lat, lon};
+        done = true;
+        save_round_locked();
+    }
+    xSemaphoreGive(lock);
+    if (done) {
+        notify_change();
+    }
+    return done;
+}
+
+int course_undo_green(void)
+{
+    if (change_putts(-1) >= 0) {
+        return 1;
+    }
+    bool removed = false;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    if (active && ball_marked[hole_index]) {
+        ball_marked[hole_index] = false;
+        removed = true;
+        save_round_locked();
+    }
+    xSemaphoreGive(lock);
+    if (removed) {
+        notify_change();
+        return 2;
+    }
+    return 0;
+}
+
+void course_enter_green(void)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    bool changed = active && green_state != GREEN_ON;
+    if (changed) {
+        green_state = GREEN_ON;
+        green_manual = true;
+    }
+    xSemaphoreGive(lock);
+    if (changed) {
+        notify_change();
+    }
+}
+
+void course_dismiss_green(void)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    bool changed = green_state == GREEN_ON;
+    if (changed) {
+        green_state = GREEN_DISMISSED;
+        green_manual = false;
+    }
+    xSemaphoreGive(lock);
+    if (changed) {
+        notify_change();
+    }
+}
+
 bool course_start(const char *file)
 {
     archive_round();   // falls noch eine alte Runde herumliegt
@@ -387,6 +506,10 @@ bool course_start(const char *file)
     }
     xSemaphoreTake(lock, portMAX_DELAY);
     memset(shot_count, 0, sizeof shot_count);
+    memset(putts, 0, sizeof putts);
+    memset(ball_marked, 0, sizeof ball_marked);
+    green_state = GREEN_OFF;
+    green_manual = false;
     save_round_locked();
     xSemaphoreGive(lock);
     save_active(file, 0);
@@ -499,6 +622,8 @@ void course_step_hole(int delta)
     bool changed = active && course.hole_count > 0;
     if (changed) {
         hole_index = (hole_index + delta + course.hole_count) % course.hole_count;
+        green_state = GREEN_OFF;
+        green_manual = false;
     }
     char file[16];
     snprintf(file, sizeof file, "%s", active_file);
@@ -527,6 +652,62 @@ static double distance(double lat1, double lon1, double lat2, double lon2)
     return 2 * r * atan2(sqrt(a), sqrt(1 - a));
 }
 
+// Lokale Ebene um (lat0, lon0) in Metern: x nach Osten, y nach Norden.
+// Auf ein Grün (wenige Dutzend Meter) genau genug.
+static void to_local(double lat0, double lon0, double lat, double lon, double *x, double *y)
+{
+    const double m = 6371000.0 * M_PI / 180.0;
+    *x = (lon - lon0) * m * cos(lat0 * M_PI / 180.0);
+    *y = (lat - lat0) * m;
+}
+
+// Steht (lat, lon) auf dem Grün? edge = Abstand zum Rand in Metern.
+// Ohne Umriss: Kreis mit 12 m um die Mitte.
+static bool on_green(const hole_t *hole, double lat, double lon, double *edge)
+{
+    if (hole->outline_count < 3) {
+        double d = distance(lat, lon, hole->green.lat, hole->green.lon);
+        *edge = fabs(d - 12.0);
+        return d <= 12.0;
+    }
+    bool inside = false;
+    double nearest = 1e9;
+    int n = hole->outline_count;
+    for (int i = 0, j = n - 1; i < n; j = i++) {
+        double xi, yi, xj, yj;
+        to_local(lat, lon, hole->outline[i].lat, hole->outline[i].lon, &xi, &yi);
+        to_local(lat, lon, hole->outline[j].lat, hole->outline[j].lon, &xj, &yj);
+        // Strahl nach Osten ab dem Standort (0,0): Kanten zählen
+        if ((yi > 0) != (yj > 0) && 0 < xi + (0 - yi) * (xj - xi) / (yj - yi)) {
+            inside = !inside;
+        }
+        // Abstand zur Kante i-j
+        double dx = xj - xi, dy = yj - yi, len2 = dx * dx + dy * dy;
+        double t = len2 > 0 ? fmax(0, fmin(1, -(xi * dx + yi * dy) / len2)) : 0;
+        nearest = fmin(nearest, hypot(xi + t * dx, yi + t * dy));
+    }
+    *edge = nearest;
+    return inside;
+}
+
+// Grün-Modus nachführen (mit lock). Rein = auf dem Grün; raus erst, wenn
+// man mindestens GREEN_EXIT_M daneben steht, damit GPS-Zittern am Rand den
+// Modus nicht ständig umschaltet.
+#define GREEN_EXIT_M 4.0
+static void update_green_locked(const hole_t *hole, double lat, double lon)
+{
+    double edge;
+    bool inside = on_green(hole, lat, lon, &edge);
+    bool clearly_off = !inside && edge > GREEN_EXIT_M;
+    if (green_state == GREEN_OFF && inside) {
+        green_state = GREEN_ON;
+        ESP_LOGI(TAG, "Auf dem Grün");
+    } else if (green_state != GREEN_OFF && clearly_off && !green_manual) {
+        green_state = GREEN_OFF;   // auch "Nicht putten" ist damit vorbei
+        ESP_LOGI(TAG, "Grün verlassen");
+    }
+}
+
 void course_view(double lat, double lon, bool fix, course_view_t *out)
 {
     memset(out, 0, sizeof *out);
@@ -544,6 +725,13 @@ void course_view(double lat, double lon, bool fix, course_view_t *out)
         out->par = hole->par;
         out->has_green = hole->has_green;
         out->shots = shot_count[hole_index];
+        out->putts = putts[hole_index];
+        if (hole->has_green && fix) {
+            update_green_locked(hole, lat, lon);
+        }
+        out->green_mode = green_state == GREEN_ON;
+        out->green_dismissed = green_state == GREEN_DISMISSED;
+        out->ball_marked = ball_marked[hole_index];
         out->last_shot = -1;
         if (out->shots > 0 && fix) {
             // Wie weit von der letzten Schlagstelle bis hier: am Ball
@@ -576,8 +764,9 @@ void course_view(double lat, double lon, bool fix, course_view_t *out)
 void course_print_state(void)
 {
     xSemaphoreTake(lock, portMAX_DELAY);
-    printf("S {\"active\":%s,\"hole\":%d,\"file\":\"%s\",\"shots\":[", active ? "true" : "false",
-           active ? course.holes[hole_index].number : 0, active_file);
+    printf("S {\"active\":%s,\"hole\":%d,\"file\":\"%s\",\"green\":%d,\"putts\":%d,\"ball\":%d,\"shots\":[",
+           active ? "true" : "false", active ? course.holes[hole_index].number : 0, active_file,
+           (int)green_state, active ? putts[hole_index] : 0, active && ball_marked[hole_index]);
     if (active) {
         for (int i = 0; i < shot_count[hole_index]; i++) {
             printf("%s[%.7f,%.7f]", i ? "," : "", shots[hole_index][i].lat,

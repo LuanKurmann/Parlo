@@ -121,7 +121,7 @@ static void on_button(button_t button)
     gps_get_state(&gps);
     course_view_t view;
     course_view(gps.latitude, gps.longitude, gps.fix, &view);
-    ui_button(button, &gps, view.active);
+    ui_button(button, &gps, &view);
 }
 
 void gps_probe_run(void);

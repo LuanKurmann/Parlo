@@ -34,13 +34,44 @@ class Tracker:
     """Ein Befehl nach dem anderen über USB; Antworten bis "OK <Befehl>"."""
 
     def __init__(self, port):
+        self.port = port
         self.serial = serial.Serial(port, 115200, timeout=0.5)
         self.lock = threading.Lock()
         self.position = None  # zuletzt gesetzte (lat, lon)
         self.target = None  # Ziel beim Gehen
         threading.Thread(target=self._walk, daemon=True).start()
 
+    def _reconnect(self):
+        """Tracker neu gestartet oder Kabel kurz weg: Port neu öffnen."""
+        try:
+            self.serial.close()
+        except Exception:
+            pass
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            try:
+                self.serial = serial.Serial(self.port, 115200, timeout=0.5)
+                print("USB wieder verbunden")
+                time.sleep(2)
+                # Nach einem Neustart weiss der Tracker nichts mehr von der
+                # vorgetäuschten Position: wieder setzen
+                if self.position:
+                    lat, lon = self.position
+                    self.serial.write(f"pos {lat:.7f} {lon:.7f}\n".encode())
+                return
+            except (serial.SerialException, OSError):
+                time.sleep(1)
+
     def command(self, text, prefix=None, timeout=5):
+        for _ in range(2):
+            try:
+                return self._command(text, prefix, timeout)
+            except (serial.SerialException, OSError):
+                with self.lock:
+                    self._reconnect()
+        return []
+
+    def _command(self, text, prefix=None, timeout=5):
         with self.lock:
             self.serial.reset_input_buffer()
             self.serial.write((text + "\n").encode())
@@ -74,6 +105,14 @@ class Tracker:
                                   here[1] + f * (target[1] - here[1]))
 
     def screenshot_png(self):
+        try:
+            return self._screenshot_png()
+        except (serial.SerialException, OSError):
+            with self.lock:
+                self._reconnect()
+            return None
+
+    def _screenshot_png(self):
         with self.lock:
             self.serial.reset_input_buffer()
             self.serial.write(b"shot\n")
@@ -125,8 +164,10 @@ PAGE = """<!DOCTYPE html>
 <div id="side">
  <b>Parlo Tracker</b>
  <label><input type="checkbox" id="walk" checked> Gehen (1,4 m/s) statt springen</label>
- <button onclick="cmd('boot')">BOOT: Schlag</button>
- <button class="alt" onclick="cmd('pwr')">PWR: Schlag löschen</button>
+ <button onclick="cmd('boot')">BOOT: Schlag / Ball / Putt</button>
+ <button class="alt" onclick="cmd('pwr')">PWR: löschen</button>
+ <div class="row"><button class="alt" onclick="cmd('noputt')">Nicht putten</button>
+ <button class="alt" onclick="cmd('putten')">Putten</button></div>
  <div class="row"><button class="alt" onclick="cmd('swiper')">◀ Loch</button>
  <button class="alt" onclick="cmd('swipel')">Loch ▶</button></div>
  <button class="alt" onclick="toTee()">Zum Abschlag</button>
@@ -177,7 +218,8 @@ async function poll() {
     const pts = [h.t, h.g].filter(Boolean).concat(h.o || []);
     if (pts.length) map.fitBounds(pts, {padding: [40, 40]});
   }
-  state.textContent = s.active ? `Loch ${hole}${h && h.p ? ' · Par ' + h.p : ''}\\n${s.shots.length} Schläge` : 'Keine Runde (am Tracker starten)';
+  const green = ['', 'auf dem Grün', 'Grün weggeklickt'][s.green] || '';
+  state.textContent = s.active ? `Loch ${hole}${h && h.p ? ' · Par ' + h.p : ''}\\n${s.shots.length} Schläge · ${s.ball ? 'Ball markiert · ' : ''}${s.putts} Putts\\n${green}` : 'Keine Runde (am Tracker starten)';
 }
 setInterval(poll, 1500);
 load();
@@ -224,7 +266,7 @@ def make_handler(tracker):
                 else:
                     tracker.target = None
                     tracker.set_position(*target)
-            elif self.path == "/cmd" and body.get("cmd") in ("boot", "pwr", "swipel", "swiper", "live"):
+            elif self.path == "/cmd" and body.get("cmd") in ("boot", "pwr", "swipel", "swiper", "live", "noputt", "putten"):
                 if body["cmd"] == "live":
                     tracker.position = tracker.target = None
                 tracker.command(body["cmd"])

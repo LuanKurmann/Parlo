@@ -25,9 +25,9 @@ void ui_set_battery(const battery_state_t *battery);
 void ui_set_courses(const course_entry_t *entries, int count);
 
 // Taste gedrückt. In der Runde: BOOT = Schlag hier, PWR = letzten Schlag
-// löschen (bei offener Rückfrage: weiter/beenden). Loch wechseln: wischen. Im Home: BOOT = nächster Platz,
+// löschen (auf dem Grün: Putt / Putt löschen) (bei offener Rückfrage: weiter/beenden). Loch wechseln: wischen. Im Home: BOOT = nächster Platz,
 // PWR = Runde starten.
-void ui_button(button_t button, const gps_state_t *gps, bool in_round);
+void ui_button(button_t button, const gps_state_t *gps, const course_view_t *view);
 
 // Akku-Warnung über allem (Prozent gross, darunter text). Geht nach 10 s
 // oder mit einer Taste weg.
@@ -49,7 +49,7 @@ void ui_set_storage_ok(bool ok);
 void ui_start_screenshot_service(void);
 
 // Befehle "demo" (Position auf dem Fairway vortäuschen), "pos <lat> <lon>",
-// "live" (echtes GPS), "state", "coursejson", "swipel"/"swiper", "home"
+// "live" (echtes GPS), "state", "coursejson", "swipel"/"swiper", "noputt", "putten", "home"
 // (Startbildschirm erzwingen), "next" (nächstes Loch), "boot"/"pwr"
 // (Taste), "end" (Rückfrage Runde beenden).
 bool ui_force_home(void);

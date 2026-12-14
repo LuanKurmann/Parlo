@@ -55,6 +55,10 @@ typedef struct {
     int front, center, back;   // Meter; front/back = -1 ohne Umriss
     int shots;             // Schläge auf diesem Loch
     int last_shot;         // Meter von der letzten Schlagstelle bis hier, -1 = keine
+    int putts;             // Putts auf diesem Loch
+    bool green_mode;       // auf dem Grün: Putts zählen statt Schläge
+    bool green_dismissed;  // "Nicht putten" gewählt, noch nahe am Grün
+    bool ball_marked;      // Ball auf dem Grün markiert: jetzt zählen Putts
 } course_view_t;
 
 // Schlag an dieser Stelle auf dem aktuellen Loch. Gibt die Zahl der
@@ -63,6 +67,21 @@ int course_mark_shot(double lat, double lon);
 
 // Letzten Schlag auf dem aktuellen Loch löschen. false = keiner da.
 bool course_undo_shot(void);
+
+// Auf dem Grün: zuerst die Lage des Balls markieren (= bis hier geschlagen,
+// fix = false ohne GPS), danach zählt course_add_putt die Putts (neue Zahl,
+// -1 = noch nicht markiert). course_undo_green löscht den letzten Putt (1)
+// oder sonst die Markierung (2); 0 = nichts zu löschen.
+bool course_mark_ball(double lat, double lon, bool fix);
+int course_add_putt(void);
+int course_undo_green(void);
+
+// Putten von Hand, z. B. wenn das GPS das Grün nicht erkennt. Bleibt an,
+// bis "Nicht putten" oder ein anderes Loch.
+void course_enter_green(void);
+
+// "Nicht putten": Grün-Modus aus, bis man das Grün verlassen hat.
+void course_dismiss_green(void);
 
 #ifdef SCREENSHOT
 // Diagnose: Punkt auf der Spiellinie des aktuellen Lochs (Demo-Modus).

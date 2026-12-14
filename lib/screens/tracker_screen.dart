@@ -46,7 +46,6 @@ class _TrackerScreenState extends State<TrackerScreen> {
 
   _Phase _phase = _Phase.idle;
 
-
   final _found = <String, TrackerSighting>{};
   StreamSubscription<TrackerSighting>? _scan;
 

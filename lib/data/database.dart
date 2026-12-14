@@ -212,6 +212,12 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 13;
 
+  /// Gibt es die Spalte schon? (PRAGMA table_info listet alle Spalten.)
+  Future<bool> _hasColumn(String table, String column) async {
+    final rows = await customSelect('PRAGMA table_info($table)').get();
+    return rows.any((r) => r.read<String>('name') == column);
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     // Neue Installation: alle Tabellen anlegen.
@@ -261,8 +267,11 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(holes, holes.holedOut);
         await m.addColumn(holes, holes.manualStrokes);
       }
-      // Die Tabelle rounds gibt es seit Version 1.
-      if (from < 13) {
+      // Die Tabelle rounds gibt es seit Version 1. Nur anlegen, wenn die
+      // Spalte fehlt: Lief auf dem Gerät zwischendurch eine Version ohne
+      // Tracker (main, Version 12), hat drift die Version auf 12 gesetzt,
+      // die Spalte aber stehen lassen.
+      if (from < 13 && !await _hasColumn('rounds', 'from_tracker')) {
         await m.addColumn(rounds, rounds.fromTracker);
       }
       // Die Tabelle shots gibt es seit Version 6.

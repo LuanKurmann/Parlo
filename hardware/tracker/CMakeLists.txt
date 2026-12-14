@@ -3,6 +3,6 @@
 cmake_minimum_required(VERSION 3.16)
 # Firmware-Version. Bei jeder neuen Version erhöhen: Die App vergleicht
 # sie mit der Version auf dem ESP und bietet dann ein Update an.
-set(PROJECT_VER "0.4.0")
+set(PROJECT_VER "0.5.2")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(parlo_tracker)

@@ -6,6 +6,10 @@
 
 #include "bsp/esp-bsp.h"   // Board-Paket von Waveshare: Display, Touch, I2C ...
 #include <string.h>
+#include "esp_app_desc.h"
+#include "esp_timer.h"
+
+#define BATTERY_LOG "/sdcard/BATLOG.CSV"
 
 #include "esp_log.h"
 #include "esp_ota_ops.h"
@@ -28,9 +32,19 @@ static const char *TAG = "parlo";
 // So lange fragt das GPS allein ab, bevor das Display startet.
 #define GPS_HEAD_START_MS 2000
 
-// Anzeige neu füllen: aktueller GPS-Stand plus Platz.
+// Anzeige neu füllen: aktueller GPS-Stand plus Platz, und die Liste der
+// Plätze, wenn sie sich geändert hat.
 static void refresh(void)
 {
+    static course_entry_t entries[COURSE_MAX_ENTRIES];
+    static int shown_version = -1;
+    int version;
+    int count = course_list(entries, COURSE_MAX_ENTRIES, &version);
+    if (version != shown_version) {
+        shown_version = version;
+        ui_set_courses(entries, count);
+    }
+
     gps_state_t gps;
     gps_get_state(&gps);
     course_view_t view;
@@ -56,11 +70,64 @@ static void on_ble_status(const char *text)
     ui_set_message(text);
 }
 
-// Aus der Tasten-Task: BOOT = nächstes Loch, PWR = vorheriges.
+// Akku-Protokoll auf der SD-Karte (BATLOG.CSV): eine Zeile pro Minute im
+// Akkubetrieb. Datei bei jedem Eintrag schliessen, damit beim leeren Akku
+// höchstens die letzte Minute fehlt. Auslesen: tools/battery_log.py.
+static void battery_log(const battery_state_t *bat)
+{
+    static bool started;
+    FILE *file = fopen(BATTERY_LOG, "a");
+    if (file == NULL) {
+        return;
+    }
+    if (!started) {
+        // Neuer Lauf: Kopfzeile mit Version (Sekunden zählen ab Start)
+        fprintf(file, "# start v%s\n", esp_app_get_description()->version);
+        started = true;
+    }
+    gps_state_t gps;
+    gps_get_state(&gps);
+    fprintf(file, "%lld,%d,%d,%d,%d\n", esp_timer_get_time() / 1000000, bat->millivolts,
+            bat->percent, gps.fix, gps.in_view);
+    fclose(file);
+}
+
+// Warnt einmal bei 15 % und nochmals bei 5 %. Laut Akku-Test (400 mAh,
+// alles an) bleiben ab 15 % noch etwa 20 Minuten, ab 5 % nur wenige; mit
+// dem grösseren Akku entsprechend mehr. Nach dem Laden wieder scharf.
+static void check_battery_warning(const battery_state_t *bat)
+{
+    static int warned_at = 100;   // tiefste Stufe, vor der schon gewarnt wurde
+    if (!bat->present || bat->usb_power) {
+        warned_at = 100;
+        return;
+    }
+    const char *text = NULL;
+    if (bat->percent <= 5 && warned_at > 5) {
+        warned_at = 5;
+        text = "Gleich leer. Jetzt laden.";
+    } else if (bat->percent <= 15 && warned_at > 15) {
+        warned_at = 15;
+        text = "Bald laden.";
+    }
+    if (text) {
+        ui_show_battery_warning(bat->percent, text);
+        for (int i = 0; i < 3; i++) {   // drei tiefe Töne
+            sound_beep(520, 150);
+            vTaskDelay(pdMS_TO_TICKS(120));
+        }
+    }
+}
+
+// Aus der Tasten-Task. Was die Taste tut, hängt von der Ansicht ab (ui.h).
 static void on_button(button_t button)
 {
     sound_beep(button == BUTTON_BOOT ? 1320 : 660, 80);
-    course_step_hole(button == BUTTON_BOOT ? 1 : -1);
+    gps_state_t gps;
+    gps_get_state(&gps);
+    course_view_t view;
+    course_view(gps.latitude, gps.longitude, gps.fix, &view);
+    ui_button(button, view.active);
 }
 
 void gps_probe_run(void);
@@ -124,12 +191,19 @@ void app_main(void)
     esp_ota_mark_app_valid_cancel_rollback();
 
     // app_main läuft selbst als Task: Wir nutzen sie, um alle 5 s den Akku zu lesen.
+    int tick = 0;
     while (true) {
         battery_state_t bat;
         if (battery_read(&bat)) {
             tracker_ble_set_battery(&bat);
             ui_set_battery(&bat);
+            check_battery_warning(&bat);
+            // Jede Minute ins Akku-Protokoll (nur ohne USB: Laufzeit messen)
+            if (tick % 12 == 0 && !bat.usb_power) {
+                battery_log(&bat);
+            }
         }
+        tick++;
         vTaskDelay(pdMS_TO_TICKS(5000));
     }
 }

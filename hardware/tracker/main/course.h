@@ -1,6 +1,7 @@
 // Golfplätze auf dem Tracker: von der App per Bluetooth geschickt, auf der
-// SD-Karte gespeichert (/sdcard/courses/). Einer davon ist "aktiv": für
-// den zeigt der Tracker Loch, Par und Distanzen zum Grün.
+// SD-Karte gespeichert (/sdcard/courses/). Im Home wählt man einen und
+// startet eine Runde; dann zeigt der Tracker Loch, Par und Distanzen zum
+// Grün. active.txt merkt sich die laufende Runde samt Loch.
 //
 // Format (JSON, von der App erzeugt, lib/tracker/tracker_course.dart):
 //   {"v":1, "id":"…", "name":"Golfpark Moossee", "layout":"Championship",
@@ -13,14 +14,31 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// Liest den zuletzt aktiven Platz von der SD-Karte (falls vorhanden).
-// on_change wird nach jedem Wechsel von Platz oder Loch aufgerufen (aus
-// der Task, die den Wechsel auslöst).
+// Liest die Plätze auf der SD-Karte und setzt eine Runde fort, die beim
+// Ausschalten lief. on_change wird nach jedem Wechsel (Liste, Runde, Loch)
+// aufgerufen, aus der Task, die den Wechsel auslöst.
 void course_init(void (*on_change)(void));
 
-// Prüft einen empfangenen Platz, speichert ihn und macht ihn aktiv (Loch 1).
-// NULL = gut, sonst ein kurzer Fehlertext ("json", "sd" ...).
+// Prüft einen empfangenen Platz und speichert ihn (erscheint in der Liste,
+// startet aber keine Runde). NULL = gut, sonst ein kurzer Fehlertext
+// ("json", "sd" ...).
 const char *course_store(const char *json, size_t length);
+
+// Ein gespeicherter Platz, für die Liste im Home.
+#define COURSE_MAX_ENTRIES 40
+typedef struct {
+    char file[16];   // Dateiname auf der SD-Karte, z. B. "C1A2B3C4.JSN"
+    char name[64];
+    int hole_count;
+} course_entry_t;
+
+// Kopiert die Liste nach out (höchstens max). version ändert sich bei jeder
+// neuen Liste, damit die Anzeige nur dann neu aufbaut.
+int course_list(course_entry_t *out, int max, int *version);
+
+// Runde auf dem Platz in file starten (Loch 1) bzw. beenden (zurück ins Home).
+bool course_start(const char *file);
+void course_stop(void);
 
 // Nächstes (+1) oder vorheriges (-1) Loch, rundherum.
 void course_step_hole(int delta);

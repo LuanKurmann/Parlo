@@ -9,6 +9,8 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <dirent.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 #include "bsp/esp-bsp.h"
@@ -49,6 +51,7 @@ typedef struct {
 static course_t course;        // aktiver Platz
 static bool active;
 static int hole_index;         // 0-basiert in course.holes
+static char active_file[16];   // Datei des aktiven Platzes
 static SemaphoreHandle_t lock;
 static void (*change_cb)(void);
 
@@ -155,39 +158,150 @@ static void notify_change(void)
     }
 }
 
-void course_init(void (*on_change)(void))
+// ---------------------------------------------------------------------
+// Liste der gespeicherten Plätze
+// ---------------------------------------------------------------------
+
+static course_entry_t entries[COURSE_MAX_ENTRIES];
+static int entry_count;
+static int list_version;
+static SemaphoreHandle_t load_lock;   // für das grosse Lade-Zwischenlager
+
+// Liest alle *.JSN im Ordner (Name und Lochzahl für die Liste).
+static void scan_courses(void)
 {
-    lock = xSemaphoreCreateMutex();
-    change_cb = on_change;
-
-    // Welcher Platz war aktiv? (Dateiname in active.txt)
-    char path[96] = "";
-    FILE *file = fopen(ACTIVE_FILE, "r");
-    if (file == NULL) {
-        ESP_LOGI(TAG, "Kein aktiver Platz");
-        return;
+    static course_t scratch;
+    static course_entry_t found[COURSE_MAX_ENTRIES];   // 3 KB: nicht auf den Stack
+    int count = 0;
+    DIR *dir = opendir(COURSE_DIR);
+    struct dirent *item;
+    while (dir && (item = readdir(dir)) != NULL && count < COURSE_MAX_ENTRIES) {
+        const char *dot = strrchr(item->d_name, '.');
+        if (dot == NULL || strcasecmp(dot, ".JSN") != 0 ||
+            strlen(item->d_name) >= sizeof found[0].file) {
+            continue;
+        }
+        char path[64];
+        snprintf(path, sizeof path, COURSE_DIR "/%s", item->d_name);
+        size_t length = 0;
+        char *json = read_file(path, &length);
+        xSemaphoreTake(load_lock, portMAX_DELAY);
+        if (json && parse(json, length, &scratch)) {
+            course_entry_t *e = &found[count++];
+            strlcpy(e->file, item->d_name, sizeof e->file);
+            snprintf(e->name, sizeof e->name, "%s", scratch.name);
+            e->hole_count = scratch.hole_count;
+        }
+        xSemaphoreGive(load_lock);
+        free(json);
     }
-    char name[32] = "";
-    fgets(name, sizeof name, file);
-    fclose(file);
-    name[strcspn(name, "\r\n")] = '\0';
-    snprintf(path, sizeof path, COURSE_DIR "/%s", name);
+    if (dir) {
+        closedir(dir);
+    }
+    // Alphabetisch, wie in der App
+    for (int i = 1; i < count; i++) {
+        for (int j = i; j > 0 && strcasecmp(found[j - 1].name, found[j].name) > 0; j--) {
+            course_entry_t t = found[j];
+            found[j] = found[j - 1];
+            found[j - 1] = t;
+        }
+    }
+    xSemaphoreTake(lock, portMAX_DELAY);
+    memcpy(entries, found, sizeof found);
+    entry_count = count;
+    list_version++;
+    xSemaphoreGive(lock);
+    ESP_LOGI(TAG, "%d Plätze auf der Karte", count);
+}
 
+int course_list(course_entry_t *out, int max, int *version)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    int n = entry_count < max ? entry_count : max;
+    memcpy(out, entries, n * sizeof *out);
+    if (version) {
+        *version = list_version;
+    }
+    xSemaphoreGive(lock);
+    return n;
+}
+
+// Merkt sich die laufende Runde: Datei und Loch (für den nächsten Start).
+static void save_active(const char *file, int hole)
+{
+    FILE *f = fopen(ACTIVE_FILE, "w");
+    if (f) {
+        fprintf(f, "%s %d\n", file, hole);
+        fclose(f);
+    }
+}
+
+static bool load_and_start(const char *file, int hole)
+{
+    char path[64];
+    snprintf(path, sizeof path, COURSE_DIR "/%s", file);
     size_t length = 0;
     char *json = read_file(path, &length);
     static course_t loaded;   // gross: nicht auf den Stack
-    if (json && parse(json, length, &loaded)) {
+    xSemaphoreTake(load_lock, portMAX_DELAY);
+    bool ok = json && parse(json, length, &loaded);
+    if (ok) {
         xSemaphoreTake(lock, portMAX_DELAY);
         course = loaded;
         active = true;
-        hole_index = 0;
+        hole_index = hole >= 0 && hole < loaded.hole_count ? hole : 0;
+        snprintf(active_file, sizeof active_file, "%s", file);
         xSemaphoreGive(lock);
-        ESP_LOGI(TAG, "Aktiver Platz: %s, %d Löcher", course.name, course.hole_count);
-        notify_change();
-    } else {
+    }
+    xSemaphoreGive(load_lock);
+    free(json);
+    if (!ok) {
         ESP_LOGW(TAG, "Platz %s nicht lesbar", path);
     }
-    free(json);
+    return ok;
+}
+
+bool course_start(const char *file)
+{
+    if (!load_and_start(file, 0)) {
+        return false;
+    }
+    save_active(file, 0);
+    ESP_LOGI(TAG, "Runde gestartet: %s", course.name);
+    notify_change();
+    return true;
+}
+
+void course_stop(void)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    active = false;
+    active_file[0] = '\0';
+    xSemaphoreGive(lock);
+    remove(ACTIVE_FILE);
+    ESP_LOGI(TAG, "Runde beendet");
+    notify_change();
+}
+
+void course_init(void (*on_change)(void))
+{
+    lock = xSemaphoreCreateMutex();
+    load_lock = xSemaphoreCreateMutex();
+    change_cb = on_change;
+    scan_courses();
+
+    // Lief eine Runde, als der Tracker ausging? (active.txt: Datei und Loch)
+    FILE *file = fopen(ACTIVE_FILE, "r");
+    if (file != NULL) {
+        char name[32] = "";
+        int hole = 0;
+        int n = fscanf(file, "%31s %d", name, &hole);
+        fclose(file);
+        if (n >= 1 && load_and_start(name, n == 2 ? hole : 0)) {
+            ESP_LOGI(TAG, "Runde geht weiter: %s, Loch %d", course.name, hole + 1);
+        }
+    }
+    notify_change();
 }
 
 // ---------------------------------------------------------------------
@@ -208,7 +322,10 @@ static void file_name_for(const char *id, char *out, size_t size)
 const char *course_store(const char *json, size_t length)
 {
     static course_t received;   // gross: nicht auf den Stack
-    if (!parse(json, length, &received)) {
+    xSemaphoreTake(load_lock, portMAX_DELAY);
+    bool ok = parse(json, length, &received);
+    xSemaphoreGive(load_lock);
+    if (!ok) {
         return "json";
     }
     // ID für den Dateinamen: gleicher Platz → gleiche Datei (überschreiben)
@@ -230,20 +347,21 @@ const char *course_store(const char *json, size_t length)
     }
     bool written = fwrite(json, 1, length, file) == length;
     fclose(file);
-    file = written ? fopen(ACTIVE_FILE, "w") : NULL;
-    if (file == NULL) {
+    if (!written) {
         return "sd";
     }
-    fprintf(file, "%s\n", name);
-    fclose(file);
-
-    xSemaphoreTake(lock, portMAX_DELAY);
-    course = received;
-    active = true;
-    hole_index = 0;
-    xSemaphoreGive(lock);
     ESP_LOGI(TAG, "Platz gespeichert: %s (%s, %d Löcher)", received.name, path,
              received.hole_count);
+
+    // Läuft gerade genau dieser Platz, die neuen Daten gleich übernehmen
+    xSemaphoreTake(lock, portMAX_DELAY);
+    bool playing = active && strcmp(active_file, name) == 0;
+    int hole = hole_index;
+    xSemaphoreGive(lock);
+    if (playing) {
+        load_and_start(name, hole);
+    }
+    scan_courses();
     notify_change();
     return NULL;
 }
@@ -255,7 +373,13 @@ void course_step_hole(int delta)
     if (changed) {
         hole_index = (hole_index + delta + course.hole_count) % course.hole_count;
     }
+    char file[16];
+    snprintf(file, sizeof file, "%s", active_file);
+    int hole = hole_index;
     xSemaphoreGive(lock);
+    if (changed) {
+        save_active(file, hole);   // Loch merken, falls der Akku ausgeht
+    }
     if (changed) {
         notify_change();
     }

@@ -24,6 +24,7 @@
 #define COLOR_MUTED 0x8E9A93       // Grautext, auf Schwarz etwas heller
 #define COLOR_TRACK 0x16261C       // Ring- und Pillen-Hintergrund
 #define COLOR_DANGER 0xE0684F
+#define COLOR_DANGER_DARK 0x5A2016   // Fläche für "Beenden"
 
 #define DISPLAY_WAIT_FOREVER ((uint32_t)-1)
 #define MESSAGE_SHOW_US (4 * 1000 * 1000)
@@ -49,6 +50,12 @@ static lv_obj_t *gps_pill;
 static lv_obj_t *gps_dot;
 static lv_obj_t *gps_text;
 static lv_obj_t *home_hint;
+static lv_obj_t *course_list_box;
+static lv_obj_t *list_hint;     // scrollbare Liste der Plätze
+static course_entry_t list_entries[COURSE_MAX_ENTRIES];
+static lv_obj_t *list_items[COURSE_MAX_ENTRIES];
+static int list_count;
+static int selected = -1;             // per Taste gewählter Eintrag
 
 // Platz
 static lv_obj_t *course_screen;
@@ -64,11 +71,19 @@ static lv_obj_t *split_row;
 static lv_obj_t *front_value;
 static lv_obj_t *back_value;
 static lv_obj_t *course_status;
+static lv_obj_t *end_button;          // "Runde beenden"
+static lv_obj_t *confirm_view;        // Rückfrage darüber
 
 // Immer sichtbar
 static lv_obj_t *battery_text;
 static lv_obj_t *message_text;
 static int64_t message_until;
+static lv_obj_t *warning_view;        // "Akku schwach" über allem
+static lv_obj_t *warning_title;
+static lv_obj_t *warning_ring;
+static lv_obj_t *warning_text;
+static int64_t warning_until;
+#define WARNING_SHOW_US (10 * 1000000LL)
 static bool storage_ok = true;
 
 static lv_font_t *load_font(const uint8_t *start, const uint8_t *end, int size)
@@ -158,30 +173,192 @@ static void build_home(lv_obj_t *screen)
     home_view = full_screen(screen);
     ring(home_view);
 
-    lv_obj_t *logo = label(home_view, font_large, COLOR_TEXT);
+    lv_obj_t *logo = label(home_view, font_medium, COLOR_TEXT);
     lv_label_set_text(logo, "Parlo");
-    lv_obj_align(logo, LV_ALIGN_CENTER, 0, -50);
+    lv_obj_align(logo, LV_ALIGN_TOP_MID, 0, 82);
 
     // Kleiner Punkt in Limette rechts oben am Schriftzug, wie ein Ball
     lv_obj_t *dot = box(home_view);
-    lv_obj_set_size(dot, 14, 14);
+    lv_obj_set_size(dot, 9, 9);
     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(dot, lv_color_hex(COLOR_LIME), 0);
     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-    lv_obj_align_to(dot, logo, LV_ALIGN_OUT_RIGHT_TOP, 4, 12);
+    lv_obj_align_to(dot, logo, LV_ALIGN_OUT_RIGHT_TOP, 3, 7);
 
-    gps_pill = pill(home_view, COLOR_TRACK, 20, 10);
-    lv_obj_align(gps_pill, LV_ALIGN_CENTER, 0, 30);
+    gps_pill = pill(home_view, COLOR_TRACK, 16, 6);
+    lv_obj_align(gps_pill, LV_ALIGN_TOP_MID, 0, 128);
     gps_dot = box(gps_pill);
-    lv_obj_set_size(gps_dot, 12, 12);
+    lv_obj_set_size(gps_dot, 10, 10);
     lv_obj_set_style_radius(gps_dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(gps_dot, LV_OPA_COVER, 0);
     gps_text = label(gps_pill, font_small, COLOR_TEXT);
 
+    // Liste der Plätze: Spalte, die man mit dem Finger schiebt. Der
+    // gewählte Eintrag rastet in der Mitte ein.
+    course_list_box = box(home_view);
+    lv_obj_set_size(course_list_box, 330, 190);
+    lv_obj_align(course_list_box, LV_ALIGN_CENTER, 0, 50);
+
+    list_hint = label(home_view, font_small, COLOR_MUTED);
+    lv_label_set_text(list_hint, "BOOT wählen  ·  PWR starten");
+    lv_obj_align(list_hint, LV_ALIGN_BOTTOM_MID, 0, -50);
+    lv_obj_set_flex_flow(course_list_box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(course_list_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(course_list_box, 10, 0);
+    lv_obj_set_style_pad_ver(course_list_box, 6, 0);
+    lv_obj_add_flag(course_list_box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(course_list_box, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(course_list_box, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_scroll_snap_y(course_list_box, LV_SCROLL_SNAP_CENTER);
+
     home_hint = label(home_view, font_small, COLOR_MUTED);
     lv_obj_set_width(home_hint, 280);
     lv_label_set_long_mode(home_hint, LV_LABEL_LONG_WRAP);
-    lv_obj_align(home_hint, LV_ALIGN_CENTER, 0, 105);
+    lv_obj_align(home_hint, LV_ALIGN_CENTER, 0, 60);
+}
+
+static void start_entry(int index)
+{
+    if (index >= 0 && index < list_count) {
+        course_start(list_entries[index].file);
+    }
+}
+
+// Tippen auf einen Platz (läuft in der LVGL-Task, Display ist gesperrt)
+static void on_entry_clicked(lv_event_t *event)
+{
+    start_entry((int)(intptr_t)lv_event_get_user_data(event));
+}
+
+static void show_selection(void)
+{
+    for (int i = 0; i < list_count; i++) {
+        lv_obj_set_style_border_width(list_items[i], i == selected ? 3 : 0, 0);
+    }
+    if (selected >= 0 && selected < list_count) {
+        lv_obj_scroll_to_view(list_items[selected], LV_ANIM_ON);
+    }
+}
+
+void ui_set_courses(const course_entry_t *entries, int count)
+{
+    bsp_display_lock(DISPLAY_WAIT_FOREVER);
+    lv_obj_clean(course_list_box);
+    list_count = count;
+    memcpy(list_entries, entries, count * sizeof *entries);
+    for (int i = 0; i < count; i++) {
+        lv_obj_t *item = box(course_list_box);
+        list_items[i] = item;
+        lv_obj_set_size(item, LV_PCT(100), LV_SIZE_CONTENT);
+        lv_obj_set_style_bg_color(item, lv_color_hex(COLOR_TRACK), 0);
+        lv_obj_set_style_bg_opa(item, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(item, 22, 0);
+        lv_obj_set_style_pad_hor(item, 22, 0);
+        lv_obj_set_style_pad_ver(item, 12, 0);
+        lv_obj_set_style_border_color(item, lv_color_hex(COLOR_LIME), 0);
+        // Beim Drücken heller, damit man sieht, dass es reagiert
+        lv_obj_set_style_bg_color(item, lv_color_hex(COLOR_GREEN), LV_STATE_PRESSED);
+        lv_obj_set_flex_flow(item, LV_FLEX_FLOW_COLUMN);
+        lv_obj_add_flag(item, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SNAPPABLE);
+        lv_obj_add_flag(item, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+        lv_obj_add_event_cb(item, on_entry_clicked, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+
+        lv_obj_t *name = label(item, font_small, COLOR_TEXT);
+        lv_obj_set_width(name, LV_PCT(100));
+        lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_LEFT, 0);
+        lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+        lv_label_set_text(name, entries[i].name);
+        lv_obj_t *holes = label(item, font_small, COLOR_MUTED);
+        lv_obj_set_style_text_align(holes, LV_TEXT_ALIGN_LEFT, 0);
+        lv_label_set_text_fmt(holes, "%d Löcher", entries[i].hole_count);
+    }
+    // Erster Platz vorgewählt: PWR startet gleich
+    if (selected >= count || selected < 0) {
+        selected = count > 0 ? 0 : -1;
+    }
+    show_selection();
+    bool empty = count == 0;
+    if (empty) {
+        lv_obj_add_flag(course_list_box, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(list_hint, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(home_hint, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_remove_flag(course_list_box, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(list_hint, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(home_hint, LV_OBJ_FLAG_HIDDEN);
+    }
+    bsp_display_unlock();
+}
+
+static void hide_warning(void)
+{
+    lv_obj_add_flag(warning_view, LV_OBJ_FLAG_HIDDEN);
+    warning_until = 0;
+}
+
+static void on_warning_clicked(lv_event_t *event)
+{
+    hide_warning();
+}
+
+// Akku-Warnung: grosser roter Ring, Prozent in der Mitte. Verschwindet nach
+// 10 s, bei einer Taste oder beim Antippen.
+static void build_battery_warning(lv_obj_t *screen)
+{
+    warning_view = full_screen(screen);
+    lv_obj_set_style_bg_color(warning_view, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(warning_view, LV_OPA_COVER, 0);
+    lv_obj_add_flag(warning_view, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(warning_view, on_warning_clicked, LV_EVENT_CLICKED, NULL);
+
+    // Der Bogen zeigt, wie viel noch drin ist
+    warning_ring = ring(warning_view);
+    lv_arc_set_range(warning_ring, 0, 100);
+    lv_obj_set_style_arc_color(warning_ring, lv_color_hex(COLOR_DANGER), LV_PART_INDICATOR);
+
+    warning_title = label(warning_view, font_large, COLOR_DANGER);
+    lv_obj_align(warning_title, LV_ALIGN_CENTER, 0, -40);
+    lv_obj_t *name = label(warning_view, font_medium, COLOR_TEXT);
+    lv_label_set_text(name, "Akku schwach");
+    lv_obj_align(name, LV_ALIGN_CENTER, 0, 30);
+    warning_text = label(warning_view, font_small, COLOR_MUTED);
+    lv_obj_set_width(warning_text, 300);
+    lv_label_set_long_mode(warning_text, LV_LABEL_LONG_WRAP);
+    lv_obj_align(warning_text, LV_ALIGN_CENTER, 0, 92);
+    lv_obj_add_flag(warning_view, LV_OBJ_FLAG_HIDDEN);
+}
+
+void ui_show_battery_warning(int percent, const char *text)
+{
+    bsp_display_lock(DISPLAY_WAIT_FOREVER);
+    lv_label_set_text_fmt(warning_title, "%d %%", percent);
+    lv_arc_set_value(warning_ring, percent);
+    lv_label_set_text(warning_text, text);
+    lv_obj_remove_flag(warning_view, LV_OBJ_FLAG_HIDDEN);
+    warning_until = esp_timer_get_time() + WARNING_SHOW_US;
+    bsp_display_unlock();
+}
+
+static void close_confirm(void)
+{
+    lv_obj_add_flag(confirm_view, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void on_end_clicked(lv_event_t *event)
+{
+    lv_obj_remove_flag(confirm_view, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void on_confirm_continue(lv_event_t *event)
+{
+    close_confirm();
+}
+
+static void on_confirm_end(lv_event_t *event)
+{
+    close_confirm();
+    course_stop();
 }
 
 static void build_course(lv_obj_t *screen)
@@ -202,7 +379,7 @@ static void build_course(lv_obj_t *screen)
 
     // Distanz: grosse Zahl, daneben "m" auf der Grundlinie
     lv_obj_t *distance_row = row(course_screen, 6, LV_FLEX_ALIGN_END);
-    lv_obj_align(distance_row, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_align(distance_row, LV_ALIGN_CENTER, 0, -8);
     distance_text = label(distance_row, font_huge, COLOR_LIME);
     unit_text = label(distance_row, font_medium, COLOR_MUTED);
     lv_label_set_text(unit_text, "m");
@@ -222,7 +399,7 @@ static void build_course(lv_obj_t *screen)
 
     // vorne | hinten
     split_row = row(course_screen, 28, LV_FLEX_ALIGN_CENTER);
-    lv_obj_align(split_row, LV_ALIGN_CENTER, 0, 128);
+    lv_obj_align(split_row, LV_ALIGN_CENTER, 0, 104);
     const char *captions[] = {"vorne", "hinten"};
     lv_obj_t **values[] = {&front_value, &back_value};
     for (int i = 0; i < 2; i++) {
@@ -245,7 +422,51 @@ static void build_course(lv_obj_t *screen)
     // Statt vorne/hinten, wenn es keine Distanz gibt
     course_status = label(course_screen, font_small, COLOR_MUTED);
     lv_obj_set_width(course_status, 300);
-    lv_obj_align(course_status, LV_ALIGN_CENTER, 0, 128);
+    lv_obj_align(course_status, LV_ALIGN_CENTER, 0, 104);
+
+    // Klein und unten in der Rundung: soll nicht vom Wichtigen ablenken
+    end_button = pill(course_screen, COLOR_TRACK, 18, 6);
+    lv_obj_align(end_button, LV_ALIGN_BOTTOM_MID, 0, -38);
+    lv_obj_add_flag(end_button, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(end_button, 16);   // grössere Tippfläche
+    lv_obj_set_style_bg_color(end_button, lv_color_hex(COLOR_GREEN), LV_STATE_PRESSED);
+    lv_obj_t *end_text = label(end_button, font_small, COLOR_MUTED);
+    lv_label_set_text(end_text, "Beenden");
+    lv_obj_add_event_cb(end_button, on_end_clicked, LV_EVENT_CLICKED, NULL);
+}
+
+// Rückfrage "Runde beenden?" über allem
+static void build_confirm(lv_obj_t *screen)
+{
+    confirm_view = full_screen(screen);
+    lv_obj_set_style_bg_color(confirm_view, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(confirm_view, LV_OPA_COVER, 0);
+    lv_obj_add_flag(confirm_view, LV_OBJ_FLAG_CLICKABLE);   // nichts darunter antippen
+
+    lv_obj_t *title = label(confirm_view, font_medium, COLOR_TEXT);
+    lv_label_set_text(title, "Runde beenden?");
+    lv_obj_align(title, LV_ALIGN_CENTER, 0, -70);
+    lv_obj_t *sub = label(confirm_view, font_small, COLOR_MUTED);
+    lv_label_set_text(sub, "Zurück zur Platzwahl");
+    lv_obj_align(sub, LV_ALIGN_CENTER, 0, -30);
+
+    lv_obj_t *buttons = row(confirm_view, 14, LV_FLEX_ALIGN_CENTER);
+    lv_obj_align(buttons, LV_ALIGN_CENTER, 0, 50);
+    const char *texts[] = {"Weiter", "Beenden"};
+    uint32_t colors[] = {COLOR_TRACK, COLOR_DANGER_DARK};
+    lv_event_cb_t callbacks[] = {on_confirm_continue, on_confirm_end};
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *button = pill(buttons, colors[i], 26, 14);
+        lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_color(button, lv_color_hex(COLOR_GREEN), LV_STATE_PRESSED);
+        lv_obj_t *text = label(button, font_small, COLOR_TEXT);
+        lv_label_set_text(text, texts[i]);
+        lv_obj_add_event_cb(button, callbacks[i], LV_EVENT_CLICKED, NULL);
+    }
+    lv_obj_t *hint = label(confirm_view, font_small, COLOR_MUTED);
+    lv_label_set_text(hint, "BOOT weiter  ·  PWR beenden");
+    lv_obj_align(hint, LV_ALIGN_CENTER, 0, 120);
+    lv_obj_add_flag(confirm_view, LV_OBJ_FLAG_HIDDEN);
 }
 
 void ui_init(void)
@@ -265,15 +486,19 @@ void ui_init(void)
     build_course(screen);
     lv_obj_add_flag(course_screen, LV_OBJ_FLAG_HIDDEN);
 
+    // Oben eine Zeile: Akku, oder für ein paar Sekunden eine Meldung
     battery_text = label(screen, font_small, COLOR_MUTED);
     lv_obj_align(battery_text, LV_ALIGN_TOP_MID, 0, 44);
-
-    message_text = label(screen, font_small, COLOR_MUTED);
+    message_text = label(screen, font_small, COLOR_LIME);
     lv_obj_set_width(message_text, 240);
     lv_label_set_long_mode(message_text, LV_LABEL_LONG_DOT);
-    lv_obj_align(message_text, LV_ALIGN_BOTTOM_MID, 0, -48);
+    lv_obj_align(message_text, LV_ALIGN_TOP_MID, 0, 44);
     lv_label_set_text_fmt(message_text, "v%s", esp_app_get_description()->version);
+    lv_obj_add_flag(battery_text, LV_OBJ_FLAG_HIDDEN);
     message_until = esp_timer_get_time() + MESSAGE_SHOW_US;
+
+    build_confirm(screen);
+    build_battery_warning(screen);   // zuletzt: liegt über allem
 
     bsp_display_unlock();
 }
@@ -292,7 +517,7 @@ static void update_home(const gps_state_t *gps)
         dot_color = COLOR_LIME;
     }
     lv_obj_set_style_bg_color(gps_dot, lv_color_hex(dot_color), 0);
-    lv_label_set_text(home_hint, storage_ok ? "Platz in der App übertragen"
+    lv_label_set_text(home_hint, storage_ok ? "Noch keine Plätze.\nIn der App übertragen."
                                             : "SD-Karte fehlt oder ist nicht lesbar");
     lv_obj_set_style_text_color(home_hint, lv_color_hex(storage_ok ? COLOR_MUTED : COLOR_DANGER),
                                 0);
@@ -356,14 +581,53 @@ void ui_update(const gps_state_t *gps, const course_view_t *course)
         update_course(gps, course);
     } else {
         lv_obj_add_flag(course_screen, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(confirm_view, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(home_view, LV_OBJ_FLAG_HIDDEN);
         update_home(gps);
+    }
+    if (warning_until != 0 && esp_timer_get_time() > warning_until) {
+        hide_warning();
     }
     // Abgelaufene Meldung ausblenden
     if (message_until != 0 && esp_timer_get_time() > message_until) {
         lv_label_set_text(message_text, "");
+        lv_obj_remove_flag(battery_text, LV_OBJ_FLAG_HIDDEN);
         message_until = 0;
     }
+    bsp_display_unlock();
+}
+
+void ui_button(button_t button, bool in_round)
+{
+    bsp_display_lock(DISPLAY_WAIT_FOREVER);
+    if (!lv_obj_has_flag(warning_view, LV_OBJ_FLAG_HIDDEN)) {
+        hide_warning();   // Taste schliesst nur die Warnung
+    } else if (in_round) {
+        if (!lv_obj_has_flag(confirm_view, LV_OBJ_FLAG_HIDDEN)) {
+            // Rückfrage offen: BOOT = weiter, PWR = beenden
+            close_confirm();
+            if (button == BUTTON_PWR) {
+                course_stop();
+            }
+        } else {
+            course_step_hole(button == BUTTON_BOOT ? 1 : -1);
+        }
+    } else if (list_count > 0) {
+        // Home: BOOT = nächster Platz, PWR = starten
+        if (button == BUTTON_BOOT) {
+            selected = (selected + 1) % list_count;
+            show_selection();
+        } else {
+            start_entry(selected);
+        }
+    }
+    bsp_display_unlock();
+}
+
+void ui_ask_end_round(void)
+{
+    bsp_display_lock(DISPLAY_WAIT_FOREVER);
+    lv_obj_remove_flag(confirm_view, LV_OBJ_FLAG_HIDDEN);
     bsp_display_unlock();
 }
 
@@ -388,6 +652,7 @@ void ui_set_message(const char *text)
 {
     bsp_display_lock(DISPLAY_WAIT_FOREVER);
     lv_label_set_text(message_text, text);
+    lv_obj_add_flag(battery_text, LV_OBJ_FLAG_HIDDEN);
     // Während einer Übertragung (" %") stehen lassen, sonst ausblenden
     bool progress = strchr(text, '%') != NULL;
     message_until = progress ? 0 : esp_timer_get_time() + MESSAGE_SHOW_US;
@@ -483,6 +748,28 @@ static void screenshot_task(void *arg)
                 force_home = true;
             } else if (strcmp(command, "next") == 0) {
                 course_step_hole(1);
+            } else if (strcmp(command, "boot") == 0 || strcmp(command, "pwr") == 0) {
+                course_view_t view;
+                course_view(0, 0, false, &view);
+                ui_button(command[0] == 'b' ? BUTTON_BOOT : BUTTON_PWR, view.active);
+            } else if (strcmp(command, "end") == 0) {
+                ui_ask_end_round();
+            } else if (strcmp(command, "batlog") == 0) {
+                // Akku-Protokoll ausgeben (tools/battery_log.py)
+                esp_log_level_set("*", ESP_LOG_NONE);
+                FILE *file = fopen("/sdcard/BATLOG.CSV", "r");
+                char line[96];
+                while (file && fgets(line, sizeof line, file)) {
+                    printf("L %s", line);
+                }
+                if (file) {
+                    fclose(file);
+                }
+                esp_log_level_set("*", ESP_LOG_INFO);
+            } else if (strcmp(command, "lowbat") == 0) {
+                ui_show_battery_warning(15, "Bald laden.");
+            } else if (strcmp(command, "batclear") == 0) {
+                remove("/sdcard/BATLOG.CSV");
             }
             printf("OK %s\n", command);
             length = 0;

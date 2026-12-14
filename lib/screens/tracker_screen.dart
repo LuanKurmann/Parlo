@@ -289,7 +289,8 @@ class _TrackerScreenState extends State<TrackerScreen> {
       _say(
         '${layout.name} ist auf dem Tracker '
         '(${(json.length / 1024).toStringAsFixed(1)} KB).'
-        '${missing > 0 ? ' Bei $missing Löchern fehlt das Grün.' : ''}',
+        '${missing > 0 ? ' Bei $missing Löchern fehlt das Grün.' : ''}'
+        ' Starten auf dem Tracker in der Platzliste.',
       );
     } catch (e) {
       if (!mounted) return;

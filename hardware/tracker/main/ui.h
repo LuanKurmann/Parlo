@@ -13,12 +13,28 @@
 #include <stdbool.h>
 
 #include "battery.h"
+#include "buttons.h"
 #include "course.h"
 #include "gps.h"
 
 void ui_init(void);
 void ui_update(const gps_state_t *gps, const course_view_t *course);
 void ui_set_battery(const battery_state_t *battery);
+
+// Liste der Plätze im Home (aus course_list).
+void ui_set_courses(const course_entry_t *entries, int count);
+
+// Taste gedrückt. In der Runde: BOOT/PWR = Loch vor/zurück (bzw. bei
+// offener Rückfrage weiter/beenden). Im Home: BOOT = nächster Platz,
+// PWR = Runde starten.
+void ui_button(button_t button, bool in_round);
+
+// Akku-Warnung über allem (Prozent gross, darunter text). Geht nach 10 s
+// oder mit einer Taste weg.
+void ui_show_battery_warning(int percent, const char *text);
+
+// Rückfrage "Runde beenden?" zeigen.
+void ui_ask_end_round(void);
 
 // Kurze Meldung unten ("Verbunden", "Update 42 %" ...). Verschwindet nach
 // ein paar Sekunden von selbst, ausser während einer Übertragung.
@@ -33,7 +49,8 @@ void ui_set_storage_ok(bool ok);
 void ui_start_screenshot_service(void);
 
 // Befehle "demo" (Position auf dem Fairway vortäuschen), "live", "home"
-// (Startbildschirm erzwingen), "next" (nächstes Loch).
+// (Startbildschirm erzwingen), "next" (nächstes Loch), "boot"/"pwr"
+// (Taste), "end" (Rückfrage Runde beenden).
 bool ui_demo_mode(void);
 bool ui_force_home(void);
 #endif

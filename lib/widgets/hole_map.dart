@@ -62,7 +62,12 @@ class HoleMap extends StatefulWidget {
     this.aerialTiles,
     this.aerial = false,
     this.onAerialChanged,
+    this.review = false,
   });
+
+  /// Rückblick auf ein gespieltes Loch: ganzes Loch samt allen Schlägen,
+  /// kein Ziel per Antippen, keine eigene Position und kein Hinweis darunter.
+  final bool review;
 
   final CourseDetails course;
 
@@ -125,6 +130,7 @@ class _HoleMapState extends State<HoleMap> {
 
   /// Eigene Position, falls auf diesem Loch.
   GeoPoint? get _player {
+    if (widget.review) return null;
     final p = widget.position;
     return p != null && isOnHole(p, widget.hole) ? p : null;
   }
@@ -197,7 +203,15 @@ class _HoleMapState extends State<HoleMap> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final projection = HoleProjection.fit(
-                      line: remainingLine(hole, ball),
+                      // Rückblick: vom Abschlag über alle Schläge bis zum
+                      // Grün (das Grün bleibt zuletzt, es gibt die Richtung)
+                      line: widget.review
+                          ? [
+                              hole.tee,
+                              for (final s in widget.shots) ...[s.from, s.to],
+                              ...hole.line.skip(1),
+                            ]
+                          : remainingLine(hole, ball),
                       size: constraints.biggest,
                       topPadding: 38, // Fahne
                       minSpanMeters: HoleMap.minSpanMeters,
@@ -209,7 +223,9 @@ class _HoleMapState extends State<HoleMap> {
                       // relativ zur Karte, nicht zum Bildschirm. Tippen und
                       // Zoomen vertragen sich: Ein Tippen ohne Bewegung ist
                       // keine Zoom-Geste.
-                      onTapUp: (d) => _tap(d.localPosition, projection),
+                      onTapUp: widget.review
+                          ? null
+                          : (d) => _tap(d.localPosition, projection),
                       onScaleStart: _scaleStart,
                       onScaleUpdate: _scaleUpdate,
                       child: Stack(
@@ -353,18 +369,20 @@ class _HoleMapState extends State<HoleMap> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(16),
+        if (!widget.review) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              _note,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
           ),
-          child: Text(
-            _note,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          ),
-        ),
+        ],
       ],
     );
   }

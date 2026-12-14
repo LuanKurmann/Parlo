@@ -17,6 +17,7 @@ class RoundDetailScreen extends StatelessWidget {
     required this.round,
     required this.today,
     this.distanceUnit = DistanceUnit.meters,
+    this.onOpenHole,
   });
 
   final Round round;
@@ -24,6 +25,10 @@ class RoundDetailScreen extends StatelessWidget {
 
   /// Für die Distanzen im Loch-Verlauf.
   final DistanceUnit distanceUnit;
+
+  /// Loch antippen: Rückblick mit Karte (Index des Lochs). null = nur der
+  /// Verlauf als Blatt von unten.
+  final ValueChanged<int>? onOpenHole;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +77,11 @@ class RoundDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             Text('LOCH FÜR LOCH', style: AppTheme.overline),
+            const SizedBox(height: 4),
+            const Text(
+              'Tippe auf ein Loch für Karte und Spielverlauf.',
+              style: TextStyle(fontSize: 14, color: AppColors.textMuted),
+            ),
             const SizedBox(height: 10),
             // Raster mit 6 Spalten. shrinkWrap + NeverScrollable: Das Raster
             // ist so hoch wie sein Inhalt und scrollt nicht selbst, sondern
@@ -87,11 +97,16 @@ class RoundDetailScreen extends StatelessWidget {
                 crossAxisSpacing: 6,
               ),
               itemCount: round.holes.length,
-              // Antippen öffnet den Loch-Verlauf.
+              // Antippen öffnet Karte und Verlauf des Lochs.
               itemBuilder: (context, i) => ScoreCell(
                 hole: round.holes[i],
-                onTap: () =>
-                    showHoleSheet(context, round.holes[i], unit: distanceUnit),
+                onTap: () => onOpenHole != null
+                    ? onOpenHole!(i)
+                    : showHoleSheet(
+                        context,
+                        round.holes[i],
+                        unit: distanceUnit,
+                      ),
               ),
             ),
           ],

@@ -48,12 +48,6 @@ static void refresh(void)
     gps_state_t gps;
     gps_get_state(&gps);
     course_view_t view;
-#ifdef SCREENSHOT
-    // Diagnose: Position auf dem Fairway vortäuschen
-    if (ui_demo_mode() && course_demo_position(&gps.latitude, &gps.longitude)) {
-        gps.fix = gps.responding = true;
-    }
-#endif
     course_view(gps.latitude, gps.longitude, gps.fix, &view);
     ui_update(&gps, &view);
 }
@@ -127,7 +121,7 @@ static void on_button(button_t button)
     gps_get_state(&gps);
     course_view_t view;
     course_view(gps.latitude, gps.longitude, gps.fix, &view);
-    ui_button(button, view.active);
+    ui_button(button, &gps, view.active);
 }
 
 void gps_probe_run(void);

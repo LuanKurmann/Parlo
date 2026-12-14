@@ -292,9 +292,34 @@ static void gps_task(void *arg)
     }
 }
 
+#ifdef SCREENSHOT
+// Diagnose: vorgetäuschte Position (Karten-Werkzeug tools/sim_map.py)
+static bool sim_on;
+static double sim_lat, sim_lon;
+
+void gps_simulate(bool on, double lat, double lon)
+{
+    sim_on = on;
+    sim_lat = lat;
+    sim_lon = lon;
+    if (update_cb) {
+        gps_state_t now;
+        gps_get_state(&now);
+        update_cb(&now);   // Anzeige sofort nachführen
+    }
+}
+#endif
+
 void gps_get_state(gps_state_t *out)
 {
     *out = state;
+#ifdef SCREENSHOT
+    if (sim_on) {
+        out->fix = out->responding = true;
+        out->latitude = sim_lat;
+        out->longitude = sim_lon;
+    }
+#endif
 }
 
 void gps_set_callback(void (*on_update)(const gps_state_t *state))

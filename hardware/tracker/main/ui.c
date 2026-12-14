@@ -361,9 +361,27 @@ static void on_confirm_end(lv_event_t *event)
     course_stop();
 }
 
+// Wischen in der Runde: nach links = nächstes Loch, nach rechts = voriges
+static void on_gesture(lv_event_t *event)
+{
+    if (lv_obj_has_flag(course_screen, LV_OBJ_FLAG_HIDDEN) ||
+        !lv_obj_has_flag(confirm_view, LV_OBJ_FLAG_HIDDEN) ||
+        !lv_obj_has_flag(warning_view, LV_OBJ_FLAG_HIDDEN)) {
+        return;
+    }
+    lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
+    if (dir == LV_DIR_LEFT) {
+        course_step_hole(1);
+    } else if (dir == LV_DIR_RIGHT) {
+        course_step_hole(-1);
+    }
+}
+
 static void build_course(lv_obj_t *screen)
 {
     course_screen = full_screen(screen);
+    lv_obj_remove_flag(course_screen, LV_OBJ_FLAG_SCROLLABLE);   // sonst kein Wischen
+    lv_obj_add_event_cb(screen, on_gesture, LV_EVENT_GESTURE, NULL);
     progress_arc = ring(course_screen);
 
     course_name = label(course_screen, font_small, COLOR_MUTED);
@@ -525,7 +543,18 @@ static void update_home(const gps_state_t *gps)
 
 static void update_course(const gps_state_t *gps, const course_view_t *c)
 {
-    lv_label_set_text(course_name, c->name);
+    // Oben: Platzname, sobald geschlagen wurde die Schläge auf dem Loch
+    if (c->shots == 0) {
+        lv_label_set_text(course_name, c->name);
+        lv_obj_set_style_text_color(course_name, lv_color_hex(COLOR_MUTED), 0);
+    } else {
+        if (c->last_shot >= 0) {
+            lv_label_set_text_fmt(course_name, "Schlag %d  ·  %d m", c->shots, c->last_shot);
+        } else {
+            lv_label_set_text_fmt(course_name, "Schlag %d", c->shots);
+        }
+        lv_obj_set_style_text_color(course_name, lv_color_hex(COLOR_LIME), 0);
+    }
     lv_label_set_text_fmt(hole_text, "Loch %d", c->hole_number);
     if (c->par > 0) {
         lv_label_set_text_fmt(par_text, "Par %d", c->par);
@@ -597,7 +626,7 @@ void ui_update(const gps_state_t *gps, const course_view_t *course)
     bsp_display_unlock();
 }
 
-void ui_button(button_t button, bool in_round)
+void ui_button(button_t button, const gps_state_t *gps, bool in_round)
 {
     bsp_display_lock(DISPLAY_WAIT_FOREVER);
     if (!lv_obj_has_flag(warning_view, LV_OBJ_FLAG_HIDDEN)) {
@@ -609,8 +638,20 @@ void ui_button(button_t button, bool in_round)
             if (button == BUTTON_PWR) {
                 course_stop();
             }
+        } else if (button == BUTTON_BOOT) {
+            // Schlag an der aktuellen Stelle
+            if (!gps->fix) {
+                ui_set_message("Kein GPS: Schlag nicht erfasst");
+            } else {
+                int count = course_mark_shot(gps->latitude, gps->longitude);
+                if (count > 0) {
+                    char text[24];
+                    snprintf(text, sizeof text, "Schlag %d", count);
+                    ui_set_message(text);
+                }
+            }
         } else {
-            course_step_hole(button == BUTTON_BOOT ? 1 : -1);
+            ui_set_message(course_undo_shot() ? "Schlag gelöscht" : "Noch kein Schlag");
         }
     } else if (list_count > 0) {
         // Home: BOOT = nächster Platz, PWR = starten
@@ -713,12 +754,7 @@ static void send_screenshot(void)
     free(data);
 }
 
-static bool demo, force_home;
-
-bool ui_demo_mode(void)
-{
-    return demo;
-}
+static bool force_home;
 
 bool ui_force_home(void)
 {
@@ -727,7 +763,7 @@ bool ui_force_home(void)
 
 static void screenshot_task(void *arg)
 {
-    char command[16];
+    char command[64];
     int length = 0;
     while (true) {
         uint8_t c;
@@ -739,19 +775,38 @@ static void screenshot_task(void *arg)
             if (strcmp(command, "shot") == 0) {
                 send_screenshot();
             } else if (strcmp(command, "demo") == 0) {
-                demo = true;
+                double lat, lon;
+                if (course_demo_position(&lat, &lon)) {
+                    gps_simulate(true, lat, lon);
+                }
                 force_home = false;
+            } else if (strncmp(command, "pos ", 4) == 0) {
+                // "pos <Breite> <Länge>": hier stehen (Karten-Werkzeug)
+                double lat, lon;
+                if (sscanf(command + 4, "%lf %lf", &lat, &lon) == 2) {
+                    gps_simulate(true, lat, lon);
+                }
             } else if (strcmp(command, "live") == 0) {
-                demo = false;
+                gps_simulate(false, 0, 0);
                 force_home = false;
+            } else if (strcmp(command, "state") == 0) {
+                course_print_state();
+            } else if (strcmp(command, "coursejson") == 0) {
+                course_print_active_json();
+            } else if (strcmp(command, "swipel") == 0) {
+                course_step_hole(1);
+            } else if (strcmp(command, "swiper") == 0) {
+                course_step_hole(-1);
             } else if (strcmp(command, "home") == 0) {
                 force_home = true;
             } else if (strcmp(command, "next") == 0) {
                 course_step_hole(1);
             } else if (strcmp(command, "boot") == 0 || strcmp(command, "pwr") == 0) {
+                gps_state_t gps;
+                gps_get_state(&gps);
                 course_view_t view;
-                course_view(0, 0, false, &view);
-                ui_button(command[0] == 'b' ? BUTTON_BOOT : BUTTON_PWR, view.active);
+                course_view(gps.latitude, gps.longitude, gps.fix, &view);
+                ui_button(command[0] == 'b' ? BUTTON_BOOT : BUTTON_PWR, &gps, view.active);
             } else if (strcmp(command, "end") == 0) {
                 ui_ask_end_round();
             } else if (strcmp(command, "batlog") == 0) {

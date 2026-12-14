@@ -55,6 +55,14 @@ static char active_file[16];   // Datei des aktiven Platzes
 static SemaphoreHandle_t lock;
 static void (*change_cb)(void);
 
+// Schläge der laufenden Runde: pro Loch die Stellen, von denen geschlagen
+// wurde. Auf der SD-Karte in ROUND_FILE, nach jeder Änderung neu geschrieben.
+#define MAX_SHOTS 20
+#define ROUND_DIR BSP_SD_MOUNT_POINT "/rounds"
+#define ROUND_FILE ROUND_DIR "/CURRENT.TXT"
+static point_t shots[MAX_HOLES][MAX_SHOTS];
+static int shot_count[MAX_HOLES];
+
 // ---------------------------------------------------------------------
 // Lesen
 // ---------------------------------------------------------------------
@@ -261,11 +269,126 @@ static bool load_and_start(const char *file, int hole)
     return ok;
 }
 
+// ---------------------------------------------------------------------
+// Schläge
+// ---------------------------------------------------------------------
+
+// Schreibt die Runde (Aufruf mit lock). Einfaches Textformat:
+//   course C1A2B3C4.JSN
+//   shot <Loch 0-basiert> <Breite> <Länge>
+static void save_round_locked(void)
+{
+    mkdir(ROUND_DIR, 0775);
+    FILE *file = fopen(ROUND_FILE, "w");
+    if (file == NULL) {
+        ESP_LOGW(TAG, "Runde nicht speicherbar");
+        return;
+    }
+    fprintf(file, "course %s\n", active_file);
+    for (int h = 0; h < course.hole_count; h++) {
+        for (int i = 0; i < shot_count[h]; i++) {
+            fprintf(file, "shot %d %.7f %.7f\n", h, shots[h][i].lat, shots[h][i].lon);
+        }
+    }
+    fclose(file);
+}
+
+// Liest die Schläge, falls ROUND_FILE zu diesem Platz gehört (mit lock).
+static void load_round_locked(const char *file_name)
+{
+    memset(shot_count, 0, sizeof shot_count);
+    FILE *file = fopen(ROUND_FILE, "r");
+    if (file == NULL) {
+        return;
+    }
+    char line[96], name[32] = "";
+    while (fgets(line, sizeof line, file)) {
+        int h;
+        double lat, lon;
+        if (sscanf(line, "course %31s", name) == 1) {
+            if (strcmp(name, file_name) != 0) {
+                break;   // andere Runde: nicht übernehmen
+            }
+        } else if (sscanf(line, "shot %d %lf %lf", &h, &lat, &lon) == 3 && h >= 0 &&
+                   h < MAX_HOLES && shot_count[h] < MAX_SHOTS) {
+            shots[h][shot_count[h]++] = (point_t){lat, lon};
+        }
+    }
+    fclose(file);
+}
+
+// Beendete Runde aufheben: CURRENT.TXT → R0001.TXT, R0002.TXT ... (für die
+// spätere Übertragung in die App). Runden ohne Schlag werden gelöscht.
+static void archive_round(void)
+{
+    FILE *file = fopen(ROUND_FILE, "r");
+    if (file == NULL) {
+        return;
+    }
+    char line[96];
+    bool has_shot = false;
+    while (!has_shot && fgets(line, sizeof line, file)) {
+        has_shot = strncmp(line, "shot ", 5) == 0;
+    }
+    fclose(file);
+    if (!has_shot) {
+        remove(ROUND_FILE);
+        return;
+    }
+    for (int i = 1; i < 10000; i++) {
+        char path[48];
+        snprintf(path, sizeof path, ROUND_DIR "/R%04d.TXT", i);
+        struct stat info;
+        if (stat(path, &info) != 0) {
+            rename(ROUND_FILE, path);
+            ESP_LOGI(TAG, "Runde aufgehoben: %s", path);
+            return;
+        }
+    }
+}
+
+int course_mark_shot(double lat, double lon)
+{
+    int count = 0;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    if (active && shot_count[hole_index] < MAX_SHOTS) {
+        shots[hole_index][shot_count[hole_index]++] = (point_t){lat, lon};
+        count = shot_count[hole_index];
+        save_round_locked();
+    }
+    xSemaphoreGive(lock);
+    if (count > 0) {
+        notify_change();
+    }
+    return count;
+}
+
+bool course_undo_shot(void)
+{
+    bool removed = false;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    if (active && shot_count[hole_index] > 0) {
+        shot_count[hole_index]--;
+        removed = true;
+        save_round_locked();
+    }
+    xSemaphoreGive(lock);
+    if (removed) {
+        notify_change();
+    }
+    return removed;
+}
+
 bool course_start(const char *file)
 {
+    archive_round();   // falls noch eine alte Runde herumliegt
     if (!load_and_start(file, 0)) {
         return false;
     }
+    xSemaphoreTake(lock, portMAX_DELAY);
+    memset(shot_count, 0, sizeof shot_count);
+    save_round_locked();
+    xSemaphoreGive(lock);
     save_active(file, 0);
     ESP_LOGI(TAG, "Runde gestartet: %s", course.name);
     notify_change();
@@ -279,6 +402,7 @@ void course_stop(void)
     active_file[0] = '\0';
     xSemaphoreGive(lock);
     remove(ACTIVE_FILE);
+    archive_round();
     ESP_LOGI(TAG, "Runde beendet");
     notify_change();
 }
@@ -298,6 +422,9 @@ void course_init(void (*on_change)(void))
         int n = fscanf(file, "%31s %d", name, &hole);
         fclose(file);
         if (n >= 1 && load_and_start(name, n == 2 ? hole : 0)) {
+            xSemaphoreTake(lock, portMAX_DELAY);
+            load_round_locked(name);
+            xSemaphoreGive(lock);
             ESP_LOGI(TAG, "Runde geht weiter: %s, Loch %d", course.name, hole + 1);
         }
     }
@@ -416,6 +543,14 @@ void course_view(double lat, double lon, bool fix, course_view_t *out)
         out->hole_count = course.hole_count;
         out->par = hole->par;
         out->has_green = hole->has_green;
+        out->shots = shot_count[hole_index];
+        out->last_shot = -1;
+        if (out->shots > 0 && fix) {
+            // Wie weit von der letzten Schlagstelle bis hier: am Ball
+            // angekommen = Länge des letzten Schlags
+            const point_t *last = &shots[hole_index][out->shots - 1];
+            out->last_shot = (int)lround(distance(lat, lon, last->lat, last->lon));
+        }
         if (hole->has_green && fix) {
             // Wie in der App (Green.distancesFrom): vorne = nächster Punkt
             // des Rands, hinten = weitester, nie hinter bzw. vor der Mitte.
@@ -438,6 +573,36 @@ void course_view(double lat, double lon, bool fix, course_view_t *out)
 }
 
 #ifdef SCREENSHOT
+void course_print_state(void)
+{
+    xSemaphoreTake(lock, portMAX_DELAY);
+    printf("S {\"active\":%s,\"hole\":%d,\"file\":\"%s\",\"shots\":[", active ? "true" : "false",
+           active ? course.holes[hole_index].number : 0, active_file);
+    if (active) {
+        for (int i = 0; i < shot_count[hole_index]; i++) {
+            printf("%s[%.7f,%.7f]", i ? "," : "", shots[hole_index][i].lat,
+                   shots[hole_index][i].lon);
+        }
+    }
+    printf("]}\n");
+    xSemaphoreGive(lock);
+}
+
+void course_print_active_json(void)
+{
+    char file[16];
+    xSemaphoreTake(lock, portMAX_DELAY);
+    snprintf(file, sizeof file, "%s", active_file);
+    xSemaphoreGive(lock);
+    char path[64];
+    snprintf(path, sizeof path, COURSE_DIR "/%s", file);
+    size_t length = 0;
+    char *json = file[0] ? read_file(path, &length) : NULL;
+    // Eine Zeile; Zeilenumbrüche im JSON wären erlaubt, kommen aber nicht vor
+    printf("C %s\n", json ? json : "{}");
+    free(json);
+}
+
 bool course_demo_position(double *lat, double *lon)
 {
     bool ok = false;

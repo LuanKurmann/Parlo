@@ -53,11 +53,23 @@ typedef struct {
     bool has_green;        // Distanz berechenbar?
     bool has_distance;     // has_green und GPS-Fix
     int front, center, back;   // Meter; front/back = -1 ohne Umriss
+    int shots;             // Schläge auf diesem Loch
+    int last_shot;         // Meter von der letzten Schlagstelle bis hier, -1 = keine
 } course_view_t;
+
+// Schlag an dieser Stelle auf dem aktuellen Loch. Gibt die Zahl der
+// Schläge auf dem Loch zurück, 0 = keine Runde oder voll.
+int course_mark_shot(double lat, double lon);
+
+// Letzten Schlag auf dem aktuellen Loch löschen. false = keiner da.
+bool course_undo_shot(void);
 
 #ifdef SCREENSHOT
 // Diagnose: Punkt auf der Spiellinie des aktuellen Lochs (Demo-Modus).
 bool course_demo_position(double *lat, double *lon);
+// Diagnose über USB: "S {json}" mit Loch und Schlägen, "C {json}" = Platz.
+void course_print_state(void);
+void course_print_active_json(void);
 #endif
 
 // Stand für die Position lat/lon (fix = GPS hat eine Position).

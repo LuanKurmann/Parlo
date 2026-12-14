@@ -25,5 +25,10 @@ void gps_start(void);
 // Aktuellen Stand kopieren (z. B. für Bluetooth).
 void gps_get_state(gps_state_t *out);
 
+#ifdef SCREENSHOT
+// Diagnose: Position vortäuschen (on) bzw. wieder echtes GPS (off).
+void gps_simulate(bool on, double lat, double lon);
+#endif
+
 // Wer bei jeder neuen Meldung informiert werden will (z. B. die Anzeige).
 void gps_set_callback(void (*on_update)(const gps_state_t *state));

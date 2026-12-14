@@ -24,10 +24,10 @@ void ui_set_battery(const battery_state_t *battery);
 // Liste der Plätze im Home (aus course_list).
 void ui_set_courses(const course_entry_t *entries, int count);
 
-// Taste gedrückt. In der Runde: BOOT/PWR = Loch vor/zurück (bzw. bei
-// offener Rückfrage weiter/beenden). Im Home: BOOT = nächster Platz,
+// Taste gedrückt. In der Runde: BOOT = Schlag hier, PWR = letzten Schlag
+// löschen (bei offener Rückfrage: weiter/beenden). Loch wechseln: wischen. Im Home: BOOT = nächster Platz,
 // PWR = Runde starten.
-void ui_button(button_t button, bool in_round);
+void ui_button(button_t button, const gps_state_t *gps, bool in_round);
 
 // Akku-Warnung über allem (Prozent gross, darunter text). Geht nach 10 s
 // oder mit einer Taste weg.
@@ -48,9 +48,9 @@ void ui_set_storage_ok(bool ok);
 // (tools/screenshot.py).
 void ui_start_screenshot_service(void);
 
-// Befehle "demo" (Position auf dem Fairway vortäuschen), "live", "home"
+// Befehle "demo" (Position auf dem Fairway vortäuschen), "pos <lat> <lon>",
+// "live" (echtes GPS), "state", "coursejson", "swipel"/"swiper", "home"
 // (Startbildschirm erzwingen), "next" (nächstes Loch), "boot"/"pwr"
 // (Taste), "end" (Rückfrage Runde beenden).
-bool ui_demo_mode(void);
 bool ui_force_home(void);
 #endif

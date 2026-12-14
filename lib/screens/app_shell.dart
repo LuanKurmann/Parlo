@@ -30,6 +30,7 @@ import '../theme/app_colors.dart';
 import 'bag_screen.dart';
 import 'course_detail_screen.dart';
 import 'courses_screen.dart';
+import 'hole_review_screen.dart';
 import 'home_screen.dart';
 import 'onboarding_screen.dart';
 import 'profile_screen.dart';
@@ -534,9 +535,58 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           round: round,
           today: _now,
           distanceUnit: _settings.distanceUnit,
+          onOpenHole: (index) => _openHoleReview(round, index),
         ),
       ),
     );
+  }
+
+  /// Rückblick auf ein Loch: Karte mit allen Schlägen und Spielverlauf.
+  Future<void> _openHoleReview(Round round, int index) async {
+    final map = await _courseForReview(round);
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HoleReviewScreen(
+          round: round,
+          initialIndex: index,
+          course: map?.$1,
+          layout: map?.$2,
+          unit: _settings.distanceUnit,
+          aerialTiles: _aerialTiles,
+          startWithAerial: _settings.aerial,
+          onAerialChanged: (aerial) =>
+              _saveSettings(_settings.copyWith(aerial: aerial)),
+        ),
+      ),
+    );
+  }
+
+  /// Platz einer gespielten Runde: gespeichert, sonst mitgeliefert, sonst
+  /// aus OSM. null, wenn das nicht klappt (z. B. offline) oder die Runde
+  /// auf dem Demo-Platz war.
+  Future<(CourseDetails, CourseLayout)?> _courseForReview(Round round) async {
+    final key = round.courseKey;
+    if (key == null) return null;
+    final summary = _courses
+        .where((c) => CourseRepository.keyFor(c.osmIds) == key)
+        .firstOrNull;
+    CourseDetails? course;
+    try {
+      course = summary == null
+          ? await widget.courseRepository.loadSaved(key.split(','))
+          : await widget.courseRepository.details(
+              name: summary.name,
+              osmIds: summary.osmIds,
+            );
+    } catch (_) {
+      course = null;
+    }
+    final layout = course?.layouts
+        .where((l) => l.name == round.layoutName)
+        .firstOrNull;
+    if (course == null || layout == null) return null;
+    return (course, layout);
   }
 
   /// Platz-Detail als eigener Bildschirm über den Tabs.

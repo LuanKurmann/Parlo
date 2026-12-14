@@ -28,12 +28,6 @@ class HoleSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final summary = [
-      '${hole.strokes} ${hole.strokes == 1 ? 'Schlag' : 'Schläge'}',
-      '${hole.putts} ${hole.putts == 1 ? 'Putt' : 'Putts'}',
-      hole.inPlay ? 'Unterwegs' : hole.scoreName,
-    ].join(' · ');
-
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -42,57 +36,96 @@ class HoleSheet extends StatelessWidget {
         child: ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          children: [
-            Text(
-              'Loch ${hole.number} · Par ${hole.par}',
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              summary,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textMuted,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (hole.shots.isEmpty)
-              const Text(
-                'Keine Schläge auf der Karte erfasst.',
-                style: TextStyle(color: AppColors.textMuted),
-              )
-            else
-              for (final (i, shot) in hole.shots.indexed)
-                if (shot.drop case final drop?)
-                  _Line(
-                    number: '${i + 1}',
-                    title: drop.label,
-                    detail: shot.back ? 'von der alten Stelle' : 'mit Drop',
-                    danger: true,
-                  )
-                else
-                  _Line(
-                    number: '${i + 1}',
-                    title: shot.club?.label ?? 'Schlag',
-                    detail: [
-                      formatDistance(shot.meters, unit),
-                      if (shot.onGreen) 'aufs Grün',
-                    ].join(' · '),
-                  ),
-            if (hole.penalties.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              for (final p in hole.penalties)
-                _Line(
-                  number: '+${p.strokes}',
-                  title: p.label,
-                  detail: 'Strafschlag',
-                  danger: true,
-                ),
-            ],
-          ],
+          children: [HoleHistory(hole: hole, unit: unit)],
         ),
       ),
+    );
+  }
+}
+
+/// Inhalt des Loch-Verlaufs (ohne Rollen): Titel, Ergebnis und die
+/// Schläge. Steht im Blatt und im Rückblick auf eine Runde.
+class HoleHistory extends StatelessWidget {
+  const HoleHistory({
+    super.key,
+    required this.hole,
+    required this.unit,
+    this.showTitle = true,
+  });
+
+  final HoleScore hole;
+  final DistanceUnit unit;
+
+  /// false, wenn der Bildschirm das Loch schon im Kopf zeigt.
+  final bool showTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = [
+      '${hole.strokes} ${hole.strokes == 1 ? 'Schlag' : 'Schläge'}',
+      '${hole.putts} ${hole.putts == 1 ? 'Putt' : 'Putts'}',
+      hole.inPlay ? 'Unterwegs' : hole.scoreName,
+    ].join(' · ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showTitle)
+          Text(
+            'Loch ${hole.number} · Par ${hole.par}',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          ),
+        const SizedBox(height: 4),
+        Text(
+          summary,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (hole.shots.isEmpty)
+          const Text(
+            'Keine Schläge auf der Karte erfasst.',
+            style: TextStyle(color: AppColors.textMuted),
+          )
+        else
+          for (final (i, shot) in hole.shots.indexed)
+            if (shot.drop case final drop?)
+              _Line(
+                number: '${i + 1}',
+                title: drop.label,
+                detail: shot.back ? 'von der alten Stelle' : 'mit Drop',
+                danger: true,
+              )
+            else
+              _Line(
+                number: '${i + 1}',
+                title: shot.club?.label ?? 'Schlag',
+                detail: [
+                  formatDistance(shot.meters, unit),
+                  if (shot.onGreen) 'aufs Grün',
+                ].join(' · '),
+              ),
+        // Marke "P" statt einer Zahl: Die Zahlen links nummerieren die Schläge
+        if (hole.putts > 0)
+          _Line(
+            number: 'P',
+            title: '${hole.putts} ${hole.putts == 1 ? 'Putt' : 'Putts'}',
+            detail: 'auf dem Grün',
+          ),
+        if (hole.penalties.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          for (final p in hole.penalties)
+            _Line(
+              number: '+${p.strokes}',
+              title: p.label,
+              detail: 'Strafschlag',
+              danger: true,
+            ),
+        ],
+      ],
     );
   }
 }

@@ -75,6 +75,10 @@ class HoleScore {
 
   bool get hasFairway => par > 3;
 
+  /// Fairway erfasst? Runden vom Tracker kennen es nicht (fairway null):
+  /// Die Löcher zählen dann nicht für die Fairway-Quote.
+  bool get fairwayRecorded => hasFairway && fairway != null;
+
   int get penaltyStrokes => penalties.fold(0, (sum, p) => sum + p.strokes);
 
   /// Negativ = unter Par (gut), positiv = über Par.

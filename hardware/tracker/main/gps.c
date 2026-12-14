@@ -115,6 +115,15 @@ static void parse_sentence(char *sentence)
         return;
     }
 
+    // RMC: Datum und Zeit (UTC). f[1] = hhmmss.ss, f[9] = ddmmyy; das Modul
+    // kennt sie, sobald es Satelliten empfängt (auch vor dem Fix)
+    if (strcmp(type, "RMC") == 0 && n > 9 && strlen(f[1]) >= 6 && strlen(f[9]) == 6) {
+        const char *t = f[1], *d = f[9];
+        snprintf(state.utc, sizeof state.utc, "20%c%c-%c%c-%c%cT%c%c:%c%c:%c%cZ", d[4], d[5],
+                 d[2], d[3], d[0], d[1], t[0], t[1], t[2], t[3], t[4], t[5]);
+        return;
+    }
+
     // GGA: Position, Fix-Qualität, Anzahl Satelliten
     if (strcmp(type, "GGA") == 0 && n > 7) {
         int quality = atoi(f[6]);

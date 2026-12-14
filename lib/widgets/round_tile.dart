@@ -65,7 +65,8 @@ class RoundTile extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '$date · ${round.holes.length} Loch',
+                        '$date · ${round.holes.length} Loch'
+                        '${round.fromTracker ? ' · Tracker' : ''}',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,

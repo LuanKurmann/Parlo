@@ -47,3 +47,5 @@ CONFIG_LV_USE_CUSTOM_MALLOC=y
 # Bildschirmfoto für die Diagnose-Version (ui.c)
 CONFIG_LV_USE_SNAPSHOT=y
 CONFIG_LV_FONT_MONTSERRAT_18=y
+# Bluetooth-Task: Runden für die App liest er direkt von der SD-Karte
+CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=6144

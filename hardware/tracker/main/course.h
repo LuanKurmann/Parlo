@@ -40,6 +40,14 @@ int course_list(course_entry_t *out, int max, int *version);
 bool course_start(const char *file);
 void course_stop(void);
 
+// Fertige Runden (R0001.TXT …) für die App: Namen der noch nicht
+// übertragenen ("R0001"), ein Stück einer Datei ab offset (Länge, -1 =
+// Fehler; total = ganze Grösse) und nach dem Empfang als übertragen
+// markieren (wird S0001.TXT, bleibt als Sicherung liegen).
+int course_unsent_rounds(char names[][8], int max);
+int course_read_round(const char *name, long offset, char *out, int max, long *total);
+bool course_round_sent(const char *name);
+
 // Nächstes (+1) oder vorheriges (-1) Loch, rundherum.
 void course_step_hole(int delta);
 

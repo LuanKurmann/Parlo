@@ -9,6 +9,7 @@ class Round {
     required this.holes,
     this.courseKey,
     this.layoutName,
+    this.fromTracker = false,
   });
 
   /// Anzeigename, z. B. "Golfpark Moossee · 18 Loch".
@@ -20,6 +21,9 @@ class Round {
 
   /// Welcher Platz der Anlage, z. B. "18 Loch". null wie oben.
   final String? layoutName;
+
+  /// Auf dem ESP-Tracker gespielt und per Bluetooth übernommen.
+  final bool fromTracker;
 
   final DateTime date;
   final List<HoleScore> holes;
@@ -37,8 +41,8 @@ class Round {
   int get totalPutts => scoredHoles.fold(0, (sum, h) => sum + h.putts);
   int get penaltyStrokes => holes.fold(0, (sum, h) => sum + h.penaltyStrokes);
 
-  /// Löcher, auf denen es ein Fairway gibt (Par 4 und 5).
-  int get fairwayHoles => scoredHoles.where((h) => h.hasFairway).length;
+  /// Löcher, auf denen es ein Fairway gibt (Par 4 und 5) und es erfasst ist.
+  int get fairwayHoles => scoredHoles.where((h) => h.fairwayRecorded).length;
   int get fairwaysHit =>
       scoredHoles.where((h) => h.fairway == Fairway.hit).length;
 
@@ -48,6 +52,7 @@ class Round {
       courseName: courseName,
       courseKey: courseKey,
       layoutName: layoutName,
+      fromTracker: fromTracker,
       date: date,
       holes: [...holes]..[index] = hole,
     );

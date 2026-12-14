@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'data/bundled_courses.dart';
@@ -11,6 +12,7 @@ import 'legal/licenses.dart';
 import 'screens/app_shell.dart';
 import 'services/location_service.dart';
 import 'theme/app_theme.dart';
+import 'tracker/ble_tracker.dart';
 import 'widgets/app_motion.dart';
 
 void main() {
@@ -26,6 +28,8 @@ void main() {
       courseRepository: CourseRepository(db, bundled: BundledCourses().load),
       clubRepository: ClubRepository(db),
       deleteAllData: db.deleteEverything,
+      // ESP-Tracker nur in Debug-Versionen (versteckte Funktion)
+      trackerBluetooth: kDebugMode ? BleTrackerBluetooth() : null,
     ),
   );
 }
@@ -42,9 +46,13 @@ class ParloApp extends StatefulWidget {
     required this.clubRepository,
     this.deleteAllData,
     this.locationService,
+    this.trackerBluetooth,
   });
 
   final RoundRepository repository;
+
+  /// ESP-Tracker für das automatische Abholen von Runden. null = keiner.
+  final TrackerBluetooth? trackerBluetooth;
 
   /// Standort. null = echtes GPS. Die Aufnahmen für den App Store
   /// (integration_test/store_screenshots_test.dart) setzen Positionen selbst.
@@ -82,6 +90,7 @@ class _ParloAppState extends State<ParloApp> {
         clubRepository: widget.clubRepository,
         deleteAllData: widget.deleteAllData,
         locationService: widget.locationService,
+        trackerBluetooth: widget.trackerBluetooth,
         onAnimationsChanged: (on) {
           if (on != _animations) setState(() => _animations = on);
         },

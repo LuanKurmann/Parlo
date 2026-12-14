@@ -339,6 +339,55 @@ static void ota_end(void)
 }
 
 // ---------------------------------------------------------------------
+// Fertige Runden an die App (Frage–Antwort, die App fragt Stück für Stück)
+// ---------------------------------------------------------------------
+
+// "rounds" → "rounds R0001 R0002" (leer: "rounds")
+static void send_round_list(void)
+{
+    char names[16][8];
+    int count = course_unsent_rounds(names, 16);
+    char text[160] = "rounds";
+    for (int i = 0; i < count; i++) {
+        strlcat(text, " ", sizeof text);
+        strlcat(text, names[i], sizeof text);
+    }
+    notify(handle_ota_control, text);
+}
+
+// "get R0001 <offset>" → "part R0001 <offset> <total> <Text>"
+static void send_round_part(const char *args)
+{
+    char name[8];
+    long offset;
+    if (sscanf(args, "%7s %ld", name, &offset) != 2 || offset < 0) {
+        notify(handle_ota_control, "error get");
+        return;
+    }
+    // static: Der Bluetooth-Task hat wenig Stack (und Dateizugriffe
+    // brauchen selbst schon einiges)
+    static char text[512];
+    int header = snprintf(text, sizeof text, "part %s %ld ", name, offset);
+    // Platz in einer Meldung: MTU minus 3 Bytes, minus Kopf und Grösse
+    int room = ble_att_mtu(conn_handle) - 3 - header - 8;
+    if (room > (int)sizeof text - header - 9) {
+        room = sizeof text - header - 9;
+    }
+    static char data[512];
+    long total = 0;
+    int length = room > 0 ? course_read_round(name, offset, data, room, &total) : -1;
+    if (length < 0) {
+        notify(handle_ota_control, "error get");
+        return;
+    }
+    snprintf(text + header, sizeof text - header, "%ld ", total);
+    size_t used = strlen(text);
+    memcpy(text + used, data, length);
+    text[used + length] = '\0';
+    notify(handle_ota_control, text);
+}
+
+// ---------------------------------------------------------------------
 // GATT: was passiert, wenn das Handy liest oder schreibt
 // ---------------------------------------------------------------------
 
@@ -377,6 +426,18 @@ static int on_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *
                 ota_begin(size);
             } else if (sscanf(command, "course %lu", &size) == 1) {
                 course_begin(size);
+            } else if (strcmp(command, "rounds") == 0) {
+                send_round_list();
+            } else if (strncmp(command, "get ", 4) == 0) {
+                send_round_part(command + 4);
+            } else if (strncmp(command, "sent ", 5) == 0) {
+                char text[24];
+                bool ok = course_round_sent(command + 5);
+                if (ok) {
+                    show("Runde ans Handy übertragen");
+                }
+                snprintf(text, sizeof text, "%s %.5s", ok ? "sent" : "error sent", command + 5);
+                notify(handle_ota_control, text);
             } else if (strcmp(command, "end") == 0) {
                 ota_end();
             } else if (strcmp(command, "abort") == 0) {

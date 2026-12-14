@@ -277,3 +277,71 @@ Future<void> sendCourse(
   onProgress: onProgress,
   command: 'course',
 );
+
+/// Holt fertige Runden vom Tracker (Gegenstück: send_round_list und
+/// send_round_part in tracker_ble.c). Frage und Antwort über den
+/// Steuer-Kanal, Stück für Stück, damit nie zu viel auf einmal unterwegs ist:
+///
+/// - `rounds` → `rounds R0001 R0002` (noch nicht übertragene)
+/// - `get R0001 <Offset>` → `part R0001 <Offset> <Gesamt> <Text>`
+/// - `sent R0001` → `sent R0001` (der Tracker benennt sie in S0001.TXT um)
+class TrackerRounds {
+  TrackerRounds(this.link, {this.timeout = const Duration(seconds: 5)});
+
+  final TrackerLink link;
+  final Duration timeout;
+
+  Future<List<String>> list() async {
+    final answer = await _ask(
+      'rounds',
+      (t) => t == 'rounds' || t.startsWith('rounds '),
+    );
+    return answer.split(' ').skip(1).where((n) => n.isNotEmpty).toList();
+  }
+
+  /// Ganzer Text einer Runden-Datei.
+  Future<String> fetch(String name) async {
+    final text = StringBuffer();
+    var offset = 0;
+    while (true) {
+      final prefix = 'part $name $offset ';
+      final answer = await _ask(
+        'get $name $offset',
+        (t) => t.startsWith(prefix) || t == 'error get',
+      );
+      if (answer == 'error get') {
+        throw TrackerUpdateException('Runde $name nicht lesbar');
+      }
+      // Nach dem Präfix: "<Gesamt> <Text>" (der Text darf Leerzeichen haben)
+      final rest = answer.substring(prefix.length);
+      final space = rest.indexOf(' ');
+      final total = int.parse(space < 0 ? rest : rest.substring(0, space));
+      final part = space < 0 ? '' : rest.substring(space + 1);
+      text.write(part);
+      offset += part.length;
+      if (offset >= total) return text.toString();
+      if (part.isEmpty) {
+        throw TrackerUpdateException('Runde $name unvollständig');
+      }
+    }
+  }
+
+  Future<void> markSent(String name) async {
+    final answer = await _ask(
+      'sent $name',
+      (t) => t == 'sent $name' || t.startsWith('error sent'),
+    );
+    if (answer != 'sent $name') throw TrackerUpdateException(answer);
+  }
+
+  /// Schickt [command] und wartet auf die erste passende Antwort.
+  Future<String> _ask(String command, bool Function(String) matches) async {
+    final answer = link.controlMessages.firstWhere(matches).timeout(timeout);
+    await link.writeControl(command);
+    try {
+      return await answer;
+    } on TimeoutException {
+      throw TrackerUpdateException('Tracker antwortet nicht');
+    }
+  }
+}

@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../data/club_repository.dart';
 import '../data/course_catalog.dart';
+import '../tracker/ble_tracker.dart';
 import '../tracker/tracker_course.dart';
+import '../tracker/tracker_sync.dart';
 import '../data/course_repository.dart';
 import '../data/profile_repository.dart';
 import '../data/round_repository.dart';
@@ -16,6 +18,7 @@ import '../models/course.dart';
 import '../models/course_summary.dart';
 import '../models/geo_point.dart';
 import '../models/green.dart';
+import '../models/hole_score.dart';
 import '../models/profile.dart';
 import '../models/progress.dart';
 import '../models/round.dart';
@@ -58,6 +61,7 @@ class AppShell extends StatefulWidget {
     this.locationService,
     this.catalog,
     this.today,
+    this.trackerBluetooth,
   });
 
   /// Speichert und lädt Runden (Datenbank).
@@ -96,11 +100,17 @@ class AppShell extends StatefulWidget {
   /// Nur für Tests: festes "heute" statt der aktuellen Zeit.
   final DateTime? today;
 
+  /// ESP-Tracker (nur Debug-Versionen): Fertige Runden holt die App
+  /// automatisch, solange sie offen ist. null = kein Tracker.
+  final TrackerBluetooth? trackerBluetooth;
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+// WidgetsBindingObserver: meldet, wenn die App in den Hintergrund geht
+// oder zurückkommt (für das Abholen der Tracker-Runden).
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   static const _homeTab = 0, _coursesTab = 1, _statsTab = 2, _profileTab = 3;
 
   int _tab = _homeTab;
@@ -149,11 +159,14 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _syncTimer?.cancel();
     // Gibt die Kachelbilder im Speicher frei.
     _aerialTiles.dispose();
     super.dispose();
@@ -180,7 +193,106 @@ class _AppShellState extends State<AppShell> {
       _loading = false;
     });
     widget.onAnimationsChanged?.call(settings.animations);
+    _startTrackerSync();
     await _checkLocation();
+  }
+
+  // ---------------------------------------------------------------------
+  // Runden vom ESP-Tracker
+  // ---------------------------------------------------------------------
+
+  late final TrackerRoundSync? _trackerSync = widget.trackerBluetooth == null
+      ? null
+      : TrackerRoundSync(
+          bluetooth: widget.trackerBluetooth!,
+          prepareRound: _completeTrackerRound,
+          save: _saveTrackerRound,
+        );
+  Timer? _syncTimer;
+
+  /// Gleich einmal und dann jede Minute nachsehen, solange die App vorne ist.
+  void _startTrackerSync() {
+    if (_trackerSync == null) return;
+    _syncTimer?.cancel();
+    unawaited(_trackerSync.runOnce());
+    _syncTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => unawaited(_trackerSync.runOnce()),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!_loading) _startTrackerSync();
+    } else if (state == AppLifecycleState.paused) {
+      _syncTimer?.cancel(); // im Hintergrund kein Bluetooth
+    }
+  }
+
+  /// Name und Längen aus den Platzdaten der App (der Tracker kennt nur
+  /// ASCII und Luftlinien).
+  Future<Round> _completeTrackerRound(Round round) async {
+    final summary = _courses
+        .where((c) => CourseRepository.keyFor(c.osmIds) == round.courseKey)
+        .firstOrNull;
+    if (summary == null) return round;
+    try {
+      final details = await widget.courseRepository.details(
+        name: summary.name,
+        osmIds: summary.osmIds,
+      );
+      final layout = details.layouts
+          .where((l) => l.name == round.layoutName)
+          .firstOrNull;
+      if (layout == null) return round;
+      return Round(
+        courseName: details.layouts.length > 1
+            ? '${summary.name} · ${layout.name}'
+            : summary.name,
+        courseKey: round.courseKey,
+        layoutName: round.layoutName,
+        date: round.date,
+        fromTracker: true,
+        holes: [
+          for (final hole in round.holes)
+            HoleScore(
+              number: hole.number,
+              par: hole.par,
+              lengthMeters:
+                  layout.hole(hole.number)?.lengthMeters ?? hole.lengthMeters,
+              strokes: hole.strokes,
+              putts: hole.putts,
+              shots: hole.shots,
+            ),
+        ],
+      );
+    } catch (_) {
+      return round; // offline o. Ä.: Namen vom Tracker behalten
+    }
+  }
+
+  Future<void> _saveTrackerRound(Round round) async {
+    // Schon da (z. B. "übertragen" ging beim letzten Mal verloren)?
+    final known = _rounds.any(
+      (r) =>
+          r.fromTracker &&
+          r.date == round.date &&
+          r.courseKey == round.courseKey &&
+          r.totalStrokes == round.totalStrokes,
+    );
+    if (known) return;
+    await _repo.saveFinishedRound(round);
+    if (!mounted) return;
+    setState(() {
+      _rounds = [..._rounds, round]
+        ..sort((a, b) => b.date.compareTo(a.date)); // neueste zuerst
+    });
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text('Runde vom Tracker übernommen: ${round.courseName}'),
+      ),
+    );
   }
 
   /// Nur nachsehen, ob der Standort erlaubt ist (kein Dialog). Wenn ja,

@@ -16,6 +16,7 @@
 #include "bsp/esp-bsp.h"
 #include "cJSON.h"
 #include "esp_log.h"
+#include "gps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
@@ -43,6 +44,7 @@ typedef struct {
 } hole_t;
 
 typedef struct {
+    char id[128];   // Kennung der App: "<Anlage>|<Platz>"
     char name[64];
     int hole_count;
     hole_t holes[MAX_HOLES];
@@ -73,6 +75,7 @@ static point_t ball_pos[MAX_HOLES];
 // weggeklickt ("Nicht putten"; erst nach Verlassen des Grüns wieder scharf).
 typedef enum { GREEN_OFF, GREEN_ON, GREEN_DISMISSED } green_state_t;
 static green_state_t green_state;
+static char round_date[24];   // Beginn der Runde (UTC vom GPS), "" = noch unbekannt
 static bool green_manual;   // von Hand eingeschaltet: nicht automatisch aus
 
 // ---------------------------------------------------------------------
@@ -108,6 +111,10 @@ static bool parse(const char *json, size_t length, course_t *out)
     const cJSON *holes = cJSON_GetObjectItem(root, "holes");
     if (cJSON_IsNumber(version) && version->valueint == 1 && cJSON_IsString(name) &&
         cJSON_IsArray(holes)) {
+        const cJSON *id = cJSON_GetObjectItem(root, "id");
+        if (cJSON_IsString(id)) {
+            snprintf(out->id, sizeof out->id, "%s", id->valuestring);
+        }
         // Anlage und Platz zusammen, wenn sie sich unterscheiden
         if (cJSON_IsString(layout) && strcmp(layout->valuestring, name->valuestring) != 0) {
             snprintf(out->name, sizeof out->name, "%s %s", name->valuestring,
@@ -285,11 +292,25 @@ static bool load_and_start(const char *file, int hole)
 // Schläge
 // ---------------------------------------------------------------------
 
-// Schreibt die Runde (Aufruf mit lock). Einfaches Textformat:
+// Schreibt die Runde (Aufruf mit lock). Einfaches Textformat, das auch die
+// App liest (lib/tracker/tracker_round.dart):
 //   course C1A2B3C4.JSN
+//   id <Kennung der App>          name <Anzeigename>
+//   date 2026-12-14T09:30:00Z     (fehlt, solange das GPS keine Zeit kennt)
+//   hole <Nummer> <Par> <Meter Abschlag-Grün, 0 = unbekannt> (pro Loch, in
+//                                  der Reihenfolge: Index = Loch 0-basiert)
 //   shot <Loch 0-basiert> <Breite> <Länge>
+//   ball <Loch> <mit Position 0/1> <Breite> <Länge>
+//   putts <Loch> <Anzahl>
+static double distance(double lat1, double lon1, double lat2, double lon2);
+
 static void save_round_locked(void)
 {
+    if (round_date[0] == '\0') {
+        gps_state_t gps;
+        gps_get_state(&gps);
+        snprintf(round_date, sizeof round_date, "%s", gps.utc);
+    }
     mkdir(ROUND_DIR, 0775);
     FILE *file = fopen(ROUND_FILE, "w");
     if (file == NULL) {
@@ -297,6 +318,19 @@ static void save_round_locked(void)
         return;
     }
     fprintf(file, "course %s\n", active_file);
+    fprintf(file, "id %s\n", course.id);
+    fprintf(file, "name %s\n", course.name);
+    if (round_date[0]) {
+        fprintf(file, "date %s\n", round_date);
+    }
+    for (int h = 0; h < course.hole_count; h++) {
+        const hole_t *hole = &course.holes[h];
+        int length = hole->has_tee && hole->has_green
+                         ? (int)lround(distance(hole->tee.lat, hole->tee.lon, hole->green.lat,
+                                                hole->green.lon))
+                         : 0;
+        fprintf(file, "hole %d %d %d\n", hole->number, hole->par, length);
+    }
     for (int h = 0; h < course.hole_count; h++) {
         for (int i = 0; i < shot_count[h]; i++) {
             fprintf(file, "shot %d %.7f %.7f\n", h, shots[h][i].lat, shots[h][i].lon);
@@ -318,11 +352,12 @@ static void load_round_locked(const char *file_name)
     memset(shot_count, 0, sizeof shot_count);
     memset(putts, 0, sizeof putts);
     memset(ball_marked, 0, sizeof ball_marked);
+    round_date[0] = '\0';
     FILE *file = fopen(ROUND_FILE, "r");
     if (file == NULL) {
         return;
     }
-    char line[96], name[32] = "";
+    char line[200], name[32] = "";
     while (fgets(line, sizeof line, file)) {
         int h, n;
         double lat, lon;
@@ -330,6 +365,8 @@ static void load_round_locked(const char *file_name)
             if (strcmp(name, file_name) != 0) {
                 break;   // andere Runde: nicht übernehmen
             }
+        } else if (sscanf(line, "date %23s", round_date) == 1) {
+            // gelesen
         } else if (sscanf(line, "shot %d %lf %lf", &h, &lat, &lon) == 3 && h >= 0 &&
                    h < MAX_HOLES && shot_count[h] < MAX_SHOTS) {
             shots[h][shot_count[h]++] = (point_t){lat, lon};
@@ -353,7 +390,7 @@ static void archive_round(void)
     if (file == NULL) {
         return;
     }
-    char line[96];
+    char line[200];
     bool has_shot = false;
     while (!has_shot && fgets(line, sizeof line, file)) {
         has_shot = strncmp(line, "shot ", 5) == 0 || strncmp(line, "putts ", 6) == 0 ||
@@ -366,9 +403,12 @@ static void archive_round(void)
     }
     for (int i = 1; i < 10000; i++) {
         char path[48];
+        // Auch schon übertragene (S0001.TXT) belegen die Nummer
+        char sent[48];
         snprintf(path, sizeof path, ROUND_DIR "/R%04d.TXT", i);
+        snprintf(sent, sizeof sent, ROUND_DIR "/S%04d.TXT", i);
         struct stat info;
-        if (stat(path, &info) != 0) {
+        if (stat(path, &info) != 0 && stat(sent, &info) != 0) {
             rename(ROUND_FILE, path);
             ESP_LOGI(TAG, "Runde aufgehoben: %s", path);
             return;
@@ -510,6 +550,7 @@ bool course_start(const char *file)
     memset(ball_marked, 0, sizeof ball_marked);
     green_state = GREEN_OFF;
     green_manual = false;
+    round_date[0] = '\0';
     save_round_locked();
     xSemaphoreGive(lock);
     save_active(file, 0);
@@ -809,3 +850,74 @@ bool course_demo_position(double *lat, double *lon)
     return ok;
 }
 #endif
+
+// ---------------------------------------------------------------------
+// Fertige Runden für die App
+// ---------------------------------------------------------------------
+
+// Nur Namen wie "R0001" (Pfad selbst zusammensetzen, nichts vom Handy
+// übernehmen)
+static bool round_path(const char *name, char prefix, char *path, size_t size)
+{
+    if (strlen(name) != 5 || name[0] != 'R') {
+        return false;
+    }
+    for (int i = 1; i < 5; i++) {
+        if (name[i] < '0' || name[i] > '9') {
+            return false;
+        }
+    }
+    snprintf(path, size, ROUND_DIR "/%c%s.TXT", prefix, name + 1);
+    return true;
+}
+
+int course_unsent_rounds(char names[][8], int max)
+{
+    int count = 0;
+    DIR *dir = opendir(ROUND_DIR);
+    if (dir == NULL) {
+        return 0;
+    }
+    struct dirent *entry;
+    while (count < max && (entry = readdir(dir)) != NULL) {
+        const char *n = entry->d_name;
+        if (strlen(n) == 9 && (n[0] == 'R' || n[0] == 'r') && strcasecmp(n + 5, ".TXT") == 0) {
+            snprintf(names[count], 8, "R%.4s", n + 1);
+            count++;
+        }
+    }
+    closedir(dir);
+    return count;
+}
+
+int course_read_round(const char *name, long offset, char *out, int max, long *total)
+{
+    char path[48];
+    if (!round_path(name, 'R', path, sizeof path)) {
+        return -1;
+    }
+    FILE *file = fopen(path, "r");
+    if (file == NULL) {
+        return -1;
+    }
+    fseek(file, 0, SEEK_END);
+    *total = ftell(file);
+    fseek(file, offset, SEEK_SET);
+    int length = fread(out, 1, max, file);
+    fclose(file);
+    return length;
+}
+
+bool course_round_sent(const char *name)
+{
+    char from[48], to[48];
+    if (!round_path(name, 'R', from, sizeof from) || !round_path(name, 'S', to, sizeof to)) {
+        return false;
+    }
+    remove(to);
+    bool ok = rename(from, to) == 0;
+    if (ok) {
+        ESP_LOGI(TAG, "Runde übertragen: %s", name);
+    }
+    return ok;
+}

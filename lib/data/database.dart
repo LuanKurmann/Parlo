@@ -28,6 +28,9 @@ class Rounds extends Table {
   /// null bei älteren Runden auf dem Demo-Platz.
   TextColumn get courseKey => text().nullable()();
   TextColumn get layoutName => text().nullable()();
+
+  /// Auf dem ESP-Tracker gespielt und per Bluetooth übernommen.
+  BoolColumn get fromTracker => boolean().withDefault(const Constant(false))();
 }
 
 /// Ein Loch einer Runde.
@@ -205,8 +208,9 @@ class AppDatabase extends _$AppDatabase {
   /// …
   /// Version 12: Löcher können aufgehoben oder ohne Grün-Schlag
   /// eingelocht sein.
+  /// Version 13: Runden können vom Tracker kommen.
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -256,6 +260,10 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(holes, holes.pickedUp);
         await m.addColumn(holes, holes.holedOut);
         await m.addColumn(holes, holes.manualStrokes);
+      }
+      // Die Tabelle rounds gibt es seit Version 1.
+      if (from < 13) {
+        await m.addColumn(rounds, rounds.fromTracker);
       }
       // Die Tabelle shots gibt es seit Version 6.
       if (from >= 6 && from < 10) {

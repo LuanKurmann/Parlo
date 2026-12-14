@@ -14,7 +14,16 @@ class FakeTrackerLink implements TrackerLink {
     this.drop,
     this.maxWriteLength = 509,
     this.failOnEnd,
-  });
+    Map<String, String>? rounds,
+  }) : rounds = rounds ?? {};
+
+  /// Fertige Runden auf der "SD-Karte" (Name → Text) und die schon
+  /// übertragenen.
+  final Map<String, String> rounds;
+  final sentRounds = <String>[];
+
+  /// Grösse eines Stücks bei "get" (beim echten Gerät MTU-abhängig).
+  int partSize = 40;
 
   String version;
   final bool Function(int packet)? drop;
@@ -64,6 +73,29 @@ class FakeTrackerLink implements TrackerLink {
       received.clear();
       running = true;
       _reply('ready');
+    } else if (command == 'rounds') {
+      _reply(['rounds', ...rounds.keys].join(' '));
+    } else if (command.startsWith('get ')) {
+      final args = command.split(' ');
+      final text = rounds[args[1]];
+      final offset = int.parse(args[2]);
+      if (text == null) {
+        _reply('error get');
+      } else {
+        final end = (offset + partSize).clamp(0, text.length);
+        _reply(
+          'part ${args[1]} $offset ${text.length} '
+          '${text.substring(offset, end)}',
+        );
+      }
+    } else if (command.startsWith('sent ')) {
+      final name = command.substring(5);
+      if (rounds.remove(name) != null) {
+        sentRounds.add(name);
+        _reply('sent $name');
+      } else {
+        _reply('error sent $name');
+      }
     } else if (command == 'end') {
       if (!running || received.length != expected) {
         _reply('error incomplete');
@@ -125,6 +157,9 @@ class FakeTrackerBluetooth implements TrackerBluetooth {
 
   @override
   Future<bool> prepare() async => allowed;
+
+  @override
+  Future<bool> isReady() async => allowed;
 
   @override
   Stream<TrackerSighting> scan() => Stream.fromIterable([

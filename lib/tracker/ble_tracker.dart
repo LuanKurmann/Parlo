@@ -25,6 +25,10 @@ abstract class TrackerBluetooth {
   /// Fragt nach der Bluetooth-Erlaubnis. false = verweigert oder aus.
   Future<bool> prepare();
 
+  /// Erlaubnis schon erteilt und Bluetooth an? Fragt nie nach (für die
+  /// automatische Übertragung im Hintergrund).
+  Future<bool> isReady();
+
   /// Liefert gefundene Tracker, bis man die Liste nicht mehr hört.
   Stream<TrackerSighting> scan();
 
@@ -42,6 +46,17 @@ class BleTrackerBluetooth implements TrackerBluetooth {
     }
     final state = await UniversalBle.getBluetoothAvailabilityState();
     return state == AvailabilityState.poweredOn;
+  }
+
+  @override
+  Future<bool> isReady() async {
+    try {
+      if (!await UniversalBle.hasPermissions()) return false;
+      final state = await UniversalBle.getBluetoothAvailabilityState();
+      return state == AvailabilityState.poweredOn;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override

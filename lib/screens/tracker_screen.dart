@@ -11,6 +11,7 @@ import '../tracker/ble_tracker.dart';
 import '../tracker/bundled_firmware.dart';
 import '../tracker/tracker_course.dart';
 import '../tracker/tracker_protocol.dart';
+import '../tracker/tracker_sync.dart';
 import '../widgets/app_card.dart';
 import '../widgets/circle_back_button.dart';
 
@@ -44,6 +45,8 @@ class _TrackerScreenState extends State<TrackerScreen> {
       widget.bluetooth ?? BleTrackerBluetooth();
 
   _Phase _phase = _Phase.idle;
+
+
   final _found = <String, TrackerSighting>{};
   StreamSubscription<TrackerSighting>? _scan;
 
@@ -64,6 +67,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
   @override
   void initState() {
     super.initState();
+    TrackerRoundSync.paused = true; // automatisches Abholen nicht dazwischen
     (widget.loadFirmware ?? BundledFirmware.load)().then(
       (firmware) {
         if (mounted) setState(() => _firmware = firmware);
@@ -76,6 +80,7 @@ class _TrackerScreenState extends State<TrackerScreen> {
 
   @override
   void dispose() {
+    TrackerRoundSync.paused = false;
     _scan?.cancel();
     _statusSubscription?.cancel();
     _link?.disconnect();

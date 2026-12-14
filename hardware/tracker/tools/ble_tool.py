@@ -2,6 +2,8 @@
 
     python ble_tool.py info                 # Version und 5 s Status
     python ble_tool.py update firmware.bin  # Firmware per Bluetooth schicken
+    python ble_tool.py rounds [--sent]      # fertige Runden holen (wie die App),
+                                            # mit --sent als übertragen melden
 
 Braucht das Paket "bleak" (pip install bleak). Macht dasselbe wie später
 die App, siehe main/tracker_ble.h für die Kanäle.
@@ -121,9 +123,41 @@ async def update(path):
         print("Neue Version:", json.loads(await client.read_gatt_char(INFO))["fw"])
 
 
+async def rounds(mark_sent):
+    async with BleakClient(await find_tracker()) as client:
+        answers = asyncio.Queue()
+        await client.start_notify(OTA_CONTROL, lambda _, d: answers.put_nowait(d.decode()))
+
+        async def ask(command, prefix):
+            await client.write_gatt_char(OTA_CONTROL, command.encode(), response=True)
+            while True:
+                text = await asyncio.wait_for(answers.get(), 5)
+                if text.startswith(prefix) or text.startswith("error"):
+                    return text
+
+        names = (await ask("rounds", "rounds")).split()[1:]
+        print("Runden:", names or "keine")
+        for name in names:
+            text, offset = "", 0
+            while True:
+                prefix = f"part {name} {offset} "
+                answer = await ask(f"get {name} {offset}", prefix)
+                total, _, part = answer[len(prefix):].partition(" ")
+                text += part
+                offset += len(part)
+                if offset >= int(total) or not part:
+                    break
+            print(f"--- {name} ({len(text)} Bytes) ---")
+            print(text)
+            if mark_sent:
+                print(await ask(f"sent {name}", "sent"))
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "info":
         asyncio.run(info())
+    elif len(sys.argv) >= 2 and sys.argv[1] == "rounds":
+        asyncio.run(rounds("--sent" in sys.argv))
     elif len(sys.argv) == 3 and sys.argv[1] == "update":
         asyncio.run(update(sys.argv[2]))
     else:

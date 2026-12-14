@@ -11,6 +11,7 @@ typedef struct {
     double latitude;   // Breite in Grad (Norden positiv)
     double longitude;  // Länge in Grad (Osten positiv)
     bool responding;   // true, sobald das Modul überhaupt Daten liefert
+    char utc[21];      // Datum und Zeit (UTC) "2026-12-14T09:30:00Z", "" = unbekannt
 } gps_state_t;
 
 // Startet eine Task, die das GPS jede Sekunde abfragt.

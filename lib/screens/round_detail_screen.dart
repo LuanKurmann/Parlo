@@ -51,7 +51,8 @@ class RoundDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '$date · ${round.holes.length} Loch',
+              '$date · ${round.holes.length} Loch'
+              '${round.fromTracker ? ' · vom Tracker' : ''}',
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,

@@ -50,6 +50,8 @@ class ProfileScreen extends StatelessWidget {
                     Text(
                       profile.name.isEmpty ? 'Profil' : profile.name,
                       style: Theme.of(context).textTheme.headlineMedium,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     Text(

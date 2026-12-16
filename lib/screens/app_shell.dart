@@ -591,7 +591,7 @@ class _AppShellState extends State<AppShell> {
         children: [
           HomeScreen(
             today: _now,
-            name: _profile!.name,
+            name: _profile!.firstName,
             pausedRound: _pausedRound,
             pausedHole: _pausedHole,
             lastRound: _rounds.firstOrNull,

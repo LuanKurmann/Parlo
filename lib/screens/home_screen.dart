@@ -85,7 +85,13 @@ class HomeScreen extends StatelessWidget {
         children: [
           Text(formatDateLong(today).toUpperCase(), style: AppTheme.overline),
           const SizedBox(height: 6),
-          Text(name.isEmpty ? 'Hoi.' : 'Hoi $name.', style: text.headlineLarge),
+          Text(
+            name.isEmpty ? 'Hoi.' : 'Hoi $name.',
+            style: text.headlineLarge,
+            // Sehr lange Vornamen nicht über den halben Bildschirm.
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
           const SizedBox(height: 14),
           _HeroCard(
             mood: mood,

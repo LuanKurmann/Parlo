@@ -5,6 +5,10 @@ class Profile {
   /// Kann leer sein: Der Name ist freiwillig.
   final String name;
 
+  /// Erstes Wort des Namens, für "Hoi Anna." (Doppelnamen mit
+  /// Bindestrich bleiben ganz). Leer, wenn es keinen Namen gibt.
+  String get firstName => name.trim().split(' ').first;
+
   /// null = noch kein Handicap. Sonst −10.0 bis 54.0, eine Nachkommastelle.
   /// Negativ = Plus-Handicap (besser als 0), angezeigt als "+2.4".
   final double? handicap;

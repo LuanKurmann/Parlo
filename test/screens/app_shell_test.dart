@@ -454,6 +454,17 @@ void main() {
     expect(find.text('Hoi Anna.'), findsOneWidget);
   });
 
+  testWidgets('langer Name: Home grüsst mit dem Vornamen', (tester) async {
+    await profiles.save(const Profile(name: 'Anna Maria von Wattenwyl'));
+    await pumpApp(tester);
+    expect(find.text('Hoi Anna.'), findsOneWidget);
+
+    await tester.tap(find.text('Profil'));
+    await tester.pump();
+    final name = tester.widget<Text>(find.text('Anna Maria von Wattenwyl'));
+    expect(name.maxLines, 2);
+  });
+
   testWidgets('Plus-Handicap einstellen und anzeigen', (tester) async {
     await profiles.save(const Profile(handicap: 0.1));
     await pumpApp(tester);

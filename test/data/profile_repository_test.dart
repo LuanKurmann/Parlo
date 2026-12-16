@@ -90,6 +90,15 @@ void main() {
       expect(const Profile().handicapText, 'Kein Handicap');
     });
 
+    test('Vorname für die Begrüssung', () {
+      expect(
+        const Profile(name: 'Maximilian-Alexander von Wattenwyl').firstName,
+        'Maximilian-Alexander',
+      );
+      expect(const Profile(name: 'Anna').firstName, 'Anna');
+      expect(const Profile().firstName, '');
+    });
+
     test('Plus-Handicap mit Pluszeichen wie im WHS', () {
       expect(Profile.formatHandicap(-2.4), '+2.4');
       expect(Profile.formatHandicap(0), '0.0');

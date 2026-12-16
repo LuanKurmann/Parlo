@@ -562,6 +562,86 @@ void main() {
       expect(find.text('LÖCHER'), findsOneWidget);
     });
 
+    testWidgets('Lage von Hand setzen: Länge kommt daraus', (tester) async {
+      final saved = await pump(
+        tester,
+        () async => complete(tees: [const CourseTee(name: '58')]),
+        initialTee: '58',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1').first); // Loch 1
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abschlag 58 auf der Karte setzen'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Loch 1 · 58'), findsOneWidget);
+      expect(find.text('Tippe auf den Abschlag „58“.'), findsOneWidget);
+      final done = find.widgetWithText(FilledButton, 'Übernehmen');
+      expect(tester.widget<FilledButton>(done).onPressed, isNull);
+
+      // Etwas unterhalb der Mitte: im südlichen Teil des Lochs (Norden
+      // oben), also vor dem Abschlag aus OSM.
+      final map = tester.getRect(
+        find.bySemanticsLabel('Karte zum Setzen von Loch 1'),
+      );
+      await tester.tapAt(map.center + Offset(0, map.height / 8));
+      await tester.pump();
+      expect(find.textContaining('Länge ab 58:'), findsOneWidget);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+
+      final layout = saved.last.layouts.single;
+      final at = layout.tee('58')!.positions[1]!;
+      expect(at.lat, greaterThan(47));
+      expect(at.lat, lessThan(47.0015));
+      final length = layout.lengthFor(1, layout.tee('58'));
+      expect(length, lessThan(334));
+      expect(find.text('Par 4 · $length m'), findsOneWidget);
+      // Das Loch selbst bleibt, wie OSM es kennt.
+      expect(layout.hole(1)!.lengthMeters, 334);
+
+      // Nochmals öffnen: jetzt „ändern“.
+      await tester.tap(find.text('1').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Abschlag 58 auf der Karte ändern'), findsOneWidget);
+    });
+
+    testWidgets('eigenes Loch mit Abschlag: gesetzter Abschlag ist seiner', (
+      tester,
+    ) async {
+      final saved = await pump(
+        tester,
+        () async => course().withAddedLayout(
+          const CourseLayout.own(
+            name: '1 Loch',
+            holeCount: 1,
+          ).withTees([const CourseTee(name: 'Gelb')]),
+        ),
+        initialTee: 'Gelb',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1 Loch'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Angaben fehlen'));
+      await tester.pumpAndSettle();
+      // Ohne Spiellinie: zuerst Abschlag und Grün, Länge fürs Loch.
+      expect(find.text('LÄNGE (FREIWILLIG)'), findsOneWidget);
+      await tester.tap(find.text('Abschlag und Grün auf der Karte setzen'));
+      await tester.pumpAndSettle();
+      final map = tester.getRect(
+        find.bySemanticsLabel('Karte zum Setzen von Loch 1'),
+      );
+      await tester.tapAt(map.center + Offset(0, map.height / 10));
+      await tester.pump();
+      await tester.tapAt(map.center - Offset(0, map.height / 10));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Übernehmen'));
+      await tester.pumpAndSettle();
+
+      final layout = saved.last.layouts.last;
+      expect(layout.tee('Gelb')!.positions[1], layout.hole(1)!.tee);
+    });
+
     testWidgets('Runde startet mit dem gewählten Abschlag', (tester) async {
       CourseTee? started;
       var calls = 0;

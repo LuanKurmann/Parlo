@@ -52,6 +52,18 @@ GeoPoint? teeSpot(
   return null;
 }
 
+/// Beim Setzen von Hand: Liegt [p] auf (oder knapp neben) einer
+/// Abschlagfläche aus OSM, deren Mitte; sonst [p] selbst. So „rastet“ der
+/// Abschlag ein, auch wenn der Finger nicht genau trifft.
+GeoPoint snapToTeeArea(GeoPoint p, List<MapFeature> features) {
+  for (final f in features) {
+    if (f.kind != FeatureKind.tee || f.rings.isEmpty) continue;
+    final ring = f.rings.first;
+    if (containsPoint(ring, p) || _nearEdge(ring, p)) return centroid(ring);
+  }
+  return p;
+}
+
 /// Gehört eine Abschlagfläche mit Mitte [center] zu [hole]? Ja, wenn sie
 /// nahe genug liegt und keine andere Linie näher bei ihr beginnt.
 bool _belongsTo(GeoPoint center, CourseHole hole, List<CourseHole> holes) {

@@ -222,7 +222,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       builder: (_) => _HoleSheet(
         number: number,
         hole: layout.hole(number),
-        tee: tee,
+        // Ohne Spiellinie (eigenes Loch, noch nicht gesetzt) gehört die
+        // Länge dem Loch: Dann setzt man zuerst Abschlag und Grün.
+        tee: (layout.hole(number)?.hasLine ?? false) ? tee : null,
         unit: widget.distanceUnit,
         // Abschlag und Grün setzen: nur bei eigenen Plätzen. OSM-Löcher
         // bessert man besser in OSM selbst aus.
@@ -231,16 +233,15 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     );
     if (result == null || !mounted) return;
     final before = layout.hole(number) ?? CourseHole(number: number);
-    if (tee != null) {
+    if (tee != null && before.hasLine) {
       // Länge gehört zum Abschlag, das Par zum Loch.
+      final withLength = tee.withLength(number, result.lengthMeters);
       _saveLayout(
         layout
             .withHole(before.withPar(result.par))
-            .withTee(
-              tee.withLength(number, result.lengthMeters),
-              oldName: tee.name,
-            ),
+            .withTee(withLength, oldName: tee.name),
       );
+      if (result.place) await _placeTee(number, withLength);
       return;
     }
     var hole = before.withPar(result.par, lengthMeters: result.lengthMeters);
@@ -269,7 +270,55 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     );
     if (line == null || !mounted) return;
     hole = hole.withLine(line);
-    _saveHole(_course!.layouts[_layoutIndex], hole);
+    var updated = _course!.layouts[_layoutIndex].withHole(hole);
+    // Eigener Platz mit gewähltem Abschlag: Der gesetzte Abschlag ist
+    // seiner.
+    if (updated.tee(tee?.name) case final current?) {
+      updated = updated.withTee(
+        current.withPosition(number, line.first),
+        oldName: current.name,
+      );
+    }
+    _saveLayout(updated);
+  }
+
+  /// Abschlag [tee] auf Loch [number] auf der Karte setzen.
+  Future<void> _placeTee(int number, CourseTee tee) async {
+    final course = _course!;
+    final layout = course.layouts[_layoutIndex];
+    final hole = layout.hole(number)!;
+    final teeAt = tee.positions[number];
+    final result = await showHolePlacement(
+      context,
+      number: number,
+      course: course,
+      // Das Loch zeigen, mit dem bisherigen Abschlag. `?teeAt`: nur in
+      // die Liste, wenn es nicht null ist.
+      area: [...hole.line, ?teeAt],
+      line: hole.line,
+      others: [
+        for (final h in layout.holes)
+          if (h.number != number) h,
+      ],
+      teeName: tee.name,
+      teeAt: teeAt,
+      unit: widget.distanceUnit,
+      aerialTiles: widget.aerialTiles,
+      aerial: _aerial,
+      onAerialChanged: (aerial) {
+        _aerial = aerial;
+        widget.onAerialChanged?.call(aerial);
+      },
+    );
+    if (result == null || !mounted) return;
+    final current = _course!.layouts[_layoutIndex];
+    final latest = current.tee(tee.name) ?? tee;
+    _saveLayout(
+      current.withTee(
+        latest.withPosition(number, result.single),
+        oldName: latest.name,
+      ),
+    );
   }
 
   void _saveHole(CourseLayout layout, CourseHole hole) =>
@@ -779,6 +828,8 @@ class _HoleSheetState extends State<_HoleSheet> {
     final hasLine = widget.hole?.hasLine ?? false;
     final unitLabel = widget.unit == DistanceUnit.yards ? 'yd' : 'm';
     final tee = widget.tee;
+    // Mit Abschlag und Spiellinie: dessen Lage setzen (das Grün steht).
+    final placeTee = tee != null && hasLine;
     // Ohne eigene Länge gilt die des Lochs; sie steht als Vorschlag im
     // leeren Feld.
     final holeLength = switch (widget.hole?.lengthMeters) {
@@ -811,13 +862,17 @@ class _HoleSheetState extends State<_HoleSheet> {
             selected: _par,
             onChanged: (p) => setState(() => _par = p),
           ),
-          if (widget.canPlace) ...[
+          if (widget.canPlace || placeTee) ...[
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: _lengthValid ? () => _save(place: true) : null,
               icon: const Icon(Icons.place_outlined, size: 18),
               label: Text(
-                hasLine
+                placeTee
+                    ? (tee.positions.containsKey(widget.number)
+                          ? 'Abschlag ${tee.name} auf der Karte ändern'
+                          : 'Abschlag ${tee.name} auf der Karte setzen')
+                    : hasLine
                     ? 'Auf der Karte ändern · '
                           '${formatDistance(widget.hole!.lengthMeters!, widget.unit)}'
                     : 'Abschlag und Grün auf der Karte setzen',

@@ -71,4 +71,27 @@ void main() {
       expect(teeSpot(at, hole, const [hole], const []), isNull);
     });
   });
+
+  test('von Hand setzen: rastet auf der Abschlagfläche ein', () {
+    const area = MapFeature(
+      kind: FeatureKind.tee,
+      rings: [
+        [
+          GeoPoint(47, 7.5),
+          GeoPoint(47, 7.5002),
+          GeoPoint(47.0001, 7.5002),
+          GeoPoint(47.0001, 7.5),
+        ],
+      ],
+    );
+    final inside = snapToTeeArea(const GeoPoint(47.00002, 7.50003), [area]);
+    expect(inside.lat, closeTo(47.00005, 1e-9));
+    expect(inside.lon, closeTo(7.5001, 1e-9));
+    // Etwa 4 m südlich der Fläche: rastet noch ein.
+    final beside = snapToTeeArea(const GeoPoint(46.99997, 7.5001), [area]);
+    expect(beside.lat, closeTo(47.00005, 1e-9));
+    // Weit weg: bleibt, wo man getippt hat.
+    const far = GeoPoint(47.001, 7.5);
+    expect(snapToTeeArea(far, [area]), far);
+  });
 }

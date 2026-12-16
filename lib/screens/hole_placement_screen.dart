@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/course.dart';
 import '../models/geo_point.dart';
+import '../models/tee_spot.dart';
 import '../models/settings.dart';
 import '../services/aerial_tiles.dart';
 import '../utils/format.dart';
@@ -13,6 +14,9 @@ import '../widgets/map_painting.dart';
 
 /// Öffnet den Platz-Editor für ein Loch. Gibt die neue Spiellinie
 /// [Abschlag, Grün] zurück, oder null, wenn man ohne Übernehmen zurückgeht.
+///
+/// Mit [teeName] setzt man nur einen Abschlag: Das Grün (Ende von [line])
+/// bleibt, zurück kommt [Abschlag]. [teeAt] ist seine bisherige Lage.
 Future<List<GeoPoint>?> showHolePlacement(
   BuildContext context, {
   required int number,
@@ -20,6 +24,8 @@ Future<List<GeoPoint>?> showHolePlacement(
   required List<GeoPoint> area,
   List<GeoPoint> line = const [],
   List<CourseHole> others = const [],
+  String? teeName,
+  GeoPoint? teeAt,
   DistanceUnit unit = DistanceUnit.meters,
   AerialTiles? aerialTiles,
   bool aerial = false,
@@ -32,6 +38,8 @@ Future<List<GeoPoint>?> showHolePlacement(
       area: area,
       line: line,
       others: others,
+      teeName: teeName,
+      teeAt: teeAt,
       unit: unit,
       aerialTiles: aerialTiles,
       aerial: aerial,
@@ -53,11 +61,13 @@ class HolePlacementScreen extends StatefulWidget {
     required this.area,
     this.line = const [],
     this.others = const [],
+    this.teeName,
+    this.teeAt,
     this.unit = DistanceUnit.meters,
     this.aerialTiles,
     this.aerial = false,
     this.onAerialChanged,
-  });
+  }) : assert(teeName == null || line.length >= 2, 'Abschlag braucht Grün');
 
   final int number;
   final CourseDetails course;
@@ -70,6 +80,13 @@ class HolePlacementScreen extends StatefulWidget {
 
   /// Die anderen Löcher des Platzes, zur Orientierung blass gezeichnet.
   final List<CourseHole> others;
+
+  /// Nur diesen Abschlag setzen (z. B. „58“), das Grün steht fest.
+  /// null = Abschlag und Grün des Lochs setzen.
+  final String? teeName;
+
+  /// Bisherige Lage des Abschlags [teeName], null = noch keine.
+  final GeoPoint? teeAt;
   final DistanceUnit unit;
   final AerialTiles? aerialTiles;
   final bool aerial;
@@ -80,8 +97,22 @@ class HolePlacementScreen extends StatefulWidget {
 }
 
 class _HolePlacementScreenState extends State<HolePlacementScreen> {
-  late GeoPoint? _tee = widget.line.isEmpty ? null : widget.line.first;
+  late GeoPoint? _tee = _teeOnly
+      ? widget.teeAt
+      : (widget.line.isEmpty ? null : widget.line.first);
   late GeoPoint? _green = widget.line.length < 2 ? null : widget.line.last;
+
+  /// Modus „nur einen Abschlag setzen“.
+  bool get _teeOnly => widget.teeName != null;
+
+  /// Weg vom Abschlag zum Grün: im Abschlag-Modus entlang der Spiellinie
+  /// (mit Knick), sonst gerade.
+  List<GeoPoint> get _path {
+    final tee = _tee, green = _green;
+    if (tee == null || green == null) return const [];
+    return _teeOnly ? pathFrom(widget.line, tee) : [tee, green];
+  }
+
   late bool _aerial = widget.aerial;
 
   // Zoom und Verschiebung, wie bei der Lochkarte.
@@ -93,6 +124,11 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
 
   void _tap(Offset local, HoleProjection projection) {
     final point = projection.toGeo(local);
+    if (_teeOnly) {
+      // Auf einer Abschlagfläche aus OSM: deren Mitte.
+      setState(() => _tee = snapToTeeArea(point, widget.course.features));
+      return;
+    }
     setState(() {
       if (_tee == null) {
         _tee = point;
@@ -133,17 +169,21 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
 
   /// Beide Punkte gesetzt und die Länge passt.
   bool get _valid {
-    final tee = _tee, green = _green;
-    if (tee == null || green == null) return false;
-    final meters = tee.distanceTo(green);
+    final path = _path;
+    if (path.isEmpty) return false;
+    final meters = pathLength(path);
     return meters >= _minMeters && meters <= _maxMeters;
   }
 
   String get _instruction {
     final tee = _tee, green = _green;
-    if (tee == null) return 'Tippe auf den Abschlag.';
+    if (tee == null) {
+      return _teeOnly
+          ? 'Tippe auf den Abschlag „${widget.teeName}“.'
+          : 'Tippe auf den Abschlag.';
+    }
     if (green == null) return 'Jetzt auf das Grün tippen.';
-    final meters = tee.distanceTo(green);
+    final meters = pathLength(_path);
     if (meters < _minMeters) {
       return 'Abschlag und Grün liegen zu nahe beieinander.';
     }
@@ -151,6 +191,10 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
     if (meters > _maxMeters) {
       return 'Länge $length: zu lang für ein Loch. Tippe, um einen Punkt '
           'zu verschieben.';
+    }
+    if (_teeOnly) {
+      return 'Länge ab ${widget.teeName}: $length. Tippe, um ihn zu '
+          'verschieben.';
     }
     return 'Länge $length. Tippe, um einen Punkt zu verschieben.';
   }
@@ -171,9 +215,15 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
                 children: [
                   const CircleBackButton(),
                   const SizedBox(width: 12),
-                  Text(
-                    'Loch ${widget.number} setzen',
-                    style: Theme.of(context).textTheme.headlineMedium,
+                  Expanded(
+                    child: Text(
+                      _teeOnly
+                          ? 'Loch ${widget.number} · ${widget.teeName}'
+                          : 'Loch ${widget.number} setzen',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
                   ),
                 ],
               ),
@@ -245,6 +295,8 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
                                     others: widget.others,
                                     tee: tee,
                                     green: green,
+                                    path: _path,
+                                    highlightTees: _teeOnly,
                                   ),
                                 ),
                                 Positioned(
@@ -280,7 +332,11 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
                     child: OutlinedButton(
                       onPressed: tee == null
                           ? null
-                          : () => setState(() => _tee = _green = null),
+                          : () => setState(() {
+                              _tee = null;
+                              // Im Abschlag-Modus bleibt das Grün.
+                              if (!_teeOnly) _green = null;
+                            }),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 50),
                       ),
@@ -291,7 +347,9 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
                   Expanded(
                     child: FilledButton(
                       onPressed: _valid
-                          ? () => Navigator.of(context).pop([tee!, green!])
+                          ? () =>
+                                Navigator.of(context)
+                                    .pop(_teeOnly ? [tee!] : [tee!, green!])
                           : null,
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 50),
@@ -319,6 +377,8 @@ class _PlacementPainter extends CustomPainter {
     required this.others,
     required this.tee,
     required this.green,
+    required this.path,
+    required this.highlightTees,
   });
 
   final CourseDetails course;
@@ -327,6 +387,12 @@ class _PlacementPainter extends CustomPainter {
   final List<CourseHole> others;
   final GeoPoint? tee;
   final GeoPoint? green;
+
+  /// Weg vom Abschlag zum Grün, leer = noch nicht beide gesetzt.
+  final List<GeoPoint> path;
+
+  /// Abschlagflächen aus OSM weiss umranden (zum Antippen).
+  final bool highlightTees;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -349,15 +415,27 @@ class _PlacementPainter extends CustomPainter {
       }
     }
 
+    if (highlightTees) {
+      final outline = Paint()
+        ..color = Colors.white
+        ..strokeWidth = 2
+        ..style = PaintingStyle.stroke;
+      for (final f in course.features) {
+        if (f.kind != FeatureKind.tee || f.rings.isEmpty) continue;
+        canvas.drawPath(pathThrough(f.rings.first, toScreen)..close(), outline);
+      }
+    }
+
     final tee = this.tee, green = this.green;
-    if (tee != null && green != null) {
-      canvas.drawLine(
-        toScreen(tee),
-        toScreen(green),
+    if (path.length >= 2) {
+      canvas.drawPath(
+        pathThrough(path, toScreen),
         Paint()
           ..color = Colors.white
           ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round,
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.stroke,
       );
     }
     if (tee != null) paintTee(canvas, toScreen(tee));
@@ -370,5 +448,7 @@ class _PlacementPainter extends CustomPainter {
       old.drawFeatures != drawFeatures ||
       old.tee != tee ||
       old.green != green ||
+      old.path != path ||
+      old.highlightTees != highlightTees ||
       old.others != others;
 }

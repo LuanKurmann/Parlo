@@ -848,6 +848,70 @@ void main() {
     expect(saved.shots.single.meters, greaterThan(50));
   });
 
+  testWidgets('erster Schlag vom Abschlag: Lage wird für ihn gemerkt', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    location.access = LocationAccess.granted;
+    await pumpApp(tester);
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Golfpark Moossee'));
+    await tester.pumpAndSettle();
+
+    // Abschlag „54“ anlegen (ist danach gewählt) und Runde starten.
+    final add = find.text('Abschlag');
+    await tester.scrollUntilVisible(
+      add,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '54',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, 'Speichern'));
+    await tester.pumpAndSettle();
+    final start = find.text('Runde hier starten');
+    await tester.scrollUntilVisible(
+      start,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Karte'));
+    await tester.pump();
+
+    // Auf dem vorderen Abschlag von Loch 1 (Mitte 47.027829 / 7.464548),
+    // dann beim Ball auf dem Fairway.
+    location.controller.add(const GeoPoint(47.02783, 7.46455));
+    await tester.pump();
+    location.controller.add(const GeoPoint(47.0270, 7.4657));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
+    await tester.pumpAndSettle();
+
+    final course = await CourseRepository(db)
+        .loadSaved(['way/164019638', 'way/335066640']);
+    final tee = course!.layouts.first.tee('54')!;
+    expect(
+      tee.positions[1]!.distanceTo(const GeoPoint(47.027829, 7.464548)),
+      lessThan(1),
+    );
+    // Die Länge ab „54“ kommt jetzt aus dieser Lage: kürzer als die
+    // OSM-Linie (321 m), weil der Abschlag 22 m weiter vorne liegt.
+    expect(course.layouts.first.lengthFor(1, tee), lessThan(321));
+  });
+
   testWidgets('Bag im Profil bestimmt die Schläger auf der Karte', (
     tester,
   ) async {

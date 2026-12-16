@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/club_distances.dart';
 import '../models/course.dart';
+import '../models/course_tee.dart';
 import '../models/fairway_check.dart';
 import '../models/geo_point.dart';
 import '../models/green.dart';
@@ -12,6 +13,7 @@ import '../models/penalty.dart';
 import '../models/round.dart';
 import '../models/settings.dart';
 import '../models/shot.dart';
+import '../models/tee_spot.dart';
 import '../services/aerial_tiles.dart';
 import '../theme/app_colors.dart';
 import '../utils/format.dart';
@@ -44,6 +46,8 @@ class RoundScreen extends StatefulWidget {
     this.positions,
     this.course,
     this.layout,
+    this.tee,
+    this.onTeeLearned,
     this.startWithMap = false,
     this.onViewChanged,
     this.aerialTiles,
@@ -71,6 +75,14 @@ class RoundScreen extends StatefulWidget {
   /// Platz und Layout aus OSM für die Karte. null = keine Karte (Demo).
   final CourseDetails? course;
   final CourseLayout? layout;
+
+  /// Gewählter Abschlag der Runde. Kennt er seine Lage auf einem Loch,
+  /// beginnt die Karte dort.
+  final CourseTee? tee;
+
+  /// Beim ersten Schlag eines Lochs stand man auf einem Abschlag: Loch
+  /// und Stelle, damit die App sie sich für [tee] merken kann.
+  final void Function(int hole, GeoPoint at)? onTeeLearned;
 
   /// Mit der Karte statt der Scorecard beginnen (später: Einstellung
   /// "Standardansicht").
@@ -142,7 +154,10 @@ class _RoundScreenState extends State<RoundScreen> {
   void initState() {
     super.initState();
     _positionSubscription = widget.positions?.listen(
-      (p) => setState(() => _position = p),
+      (p) => setState(() {
+        _position = p;
+        _noteTee(p);
+      }),
     );
   }
 
@@ -201,9 +216,47 @@ class _RoundScreenState extends State<RoundScreen> {
   HoleScore get _hole => _round.holes[_holeIndex];
 
   /// Das OSM-Loch zum aktuellen Loch, falls es eine Spiellinie hat.
+  /// Die Linie beginnt dort, wo man wirklich abgeschlagen hat (erster
+  /// Schlag), sonst an der Lage des gewählten Abschlags, sonst wie in OSM.
   CourseHole? get _mapHole {
     final hole = widget.layout?.hole(_hole.number);
-    return hole != null && hole.hasLine ? hole : null;
+    if (hole == null || !hole.hasLine) return null;
+    final start = _hole.shots.isNotEmpty
+        ? _hole.shots.first.from
+        : widget.tee?.positions[_hole.number];
+    return start == null ? hole : hole.startingAt(start);
+  }
+
+  /// Wo man auf diesem Loch zuletzt auf einem Abschlag stand (noch vor
+  /// dem ersten Schlag). Wird beim ersten Schlag dessen Startpunkt.
+  GeoPoint? _teeSpot;
+
+  /// GPS-Position [p]: Steht man (vor dem ersten Schlag) auf einem
+  /// Abschlag dieses Lochs, merken. Geht man weg, bleibt die letzte
+  /// Stelle: Den Schlag erfasst man ja meist erst beim Ball.
+  void _noteTee(GeoPoint p) {
+    final layout = widget.layout, course = widget.course;
+    final hole = layout?.hole(_hole.number);
+    if (layout == null || course == null || hole == null) return;
+    if (_hole.shots.isNotEmpty) return;
+    final spot = teeSpot(p, hole, layout.holes, course.features);
+    if (spot != null) _teeSpot = spot;
+  }
+
+  /// Startpunkt des nächsten Schlags: der Ball, beim ersten Schlag der
+  /// Abschlag, auf dem man stand (falls bekannt).
+  GeoPoint _shotFrom(CourseHole mapHole) {
+    final spot = _teeSpot;
+    return _hole.shots.isEmpty && spot != null
+        ? spot
+        : ballPosition(mapHole, _hole.shots);
+  }
+
+  /// Nach dem ersten Schlag: Stand man auf einem Abschlag, melden.
+  void _reportTee() {
+    final spot = _teeSpot;
+    if (spot == null || _hole.shots.length != 1) return;
+    widget.onTeeLearned?.call(_hole.number, spot);
   }
 
   /// Gibt es überhaupt eine Karte (mindestens ein Loch mit Linie)?
@@ -266,21 +319,24 @@ class _RoundScreenState extends State<RoundScreen> {
     if (_isLastHole) {
       widget.onFinish(_round);
     } else {
-      setState(() {
-        _holeIndex++;
-        _resetMapInput();
-      });
+      setState(() => _changeHole(_holeIndex + 1));
       _notifyChanged();
     }
   }
 
   Future<void> _previous() async {
     if (!await _finishHole()) return;
-    setState(() {
-      _holeIndex--;
-      _resetMapInput();
-    });
+    setState(() => _changeHole(_holeIndex - 1));
     _notifyChanged();
+  }
+
+  /// Anderes Loch: Die gemerkte Abschlag-Stelle gilt nicht mehr. Steht
+  /// man schon dort, wird sie mit der nächsten Position neu erkannt.
+  void _changeHole(int index) {
+    _holeIndex = index;
+    _teeSpot = null;
+    if (_position case final p?) _noteTee(p);
+    _resetMapInput();
   }
 
   /// Neues Loch: kein Ziel, kein Schläger, kein Kommentar.
@@ -297,7 +353,7 @@ class _RoundScreenState extends State<RoundScreen> {
   void _recordShot(CourseHole mapHole, GeoPoint to) {
     final green = widget.greens[mapHole.number];
     final shot = Shot(
-      from: ballPosition(mapHole, _hole.shots),
+      from: _shotFrom(mapHole),
       to: to,
       club: _club,
       onGreen: green?.contains(to) ?? false,
@@ -312,6 +368,7 @@ class _RoundScreenState extends State<RoundScreen> {
       final withShot = h.addShot(shot);
       return fairway == null ? withShot : withShot.setFairway(fairway);
     });
+    _reportTee();
     // Nur der Vorschlag, nichts gewählt: Der Schlag zählt nicht für die
     // eigenen Schlägerdistanzen. Einmal pro Runde sagt Pfiff das.
     final tip = !_clubPicked && !_clubTipGiven;
@@ -342,18 +399,14 @@ class _RoundScreenState extends State<RoundScreen> {
     GeoPoint to, {
     bool back = false,
   }) {
-    final shot = Shot(
-      from: ballPosition(mapHole, _hole.shots),
-      to: to,
-      drop: type,
-      back: back,
-    );
+    final shot = Shot(from: _shotFrom(mapHole), to: to, drop: type, back: back);
     // Abschlag in die Strafe: Das Fairway wurde sicher nicht getroffen.
     final fromTee = _hole.shots.isEmpty;
     _updateHole((h) {
       final withShot = h.addShot(shot);
       return fromTee ? withShot.clearFairway() : withShot;
     });
+    _reportTee();
     setState(_resetMapInput);
     final left = formatDistance(
       to.distanceTo(mapHole.green),

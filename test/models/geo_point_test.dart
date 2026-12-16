@@ -46,7 +46,10 @@ void main() {
       GeoPoint(47.002, 7.5),
     ];
     // Kommazahlen sind nie ganz genau: auf 1e-9 Grad (< 1 mm) vergleichen.
-    for (final c in [centroid(ring), centroid([...ring, ring.first])]) {
+    for (final c in [
+      centroid(ring),
+      centroid([...ring, ring.first]),
+    ]) {
       expect(c.lat, closeTo(47.001, 1e-9));
       expect(c.lon, closeTo(7.501, 1e-9));
     }

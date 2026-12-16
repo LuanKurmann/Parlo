@@ -350,6 +350,10 @@ class _AppShellState extends State<AppShell> {
           positions: positions,
           course: map?.$1,
           layout: map?.$2,
+          tee: map?.$2.tee(round.tee),
+          onTeeLearned: map == null
+              ? null
+              : (hole, at) => _learnTee(round, hole, at),
           startWithMap: _settings.startWithMap,
           aerialTiles: _aerialTiles,
           startWithAerial: _settings.aerial,
@@ -400,6 +404,33 @@ class _AppShellState extends State<AppShell> {
         .firstOrNull;
     if (course == null || layout == null) return null;
     return (course, layout);
+  }
+
+  /// Beim ersten Schlag auf Loch [hole] stand man bei [at] auf einem
+  /// Abschlag: Für den Abschlag der Runde merken, damit die Karte nächstes
+  /// Mal dort beginnt und die Länge stimmt. Ohne gewählten Abschlag gibt
+  /// es nichts zu merken. Der Platz wird frisch geladen, damit eine
+  /// frühere Änderung (z. B. Loch davor) nicht verloren geht.
+  Future<void> _learnTee(Round round, int hole, GeoPoint at) async {
+    final name = round.tee;
+    final key = round.courseKey;
+    if (name == null || key == null) return;
+    final osmIds = key.split(',');
+    final repo = widget.courseRepository;
+    final course = await repo.loadLocal(osmIds);
+    if (course == null) return;
+    final index = course.layouts.indexWhere((l) => l.name == round.layoutName);
+    if (index < 0) return;
+    final layout = course.layouts[index];
+    final tee = layout.tee(name);
+    if (tee == null) return;
+    await repo.save(
+      osmIds,
+      course.withLayout(
+        index,
+        layout.withTee(tee.withPosition(hole, at), oldName: tee.name),
+      ),
+    );
   }
 
   /// GPS für die Runde. Fragt einmal nach der Erlaubnis, wenn das noch

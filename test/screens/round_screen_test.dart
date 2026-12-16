@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/demo_course.dart';
 import 'package:parlo/models/course.dart';
+import 'package:parlo/models/course_tee.dart';
 import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/green.dart';
 import 'package:parlo/models/penalty.dart';
@@ -793,6 +794,114 @@ void main() {
       await tester.pump();
       expect(find.text('Wow, 200 m!'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
+    });
+
+    group('echter Abschlag', () {
+      // Abschlagfläche 22 m vor dem Linienanfang, Mitte 46.9975 / 7.5.
+      const front = MapFeature(
+        kind: FeatureKind.tee,
+        rings: [
+          [
+            GeoPoint(46.99745, 7.49993),
+            GeoPoint(46.99745, 7.50007),
+            GeoPoint(46.99755, 7.50007),
+            GeoPoint(46.99755, 7.49993),
+          ],
+        ],
+      );
+      const withTees = CourseDetails(
+        name: 'Testplatz',
+        layouts: [
+          CourseLayout(name: '9 Loch', holes: [hole], boundary: []),
+        ],
+        features: [front],
+      );
+
+      Future<(List<Round>, List<(int, GeoPoint)>)> pumpTee(
+        WidgetTester tester,
+        Stream<GeoPoint> gps, {
+        CourseTee? tee,
+      }) async {
+        final changed = <Round>[];
+        final learned = <(int, GeoPoint)>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: RoundScreen(
+              round: DemoCourse.newRound(),
+              onFinish: (_) {},
+              onPause: (_, _) {},
+              onChanged: (r, _) => changed.add(r),
+              greens: const {1: green},
+              positions: gps,
+              course: withTees,
+              layout: withTees.layouts.first,
+              tee: tee,
+              onTeeLearned: (hole, at) => learned.add((hole, at)),
+              startWithMap: true,
+            ),
+          ),
+        );
+        return (changed, learned);
+      }
+
+      testWidgets('auf dem Abschlag gestanden: erster Schlag von dort', (
+        tester,
+      ) async {
+        phone(tester, const Size(393, 852));
+        final gps = StreamController<GeoPoint>(sync: true);
+        addTearDown(gps.close);
+        final (changed, learned) = await pumpTee(
+          tester,
+          gps.stream,
+          tee: const CourseTee(name: '54'),
+        );
+        // Auf dem Abschlag (etwas neben der Mitte), dann zum Ball laufen.
+        gps.add(const GeoPoint(46.99752, 7.50003));
+        await tester.pump();
+        gps.add(const GeoPoint(46.9985, 7.5));
+        gps.add(const GeoPoint(46.9991, 7.5));
+        await tester.pump();
+        await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
+        await tester.pump();
+
+        final shot = changed.last.holes[0].shots.single;
+        // Mitte der Fläche (Kommazahlen: auf 1 cm genau vergleichen).
+        const middle = GeoPoint(46.9975, 7.5);
+        expect(shot.from.distanceTo(middle), lessThan(0.01));
+        final (hole, at) = learned.single;
+        expect(hole, 1);
+        expect(at, shot.from);
+        // Nur beim ersten Schlag.
+        gps.add(const GeoPoint(46.9995, 7.5));
+        await tester.pump();
+        await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
+        await tester.pump();
+        expect(learned, hasLength(1));
+        await tester.pump(const Duration(seconds: 9));
+      });
+
+      testWidgets('bekannte Lage des Abschlags: Karte beginnt dort', (
+        tester,
+      ) async {
+        phone(tester, const Size(393, 852));
+        final gps = StreamController<GeoPoint>(sync: true);
+        addTearDown(gps.close);
+        const known = GeoPoint(46.9970, 7.5);
+        final (changed, learned) = await pumpTee(
+          tester,
+          gps.stream,
+          tee: const CourseTee(name: '58').withPosition(1, known),
+        );
+        // GPS erst beim Ball: kein Abschlag erkannt, die Lage gilt.
+        gps.add(const GeoPoint(46.9991, 7.5));
+        await tester.pump();
+        await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
+        await tester.pump();
+        expect(changed.last.holes[0].shots.single.from, known);
+        expect(learned, isEmpty);
+        await tester.pump(const Duration(seconds: 9));
+      });
     });
 
     testWidgets('Ball nicht im Loch: nachfragen beim Verlassen', (

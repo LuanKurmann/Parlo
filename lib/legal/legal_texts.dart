@@ -31,7 +31,8 @@ const privacySections = <LegalSection>[
         'GPS-Punkten), dein Bag mit eigenen Schlägern, geladene und selbst '
         'ergänzte Plätze sowie deine Einstellungen. Die Daten liegen im '
         'geschützten Speicher der App und verlassen das Gerät nicht, '
-        'ausser in deinem eigenen Backup (siehe unten).',
+        'ausser auf dem iPhone in deinem eigenen iCloud-Backup (siehe '
+        'unten).',
   ),
   (
     'Standort',
@@ -68,10 +69,13 @@ const privacySections = <LegalSection>[
   ),
   (
     'Backups',
-    'Hast du auf deinem Handy Backups eingeschaltet (iCloud bzw. Google), '
-        'sichert das Betriebssystem auch die Daten von Parlo. Dafür sind '
-        'Apple bzw. Google verantwortlich, nach deren Bestimmungen. Du '
-        'kannst Backups in den Einstellungen des Handys ausschalten.',
+    'Android: Parlo nimmt nicht am Google-Backup teil, auch nicht an der '
+        'Übertragung auf ein neues Handy. Die Daten bleiben auf dem Gerät.'
+        '\n\n'
+        'iPhone: Hast du iCloud-Backup eingeschaltet, sichert iOS auch die '
+        'Daten von Parlo. Dafür ist Apple verantwortlich, nach deren '
+        'Bestimmungen. Du kannst das Backup für Parlo in den Einstellungen '
+        'des iPhones ausschalten.',
   ),
   (
     'Wie lange die Daten bleiben',

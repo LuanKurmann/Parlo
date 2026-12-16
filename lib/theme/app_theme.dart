@@ -54,6 +54,36 @@ abstract final class AppTheme {
           ),
         ),
       ),
+      // Rückfragen (z. B. "Alle Daten löschen?") wie die Karten: weiss,
+      // runde Ecken, fetter Titel. surfaceTintColor: transparent, sonst
+      // färbt Material 3 den Hintergrund leicht mit der Hauptfarbe ein.
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: const TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.6,
+          color: AppColors.text,
+        ),
+        contentTextStyle: const TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 15,
+          height: 1.4,
+          color: AppColors.textMuted,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          textStyle: const TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
       cardTheme: CardThemeData(
         color: AppColors.surface,
         elevation: 0,

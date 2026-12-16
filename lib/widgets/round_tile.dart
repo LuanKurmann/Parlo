@@ -65,7 +65,7 @@ class RoundTile extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '$date · ${round.holes.length} Loch',
+                        round.subtitle(date),
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,

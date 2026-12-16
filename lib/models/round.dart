@@ -24,6 +24,16 @@ class Round {
   final DateTime date;
   final List<HoleScore> holes;
 
+  /// Zeile unter dem Namen: "[date] · 9 Loch". Die Lochzahl fehlt, wenn
+  /// der Name sie schon nennt ("Golfpark Moossee · 18 Loch" bei 18 Löchern).
+  String subtitle(String date) {
+    final holesText = '${holes.length} Loch';
+    // Mit " · " davor: Sonst passte "8 Loch" auch auf "… · 18 Loch".
+    final named =
+        courseName == holesText || courseName.endsWith(' · $holesText');
+    return named ? date : '$date · $holesText';
+  }
+
   // Getter berechnen Werte bei jedem Aufruf neu aus den Löchern.
   // So können Summen nie "veralten".
   int get totalStrokes => holes.fold(0, (sum, h) => sum + h.strokes);

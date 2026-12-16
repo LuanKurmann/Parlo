@@ -15,6 +15,32 @@ void main() {
     ],
   );
 
+  // "Golfpark Moossee · 18 Loch" / "Heute · 18 Loch" wäre doppelt.
+  test('Untertitel nennt die Löcher nur, wenn sie nicht im Namen stehen', () {
+    final round = threeHoles();
+    expect(round.subtitle('Heute'), 'Heute · 3 Loch');
+    final named = Round(
+      courseName: 'Kurzplatz · 3 Loch',
+      date: round.date,
+      holes: round.holes,
+    );
+    expect(named.subtitle('Heute'), 'Heute');
+    // 3 von 18 Löchern gespielt: Die Zahl ist neu.
+    final part = Round(
+      courseName: 'Golfpark Moossee · 18 Loch',
+      date: round.date,
+      holes: round.holes,
+    );
+    expect(part.subtitle('Heute'), 'Heute · 3 Loch');
+    // "18 Loch" endet auch auf "8 Loch": nur ganze Angaben zählen.
+    final eight = Round(
+      courseName: 'Golfpark Moossee · 18 Loch',
+      date: round.date,
+      holes: [for (var i = 0; i < 8; i++) round.holes.first],
+    );
+    expect(eight.subtitle('Heute'), 'Heute · 8 Loch');
+  });
+
   test('Summen am Start', () {
     final round = threeHoles();
     expect(round.totalPar, 12);

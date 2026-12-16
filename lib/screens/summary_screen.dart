@@ -56,7 +56,11 @@ class SummaryScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '${round.courseName} · ${formatToPar(round.toPar)} zum Par',
+                        [
+                          round.courseName,
+                          if (round.tee != null) 'Abschlag ${round.tee}',
+                          '${formatToPar(round.toPar)} zum Par',
+                        ].join(' · '),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 16,

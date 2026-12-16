@@ -52,6 +52,27 @@ void main() {
     expect(find.text('Fairway'), findsOneWidget);
   });
 
+  testWidgets('nennt den gewählten Abschlag beim Loch', (tester) async {
+    final demo = DemoCourse.newRound();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: RoundScreen(
+          round: Round(
+            courseName: demo.courseName,
+            date: demo.date,
+            holes: demo.holes,
+            tee: '58',
+          ),
+          onFinish: (_) {},
+          onPause: (_, _) {},
+          onChanged: (_, _) {},
+        ),
+      ),
+    );
+    expect(find.text('Par 4 · 342 m · ab 58'), findsOneWidget);
+  });
+
   testWidgets('+ erhöht die Schläge', (tester) async {
     await pumpRound(tester);
 

@@ -29,7 +29,8 @@ const privacySections = <LegalSection>[
     'Dein Name und dein Handicap, deine Runden (Schläge, Putts, '
         'Strafschläge, auf der Karte erfasste Schläge mit ihren '
         'GPS-Punkten), dein Bag mit eigenen Schlägern, geladene und selbst '
-        'ergänzte Plätze sowie deine Einstellungen. Die Daten liegen im '
+        'ergänzte Plätze (auch deine Abschläge und wo sie liegen) sowie '
+        'deine Einstellungen. Die Daten liegen im '
         'geschützten Speicher der App und verlassen das Gerät nicht, '
         'auch nicht in einem Backup (siehe unten).',
   ),
@@ -37,7 +38,9 @@ const privacySections = <LegalSection>[
     'Standort',
     'Nur wenn du es erlaubst und nur während du die App benutzt. Parlo '
         'braucht den Standort für Plätze in der Nähe, die Distanz zum Grün '
-        'und um Schläge auf der Karte zu erfassen. Deine Position wird '
+        'und um Schläge auf der Karte zu erfassen. Beim ersten Schlag eines '
+        'Lochs merkt sich Parlo daraus, wo dein Abschlag liegt. Deine '
+        'Position wird '
         'nicht übers Internet gesendet. Die Erlaubnis kannst du jederzeit '
         'in den Einstellungen des Handys zurücknehmen.',
   ),

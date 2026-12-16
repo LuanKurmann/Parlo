@@ -36,7 +36,8 @@ class Round {
     // Mit " · " davor: Sonst passte "8 Loch" auch auf "… · 18 Loch".
     final named =
         courseName == holesText || courseName.endsWith(' · $holesText');
-    return named ? date : '$date · $holesText';
+    final base = named ? date : '$date · $holesText';
+    return tee == null ? base : '$base · Abschlag $tee';
   }
 
   // Getter berechnen Werte bei jedem Aufruf neu aus den Löchern.

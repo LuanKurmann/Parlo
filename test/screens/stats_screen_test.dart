@@ -101,4 +101,44 @@ void main() {
     expect(find.text('Standard'), findsOneWidget); // Driver
     expect(find.text('230 yd'), findsOneWidget); // 210 m
   });
+  testWidgets('Abschlag wählen: Verlauf nur mit seinen Runden', (tester) async {
+    Round teed(Round r, String? tee) =>
+        Round(courseName: r.courseName, date: r.date, holes: r.holes, tee: tee);
+    await pumpStats(tester, [
+      teed(round(5, 4), 'Gelb'),
+      teed(round(8, 2), '58'),
+      teed(round(10, 3), null),
+      teed(round(12, 1), '58'),
+    ]);
+
+    // Zuletzt gespielter Abschlag zuerst, "Alle" vorgewählt.
+    expect(find.text('ABSCHLAG'), findsOneWidget);
+    expect(find.text('Bestes +1'), findsOneWidget);
+    expect(find.text('Sa, 5. Dez. +4'), findsOneWidget);
+    final pills = tester
+        .widgetList<Text>(
+          find.descendant(of: find.byType(Wrap), matching: find.byType(Text)),
+        )
+        .map((t) => t.data);
+    expect(pills, ['Alle', '58', 'Gelb']);
+
+    await tester.tap(find.text('Gelb'));
+    await tester.pump();
+    expect(find.text('Bestes +4'), findsOneWidget);
+    expect(find.textContaining('Ab zwei Runden'), findsOneWidget);
+
+    await tester.tap(find.text('58'));
+    await tester.pump();
+    expect(find.text('Bestes +1'), findsOneWidget);
+    expect(find.text('Di, 8. Dez. +2'), findsOneWidget);
+
+    await tester.tap(find.text('Alle'));
+    await tester.pump();
+    expect(find.text('Sa, 5. Dez. +4'), findsOneWidget);
+  });
+
+  testWidgets('ohne Abschläge: keine Auswahl', (tester) async {
+    await pumpStats(tester, [round(12, 1), round(5, 4)]);
+    expect(find.text('ABSCHLAG'), findsNothing);
+  });
 }

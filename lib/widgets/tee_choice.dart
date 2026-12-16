@@ -92,7 +92,7 @@ class TeeChoice extends StatelessWidget {
           runSpacing: 8,
           children: [
             for (final tee in tees)
-              _Pill(
+              ChoicePill(
                 selected: current.contains(tee),
                 onTap: () => onChanged(current.contains(tee) ? null : tee.name),
                 child: Row(
@@ -106,7 +106,7 @@ class TeeChoice extends StatelessWidget {
                   ],
                 ),
               ),
-            _Pill(
+            ChoicePill(
               selected: false,
               onTap: onAdd,
               semanticLabel: 'Abschlag hinzufügen',
@@ -126,8 +126,10 @@ class TeeChoice extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({
+/// Auswahl-Knopf in einer Reihe (Abschläge, Filter).
+class ChoicePill extends StatelessWidget {
+  const ChoicePill({
+    super.key,
     required this.selected,
     required this.onTap,
     required this.child,

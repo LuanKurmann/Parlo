@@ -41,6 +41,24 @@ void main() {
     expect(eight.subtitle('Heute'), 'Heute · 8 Loch');
   });
 
+  test('Untertitel nennt den Abschlag, wenn einer gewählt war', () {
+    final round = threeHoles();
+    final teed = Round(
+      courseName: 'Kurzplatz · 3 Loch',
+      date: round.date,
+      holes: round.holes,
+      tee: '58',
+    );
+    expect(teed.subtitle('Heute'), 'Heute · Abschlag 58');
+    final part = Round(
+      courseName: 'Testplatz',
+      date: round.date,
+      holes: round.holes,
+      tee: 'Gelb',
+    );
+    expect(part.subtitle('Heute'), 'Heute · 3 Loch · Abschlag Gelb');
+  });
+
   test('Summen am Start', () {
     final round = threeHoles();
     expect(round.totalPar, 12);

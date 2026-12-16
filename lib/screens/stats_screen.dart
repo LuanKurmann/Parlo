@@ -9,10 +9,14 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/format.dart';
 import '../widgets/app_card.dart';
+import '../widgets/tee_choice.dart';
 import '../widgets/trend_chart.dart';
 
 /// Tab "Statistik": Ergebnis-Verlauf und Durchschnitte über alle Runden.
-class StatsScreen extends StatelessWidget {
+///
+/// Wurden Runden von verschiedenen Abschlägen gespielt, lässt sich der
+/// Verlauf auf einen Abschlag einschränken.
+class StatsScreen extends StatefulWidget {
   const StatsScreen({
     super.key,
     required this.rounds,
@@ -29,8 +33,39 @@ class StatsScreen extends StatelessWidget {
   final DistanceUnit distanceUnit;
 
   @override
+  State<StatsScreen> createState() => _StatsScreenState();
+}
+
+class _StatsScreenState extends State<StatsScreen> {
+  /// Gewählter Abschlag, null = alle Runden.
+  String? _tee;
+
+  /// Abschläge der Runden, der zuletzt gespielte zuerst.
+  List<String> get _tees {
+    final byDate = [...widget.rounds]..sort((a, b) => b.date.compareTo(a.date));
+    return [
+      ...{
+        for (final r in byDate)
+          if (r.tee != null) r.tee!,
+      },
+    ];
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final stats = RoundStats.from(rounds);
+    final rounds = widget.rounds;
+    final tees = _tees;
+    // Den Abschlag gibt es nicht mehr (z. B. Runde gelöscht): alle zeigen.
+    final tee = tees.contains(_tee) ? _tee : null;
+    final stats = RoundStats.from(
+      tee == null
+          ? rounds
+          : [
+              for (final r in rounds)
+                if (r.tee == tee) r,
+            ],
+    );
+    final today = widget.today;
 
     return SafeArea(
       bottom: false,
@@ -46,6 +81,30 @@ class StatsScreen extends StatelessWidget {
               'dann rechne ich für dich mit.',
             )
           else ...[
+            // Erst ab einem Abschlag lohnt sich die Auswahl. Runden ohne
+            // Abschlag stecken nur in "Alle".
+            if (tees.isNotEmpty) ...[
+              Text('ABSCHLAG', style: AppTheme.overline),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoicePill(
+                    selected: tee == null,
+                    onTap: () => setState(() => _tee = null),
+                    child: const Text('Alle'),
+                  ),
+                  for (final t in tees)
+                    ChoicePill(
+                      selected: tee == t,
+                      onTap: () => setState(() => _tee = t),
+                      child: Text(t),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+            ],
             _TrendCard(trend: stats.trend, today: today),
             const SizedBox(height: 14),
             Row(
@@ -76,8 +135,8 @@ class StatsScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Column(
               children: [
-                for (final d in clubDistances(rounds, bag))
-                  _ClubRow(distance: d, unit: distanceUnit),
+                for (final d in clubDistances(rounds, widget.bag))
+                  _ClubRow(distance: d, unit: widget.distanceUnit),
               ],
             ),
           ),

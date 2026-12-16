@@ -902,6 +902,51 @@ void main() {
         await tester.pump(const Duration(seconds: 9));
       });
 
+      testWidgets('ohne Abschlagflächen: wo man 15 s stand', (tester) async {
+        phone(tester, const Size(393, 852));
+        final gps = StreamController<GeoPoint>(sync: true);
+        addTearDown(gps.close);
+        var now = DateTime(2026, 12, 16, 10);
+        final changed = <Round>[];
+        final learned = <(int, GeoPoint)>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: RoundScreen(
+              round: DemoCourse.newRound(),
+              onFinish: (_) {},
+              onPause: (_, _) {},
+              onChanged: (r, _) => changed.add(r),
+              greens: const {1: green},
+              positions: gps.stream,
+              course: course, // ohne Abschlagflächen
+              layout: course.layouts.first,
+              tee: const CourseTee(name: 'Rot'),
+              onTeeLearned: (hole, at) => learned.add((hole, at)),
+              clock: () => now,
+              startWithMap: true,
+            ),
+          ),
+        );
+        // Über den hinteren Abschlag gehen, ohne anzuhalten …
+        gps.add(tee);
+        now = now.add(const Duration(seconds: 5));
+        gps.add(const GeoPoint(46.9974, 7.5));
+        now = now.add(const Duration(seconds: 5));
+        // … und 67 m weiter vorne 20 s stehen, dann zum Ball.
+        const front = GeoPoint(46.9979, 7.5);
+        gps.add(front);
+        now = now.add(const Duration(seconds: 20));
+        gps.add(const GeoPoint(46.9991, 7.5));
+        await tester.pump();
+        await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
+        await tester.pump();
+
+        expect(changed.last.holes[0].shots.single.from, front);
+        expect(learned, [(1, front)]);
+        await tester.pump(const Duration(seconds: 9));
+      });
+
       testWidgets('bekannte Lage des Abschlags: Karte beginnt dort', (
         tester,
       ) async {

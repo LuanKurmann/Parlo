@@ -910,6 +910,20 @@ void main() {
     // Die Länge ab „54“ kommt jetzt aus dieser Lage: kürzer als die
     // OSM-Linie (321 m), weil der Abschlag 22 m weiter vorne liegt.
     expect(course.layouts.first.lengthFor(1, tee), lessThan(321));
+
+    // Schlag zurücknehmen und vom hintersten Abschlag nochmals: Die
+    // schon bekannte Lage bleibt, gelernt wird nur einmal.
+    await tester.tap(find.textContaining('Rückgängig'));
+    await tester.pumpAndSettle();
+    location.controller.add(const GeoPoint(47.027894, 7.464266));
+    await tester.pump();
+    location.controller.add(const GeoPoint(47.0270, 7.4657));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
+    await tester.pumpAndSettle();
+    final again = await CourseRepository(db)
+        .loadSaved(['way/164019638', 'way/335066640']);
+    expect(again!.layouts.first.tee('54')!.positions[1], tee.positions[1]);
   });
 
   testWidgets('Bag im Profil bestimmt die Schläger auf der Karte', (

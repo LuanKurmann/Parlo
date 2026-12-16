@@ -241,12 +241,25 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
             .withHole(before.withPar(result.par))
             .withTee(withLength, oldName: tee.name),
       );
-      if (result.place) await _placeTee(number, withLength);
+      switch (result.place) {
+        case _Place.tee:
+          await _placeTee(number, withLength);
+        case _Place.hole:
+          await _placeHole(number, tee: tee);
+        case _Place.none:
+      }
       return;
     }
-    var hole = before.withPar(result.par, lengthMeters: result.lengthMeters);
+    final hole = before.withPar(result.par, lengthMeters: result.lengthMeters);
     _saveHole(layout, hole);
-    if (!result.place) return;
+    if (result.place == _Place.hole) await _placeHole(number, tee: tee);
+  }
+
+  /// Abschlag und Grün von Loch [number] auf der Karte setzen (eigene
+  /// Plätze). Ist [tee] gewählt und das Loch neu, gehört ihm der Abschlag.
+  Future<void> _placeHole(int number, {CourseTee? tee}) async {
+    final layout = _course!.layouts[_layoutIndex];
+    final hole = layout.hole(number) ?? CourseHole(number: number);
 
     // Par ist schon gespeichert. Jetzt die Karte: Abschlag und Grün.
     final course = _course!;
@@ -269,11 +282,11 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       },
     );
     if (line == null || !mounted) return;
-    hole = hole.withLine(line);
-    var updated = _course!.layouts[_layoutIndex].withHole(hole);
-    // Eigener Platz mit gewähltem Abschlag: Der gesetzte Abschlag ist
-    // seiner.
-    if (updated.tee(tee?.name) case final current?) {
+    var updated = _course!.layouts[_layoutIndex].withHole(hole.withLine(line));
+    // Neues Loch mit gewähltem Abschlag: Der gesetzte Abschlag ist seiner.
+    // Bei einem schon gesetzten Loch nicht: Wer nur das Grün verschiebt,
+    // meint nicht diesen Abschlag.
+    if (updated.tee(tee?.name) case final current? when !hole.hasLine) {
       updated = updated.withTee(
         current.withPosition(number, line.first),
         oldName: current.name,
@@ -817,7 +830,7 @@ class _HoleSheetState extends State<_HoleSheet> {
     return m == null || (m >= 1 && m <= _maxMeters);
   }
 
-  void _save({bool place = false}) {
+  void _save({_Place place = _Place.none}) {
     final meters = _meters;
     final _HoleEdit edit = (par: _par, lengthMeters: meters, place: place);
     Navigator.of(context).pop(edit);
@@ -862,20 +875,32 @@ class _HoleSheetState extends State<_HoleSheet> {
             selected: _par,
             onChanged: (p) => setState(() => _par = p),
           ),
-          if (widget.canPlace || placeTee) ...[
+          // Eigene Plätze: Abschlag und Grün des Lochs, auch wenn ein
+          // Abschlag gewählt ist (sonst käme man nicht mehr ans Grün).
+          if (widget.canPlace) ...[
             const SizedBox(height: 16),
             OutlinedButton.icon(
-              onPressed: _lengthValid ? () => _save(place: true) : null,
+              onPressed: _lengthValid ? () => _save(place: _Place.hole) : null,
               icon: const Icon(Icons.place_outlined, size: 18),
               label: Text(
-                placeTee
-                    ? (tee.positions.containsKey(widget.number)
-                          ? 'Abschlag ${tee.name} auf der Karte ändern'
-                          : 'Abschlag ${tee.name} auf der Karte setzen')
-                    : hasLine
-                    ? 'Auf der Karte ändern · '
-                          '${formatDistance(widget.hole!.lengthMeters!, widget.unit)}'
-                    : 'Abschlag und Grün auf der Karte setzen',
+                !hasLine
+                    ? 'Abschlag und Grün auf der Karte setzen'
+                    : placeTee
+                    ? 'Loch auf der Karte ändern'
+                    : 'Auf der Karte ändern · '
+                          '${formatDistance(widget.hole!.lengthMeters!, widget.unit)}',
+              ),
+            ),
+          ],
+          if (placeTee) ...[
+            SizedBox(height: widget.canPlace ? 8 : 16),
+            OutlinedButton.icon(
+              onPressed: _lengthValid ? () => _save(place: _Place.tee) : null,
+              icon: const Icon(Icons.flag_outlined, size: 18),
+              label: Text(
+                tee.positions.containsKey(widget.number)
+                    ? 'Abschlag ${tee.name} auf der Karte ändern'
+                    : 'Abschlag ${tee.name} auf der Karte setzen',
               ),
             ),
           ],
@@ -1097,4 +1122,16 @@ class _NewLayoutSheetState extends State<_NewLayoutSheet> {
 
 /// Ergebnis des Loch-Fensters. [place]: danach Abschlag und Grün auf der
 /// Karte setzen.
-typedef _HoleEdit = ({int par, int? lengthMeters, bool place});
+typedef _HoleEdit = ({int par, int? lengthMeters, _Place place});
+
+/// Was nach dem Speichern auf der Karte gesetzt wird.
+enum _Place {
+  /// Nichts, nur Par und Länge.
+  none,
+
+  /// Abschlag und Grün des Lochs (eigene Plätze).
+  hole,
+
+  /// Nur die Lage des gewählten Abschlags.
+  tee,
+}

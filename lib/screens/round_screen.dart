@@ -48,6 +48,7 @@ class RoundScreen extends StatefulWidget {
     this.layout,
     this.tee,
     this.onTeeLearned,
+    this.clock = DateTime.now,
     this.startWithMap = false,
     this.onViewChanged,
     this.aerialTiles,
@@ -83,6 +84,10 @@ class RoundScreen extends StatefulWidget {
   /// Beim ersten Schlag eines Lochs stand man auf einem Abschlag: Loch
   /// und Stelle, damit die App sie sich für [tee] merken kann.
   final void Function(int hole, GeoPoint at)? onTeeLearned;
+
+  /// Uhr, um zu sehen, wie lange man an einer Stelle steht. In Tests
+  /// eine eigene, damit niemand 15 s warten muss.
+  final DateTime Function() clock;
 
   /// Mit der Karte statt der Scorecard beginnen (später: Einstellung
   /// "Standardansicht").
@@ -227,36 +232,36 @@ class _RoundScreenState extends State<RoundScreen> {
     return start == null ? hole : hole.startingAt(start);
   }
 
-  /// Wo man auf diesem Loch zuletzt auf einem Abschlag stand (noch vor
-  /// dem ersten Schlag). Wird beim ersten Schlag dessen Startpunkt.
-  GeoPoint? _teeSpot;
+  /// Beobachtet auf diesem Loch (vor dem ersten Schlag), auf welchem
+  /// Abschlag man steht. Er wird beim ersten Schlag dessen Startpunkt.
+  TeeWatch? _teeWatch;
 
-  /// GPS-Position [p]: Steht man (vor dem ersten Schlag) auf einem
-  /// Abschlag dieses Lochs, merken. Geht man weg, bleibt die letzte
-  /// Stelle: Den Schlag erfasst man ja meist erst beim Ball.
+  /// GPS-Position [p] an die Abschlag-Beobachtung geben. Geht man weg,
+  /// bleibt der Abschlag gemerkt: Den Schlag erfasst man ja meist erst
+  /// beim Ball.
   void _noteTee(GeoPoint p) {
     final layout = widget.layout, course = widget.course;
     final hole = layout?.hole(_hole.number);
     if (layout == null || course == null || hole == null) return;
     if (_hole.shots.isNotEmpty) return;
-    final spot = teeSpot(p, hole, layout.holes, course.features);
-    if (spot != null) _teeSpot = spot;
+    final watch = _teeWatch ??= TeeWatch(
+      hole: hole,
+      holes: layout.holes,
+      features: course.features,
+    );
+    watch.add(p, widget.clock());
   }
 
-  /// Startpunkt des nächsten Schlags: der Ball, beim ersten Schlag der
-  /// Abschlag, auf dem man stand (falls bekannt).
-  GeoPoint _shotFrom(CourseHole mapHole) {
-    final spot = _teeSpot;
-    return _hole.shots.isEmpty && spot != null
-        ? spot
-        : ballPosition(mapHole, _hole.shots);
-  }
+  /// Vor dem ersten Schlag: der Abschlag, auf dem man stand (falls
+  /// bekannt). Danach null.
+  GeoPoint? _teeNow() =>
+      _hole.shots.isEmpty ? _teeWatch?.spot(widget.clock()) : null;
 
-  /// Nach dem ersten Schlag: Stand man auf einem Abschlag, melden.
-  void _reportTee() {
-    final spot = _teeSpot;
-    if (spot == null || _hole.shots.length != 1) return;
-    widget.onTeeLearned?.call(_hole.number, spot);
+  /// Nach dem ersten Schlag: Stand man auf einem Abschlag ([teeAt]),
+  /// melden.
+  void _reportTee(GeoPoint? teeAt) {
+    if (teeAt == null || _hole.shots.length != 1) return;
+    widget.onTeeLearned?.call(_hole.number, teeAt);
   }
 
   /// Gibt es überhaupt eine Karte (mindestens ein Loch mit Linie)?
@@ -334,7 +339,7 @@ class _RoundScreenState extends State<RoundScreen> {
   /// man schon dort, wird sie mit der nächsten Position neu erkannt.
   void _changeHole(int index) {
     _holeIndex = index;
-    _teeSpot = null;
+    _teeWatch = null;
     if (_position case final p?) _noteTee(p);
     _resetMapInput();
   }
@@ -352,8 +357,9 @@ class _RoundScreenState extends State<RoundScreen> {
   /// Schlag erfassen: vom Ball bis [to] (Ziel oder GPS-Position).
   void _recordShot(CourseHole mapHole, GeoPoint to) {
     final green = widget.greens[mapHole.number];
+    final teeAt = _teeNow();
     final shot = Shot(
-      from: _shotFrom(mapHole),
+      from: teeAt ?? ballPosition(mapHole, _hole.shots),
       to: to,
       club: _club,
       onGreen: green?.contains(to) ?? false,
@@ -368,7 +374,7 @@ class _RoundScreenState extends State<RoundScreen> {
       final withShot = h.addShot(shot);
       return fairway == null ? withShot : withShot.setFairway(fairway);
     });
-    _reportTee();
+    _reportTee(teeAt);
     // Nur der Vorschlag, nichts gewählt: Der Schlag zählt nicht für die
     // eigenen Schlägerdistanzen. Einmal pro Runde sagt Pfiff das.
     final tip = !_clubPicked && !_clubTipGiven;
@@ -399,14 +405,20 @@ class _RoundScreenState extends State<RoundScreen> {
     GeoPoint to, {
     bool back = false,
   }) {
-    final shot = Shot(from: _shotFrom(mapHole), to: to, drop: type, back: back);
+    final teeAt = _teeNow();
+    final shot = Shot(
+      from: teeAt ?? ballPosition(mapHole, _hole.shots),
+      to: to,
+      drop: type,
+      back: back,
+    );
     // Abschlag in die Strafe: Das Fairway wurde sicher nicht getroffen.
     final fromTee = _hole.shots.isEmpty;
     _updateHole((h) {
       final withShot = h.addShot(shot);
       return fromTee ? withShot.clearFairway() : withShot;
     });
-    _reportTee();
+    _reportTee(teeAt);
     setState(_resetMapInput);
     final left = formatDistance(
       to.distanceTo(mapHole.green),

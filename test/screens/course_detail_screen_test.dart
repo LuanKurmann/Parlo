@@ -612,10 +612,10 @@ void main() {
       final saved = await pump(
         tester,
         () async => course().withAddedLayout(
-          const CourseLayout.own(
-            name: '1 Loch',
-            holeCount: 1,
-          ).withTees([const CourseTee(name: 'Gelb')]),
+          const CourseLayout.own(name: '1 Loch', holeCount: 1).withTees([
+            const CourseTee(name: 'Gelb'),
+            const CourseTee(name: 'Rot'),
+          ]),
         ),
         initialTee: 'Gelb',
       );
@@ -640,6 +640,26 @@ void main() {
 
       final layout = saved.last.layouts.last;
       expect(layout.tee('Gelb')!.positions[1], layout.hole(1)!.tee);
+
+      // Anderer Abschlag gewählt: Das Loch lässt sich trotzdem ändern,
+      // und wer nur das Grün verschiebt, setzt nicht diesen Abschlag.
+      await tester.tap(find.text('Rot'));
+      await tester.pump();
+      await tester.tap(find.textContaining('Par 4'));
+      await tester.pumpAndSettle();
+      expect(find.text('Abschlag Rot auf der Karte setzen'), findsOneWidget);
+      await tester.tap(find.text('Loch auf der Karte ändern'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(map.center - Offset(map.width / 10, map.height / 10));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Übernehmen'));
+      await tester.pumpAndSettle();
+
+      final moved = saved.last.layouts.last;
+      expect(moved.hole(1)!.green, isNot(layout.hole(1)!.green));
+      expect(moved.hole(1)!.tee, layout.hole(1)!.tee);
+      expect(moved.tee('Rot')!.positions, isEmpty);
+      expect(moved.tee('Gelb')!.positions[1], layout.hole(1)!.tee);
     });
 
     testWidgets('Runde startet mit dem gewählten Abschlag', (tester) async {

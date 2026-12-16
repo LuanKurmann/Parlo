@@ -55,21 +55,105 @@ void main() {
   });
 
   group('Loch ohne Abschlagflächen in OSM', () {
+    // Linie 334 m nach Norden. 0.0001° Breite sind etwa 11 m.
     const hole = CourseHole(
       number: 1,
       par: 4,
       line: [GeoPoint(47, 7.5), GeoPoint(47.003, 7.5)],
     );
+    final t0 = DateTime(2026, 12, 16, 10);
+    DateTime at(int seconds) => t0.add(Duration(seconds: seconds));
+    TeeWatch watch([CourseHole h = hole]) =>
+        TeeWatch(hole: h, holes: [h], features: const []);
 
-    test('nahe am Linienanfang: die Position selbst', () {
-      const at = GeoPoint(47.0001, 7.5001); // ca. 14 m
-      expect(teeSpot(at, hole, const [hole], const []), at);
+    test('ohne Flächen entscheidet teeSpot nichts', () {
+      const p = GeoPoint(47.0001, 7.5001);
+      expect(teeSpot(p, hole, const [hole], const []), isNull);
     });
 
-    test('weiter weg: nichts', () {
-      const at = GeoPoint(47.0005, 7.5); // ca. 56 m
-      expect(teeSpot(at, hole, const [hole], const []), isNull);
+    test('vorderer Abschlag: Stelle, an der man 15 s stand', () {
+      const front = GeoPoint(47.00054, 7.5); // 60 m vor dem Linienanfang
+      final w = watch()..add(front, at(0));
+      expect(w.spot(at(10)), isNull); // erst 10 s
+      expect(w.spot(at(16)), front);
     });
+
+    test('GPS meldet sich erst beim Weggehen: zählt trotzdem', () {
+      const front = GeoPoint(47.00054, 7.5);
+      final w = watch()
+        ..add(front, at(0))
+        ..add(const GeoPoint(47.00080, 7.5), at(30)); // 29 m weiter
+      expect(w.spot(at(31)), front);
+    });
+
+    test('GPS zittert beim Stehen: bleibt dieselbe Stelle', () {
+      const front = GeoPoint(47.00054, 7.5);
+      final w = watch()
+        ..add(front, at(0))
+        ..add(const GeoPoint(47.00060, 7.50005), at(8)) // ca. 8 m daneben
+        ..add(const GeoPoint(47.00050, 7.49995), at(16));
+      expect(w.spot(at(16)), front);
+    });
+
+    test('nur durchgehen: kein Abschlag', () {
+      final w = watch();
+      for (var i = 0; i < 15; i++) {
+        // Alle 5 s 11 m weiter, die Linie entlang.
+        w.add(GeoPoint(47 + i * 0.0001, 7.5), at(i * 5));
+      }
+      expect(w.spot(at(75)), isNull);
+    });
+
+    test('die erste Stelle zählt, nicht die beim Ball', () {
+      const tee = GeoPoint(47.0001, 7.5);
+      const ball = GeoPoint(47.0012, 7.5); // 133 m weiter, noch nahe
+      final w = watch()
+        ..add(tee, at(0))
+        ..add(ball, at(60))
+        ..add(const GeoPoint(47.0013, 7.5), at(90));
+      expect(w.spot(at(90)), tee);
+    });
+
+    test('neben der Linie: kein Abschlag', () {
+      const side = GeoPoint(47.0005, 7.5004); // ca. 30 m östlich
+      final w = watch()..add(side, at(0));
+      expect(w.spot(at(60)), isNull);
+    });
+
+    test('in der zweiten Hälfte des Lochs: kein Abschlag', () {
+      // Par 3, 150 m. 100 m vom Linienanfang ist näher am Grün.
+      const short = CourseHole(
+        number: 1,
+        par: 3,
+        line: [GeoPoint(47, 7.5), GeoPoint(47.00135, 7.5)],
+      );
+      final w = watch(short)..add(const GeoPoint(47.0009, 7.5), at(0));
+      expect(w.spot(at(60)), isNull);
+    });
+  });
+
+  test('mit Flächen: Mitte der Fläche, sofort', () {
+    const area = MapFeature(
+      kind: FeatureKind.tee,
+      rings: [
+        [
+          GeoPoint(47, 7.5),
+          GeoPoint(47, 7.5002),
+          GeoPoint(47.0001, 7.5002),
+          GeoPoint(47.0001, 7.5),
+        ],
+      ],
+    );
+    const hole = CourseHole(
+      number: 1,
+      par: 4,
+      line: [GeoPoint(47.00005, 7.5001), GeoPoint(47.003, 7.5)],
+    );
+    final now = DateTime(2026, 12, 16, 10);
+    final w = TeeWatch(hole: hole, holes: const [hole], features: [area])
+      ..add(const GeoPoint(47.00002, 7.50003), now);
+    final spot = w.spot(now)!;
+    expect(spot.distanceTo(const GeoPoint(47.00005, 7.5001)), lessThan(0.5));
   });
 
   test('von Hand setzen: rastet auf der Abschlagfläche ein', () {

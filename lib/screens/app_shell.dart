@@ -423,7 +423,9 @@ class _AppShellState extends State<AppShell> {
     if (index < 0) return;
     final layout = course.layouts[index];
     final tee = layout.tee(name);
-    if (tee == null) return;
+    // Schon bekannte Lage (gelernt oder von Hand gesetzt) bleibt: Die
+    // erste gelernte ist gut genug, und von Hand gesetzt gilt immer.
+    if (tee == null || tee.positions.containsKey(hole)) return;
     await repo.save(
       osmIds,
       course.withLayout(

@@ -79,6 +79,7 @@ Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaV
 - Overpass: zuerst overpass.osm.ch (SOSM, nur Schweiz), sonst Private.coffee (erlaubt kommerzielle Nutzung). overpass-api.de bittet kommerzielle Apps, es nicht zu nutzen. Erkennbarer User-Agent. Offline gibt es sofort „Keine Verbindung“ statt Wiederholungen.
 - „Alle Daten löschen“: `AppDatabase.deleteEverything` leert alle Tabellen (`allTables`), die App startet danach mit der Einführung.
 - iOS: `ios/Runner/PrivacyInfo.xcprivacy` (kein Tracking, keine gesammelten Daten).
+- Android-Backup ist aus (`allowBackup="false"`, ab Android 12 `res/xml/data_extraction_rules.xml`, geprüft von `test/platform/android_backup_test.dart`). Auf iOS sichert iCloud die Daten weiterhin mit, so steht es auch in der Datenschutzerklärung.
 
 ## Tests: Stolpersteine
 

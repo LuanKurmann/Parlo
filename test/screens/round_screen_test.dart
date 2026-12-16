@@ -711,6 +711,90 @@ void main() {
       expect(find.text('1'), findsOneWidget);
     });
 
+    testWidgets(
+      'Schlag ohne gewählten Schläger: Pfiff gibt einmal einen Tipp',
+      (tester) async {
+        phone(tester, const Size(393, 852));
+        final gps = StreamController<GeoPoint>(sync: true);
+        addTearDown(gps.close);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: RoundScreen(
+              round: DemoCourse.newRound(),
+              onFinish: (_) {},
+              onPause: (_, _) {},
+              onChanged: (_, _) {},
+              greens: const {1: green},
+              positions: gps.stream,
+              course: course,
+              layout: course.layouts.first,
+              startWithMap: true,
+            ),
+          ),
+        );
+        final button = find.widgetWithText(FilledButton, 'Ball hier (GPS)');
+
+        // Erster Schlag nur mit dem Vorschlag: Der zählt nicht für die
+        // Schlägerdistanzen, Pfiff sagt das.
+        gps.add(const GeoPoint(46.9991, 7.5));
+        await tester.pump();
+        await tester.tap(button);
+        await tester.pump();
+        const tip =
+            'Wow, 200 m! Tipp: Wähl den Schläger vor dem Schlag, '
+            'dann lerne ich deine Distanzen.';
+        expect(find.text(tip), findsOneWidget);
+        // Länger sichtbar als ein normaler Kommentar (4 s).
+        await tester.pump(const Duration(seconds: 5));
+        expect(find.text(tip), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text(tip), findsNothing);
+
+        // Zweiter Schlag wieder ohne Schläger: kein Tipp mehr.
+        gps.add(const GeoPoint(46.9995, 7.5));
+        await tester.pump();
+        await tester.tap(button);
+        await tester.pump();
+        expect(find.textContaining('Tipp:'), findsNothing);
+        expect(find.text('44 m. Weiter gehts!'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+      },
+    );
+
+    testWidgets('bewusst „Ohne Schläger“ gewählt: kein Tipp', (tester) async {
+      phone(tester, const Size(393, 852));
+      final gps = StreamController<GeoPoint>(sync: true);
+      addTearDown(gps.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RoundScreen(
+            round: DemoCourse.newRound(),
+            onFinish: (_) {},
+            onPause: (_, _) {},
+            onChanged: (_, _) {},
+            greens: const {1: green},
+            positions: gps.stream,
+            course: course,
+            layout: course.layouts.first,
+            startWithMap: true,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Schläger · Vorschlag'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ohne'));
+      await tester.pumpAndSettle();
+      gps.add(const GeoPoint(46.9991, 7.5));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Ball hier (GPS)'));
+      await tester.pump();
+      expect(find.text('Wow, 200 m!'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
     testWidgets('Ball nicht im Loch: nachfragen beim Verlassen', (
       tester,
     ) async {

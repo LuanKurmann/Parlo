@@ -161,10 +161,13 @@ class _RoundScreenState extends State<RoundScreen> {
 
   /// Pfiff sagt etwas und verschwindet nach 4 Sekunden. Ein neuer
   /// Kommentar ersetzt den alten (und startet die Zeit neu).
-  void _say((PfiffMood, String) bubble) {
+  void _say(
+    (PfiffMood, String) bubble, {
+    Duration duration = const Duration(seconds: 4),
+  }) {
     _bubbleTimer?.cancel();
     setState(() => _bubble = bubble);
-    _bubbleTimer = Timer(const Duration(seconds: 4), _hush);
+    _bubbleTimer = Timer(duration, _hush);
   }
 
   void _hush() {
@@ -183,6 +186,13 @@ class _RoundScreenState extends State<RoundScreen> {
 
   /// Gewählter Schläger für den nächsten Schlag.
   Club? _club;
+
+  /// Wurde im Auswahlblatt etwas gewählt (auch bewusst „Ohne“)? Sonst
+  /// zeigt die Kachel nur den Vorschlag, und der wird nicht gespeichert.
+  bool _clubPicked = false;
+
+  /// Den Tipp „Schläger wählen“ gibt Pfiff nur einmal pro Runde.
+  bool _clubTipGiven = false;
 
   /// Nach einer Strafe auf der Karte: Wo wird gedroppt? null = kein Drop
   /// offen.
@@ -277,6 +287,7 @@ class _RoundScreenState extends State<RoundScreen> {
   void _resetMapInput() {
     _target = null;
     _club = null;
+    _clubPicked = false;
     _dropFor = null;
     _bubbleTimer?.cancel();
     _bubble = null;
@@ -301,8 +312,25 @@ class _RoundScreenState extends State<RoundScreen> {
       final withShot = h.addShot(shot);
       return fairway == null ? withShot : withShot.setFairway(fairway);
     });
+    // Nur der Vorschlag, nichts gewählt: Der Schlag zählt nicht für die
+    // eigenen Schlägerdistanzen. Einmal pro Runde sagt Pfiff das.
+    final tip = !_clubPicked && !_clubTipGiven;
     setState(_resetMapInput);
-    _say(shotComment(_hole, unit: widget.distanceUnit, fairway: fairway));
+    final (mood, comment) = shotComment(
+      _hole,
+      unit: widget.distanceUnit,
+      fairway: fairway,
+    );
+    if (tip) {
+      _clubTipGiven = true;
+      _say((
+        mood,
+        '$comment Tipp: Wähl den Schläger vor dem Schlag, '
+            'dann lerne ich deine Distanzen.',
+      ), duration: const Duration(seconds: 8));
+    } else {
+      _say((mood, comment));
+    }
   }
 
   /// Schlag mit Strafe erfassen: Der Schlag in die Strafe zählt, weiter
@@ -353,7 +381,12 @@ class _RoundScreenState extends State<RoundScreen> {
     );
     // Ein Record (Club?,) unterscheidet "nichts gewählt (Blatt
     // weggewischt)" = null von "ohne Schläger" = (null,).
-    if (picked != null) setState(() => _club = picked.$1);
+    if (picked != null) {
+      setState(() {
+        _club = picked.$1;
+        _clubPicked = true;
+      });
+    }
   }
 
   void _notifyChanged() => widget.onChanged(_round, _holeIndex);

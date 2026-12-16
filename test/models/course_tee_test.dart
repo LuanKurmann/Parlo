@@ -96,4 +96,51 @@ void main() {
     final merged = details(layout()).keepingEditsFrom(old);
     expect(merged.layouts.single.tees.single.name, '58');
   });
+
+  group('Lage des Abschlags', () {
+    // Loch 1: Linie 47.000 -> 47.003, 334 m.
+    const green = GeoPoint(47.003, 7.5);
+    CourseLayout simple(CourseTee tee) => CourseLayout(
+      name: 'Platz',
+      boundary: const [],
+      tees: [tee],
+      holes: const [
+        CourseHole(number: 1, par: 4, line: [GeoPoint(47, 7.5), green]),
+      ],
+    );
+
+    test('als JSON hin und zurück', () {
+      final tee = const CourseTee(name: '58')
+          .withPosition(1, const GeoPoint(46.9996, 7.5));
+      final back = CourseTee.fromJson(
+        jsonDecode(jsonEncode(tee.toJson())) as Map<String, dynamic>,
+      );
+      expect(back.positions, {1: const GeoPoint(46.9996, 7.5)});
+      expect(back.withPosition(1, null).positions, isEmpty);
+      // Umbenennen und Längen ändern behalten die Lage.
+      expect(back.renamed('60', null).positions, back.positions);
+      expect(back.withLength(1, 300).positions, back.positions);
+    });
+
+    test('Länge aus der Lage, von Hand eingetragen geht vor', () {
+      final tee = const CourseTee(name: '58')
+          .withPosition(1, const GeoPoint(46.9996, 7.5));
+      final layout = simple(tee);
+      // 40 m weiter hinten: 378 statt 334 m (Haversine nachgerechnet).
+      expect(layout.lengthFor(1, tee), 378);
+      expect(layout.lengthFor(1, null), 334);
+      expect(layout.lengthFor(1, tee.withLength(1, 370)), 370);
+    });
+
+    test('Loch ab dem Abschlag: Linie beginnt dort', () {
+      const at = GeoPoint(47.0005, 7.5003);
+      final tee = const CourseTee(name: '50').withPosition(1, at);
+      final hole = simple(tee).holeFrom(1, tee)!;
+      expect(hole.line, [at, green]);
+      expect(hole.lengthMeters, 279);
+      // Ohne Lage: das Loch, wie es ist.
+      expect(simple(tee).holeFrom(1, null)!.tee, const GeoPoint(47, 7.5));
+      expect(simple(tee).holeFrom(2, tee), isNull);
+    });
+  });
 }

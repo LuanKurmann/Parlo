@@ -378,16 +378,16 @@ Future<(CourseLayout, String?)?> editTee(
         name,
       );
     case TeeDeleted():
-      // Mit eingetragenen Längen lieber nachfragen: Die wären weg.
-      if (tee.lengths.isNotEmpty) {
+      // Mit Längen oder Lagen lieber nachfragen: Die wären weg.
+      if (tee.lengths.isNotEmpty || tee.positions.isNotEmpty) {
         if (!context.mounted) return null;
         final ok = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
             title: Text('„${tee.name}“ löschen?'),
             content: const Text(
-              'Die Längen dieses Abschlags gehen verloren. Gespielte '
-              'Runden bleiben.',
+              'Längen und Lage dieses Abschlags gehen verloren. '
+              'Gespielte Runden bleiben.',
             ),
             actions: [
               TextButton(

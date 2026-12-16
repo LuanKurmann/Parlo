@@ -61,3 +61,50 @@ bool containsPoint(List<GeoPoint> polygon, GeoPoint p) {
   }
   return inside;
 }
+
+/// Mittelpunkt einer kleinen Fläche (z. B. eines Abschlags): Mittel der
+/// Eckpunkte. Für Flächen von ein paar Metern genau genug.
+GeoPoint centroid(List<GeoPoint> ring) {
+  // Ein geschlossener Ring wiederholt den ersten Punkt am Ende.
+  final points = ring.length > 1 && ring.first == ring.last
+      ? ring.sublist(0, ring.length - 1)
+      : ring;
+  var lat = 0.0, lon = 0.0;
+  for (final p in points) {
+    lat += p.lat;
+    lon += p.lon;
+  }
+  return GeoPoint(lat / points.length, lon / points.length);
+}
+
+/// Spiellinie ab [start] statt ab ihrem ersten Punkt, z. B. von einem
+/// anderen Abschlag. [start] wird auf die Linie gelotet; von dort geht es
+/// zum nächsten Punkt der Linie weiter. Liegt der Abschlag etwas neben der
+/// Linie (wie meist), zielt man so auf den Knick bzw. das Grün.
+List<GeoPoint> pathFrom(List<GeoPoint> path, GeoPoint start) {
+  if (path.length < 2) return [start, ...path];
+  // Kleine Distanzen: Breite/Länge als flache Ebene rechnen, die Länge
+  // mit cos(Breite) gestaucht (sonst wären Ost-West-Distanzen zu gross).
+  final k = cos(start.lat * pi / 180);
+  (double, double) flat(GeoPoint p) => (p.lon * k, p.lat);
+  final (px, py) = flat(start);
+  var best = 0;
+  var bestDistance = double.infinity;
+  for (var i = 0; i < path.length - 1; i++) {
+    final (ax, ay) = flat(path[i]);
+    final (bx, by) = flat(path[i + 1]);
+    final dx = bx - ax, dy = by - ay;
+    final lengthSq = dx * dx + dy * dy;
+    // t: wo auf dem Abschnitt der Lotpunkt liegt (0 = Anfang, 1 = Ende).
+    final t = lengthSq == 0
+        ? 0.0
+        : (((px - ax) * dx + (py - ay) * dy) / lengthSq).clamp(0.0, 1.0);
+    final qx = ax + t * dx - px, qy = ay + t * dy - py;
+    final distance = qx * qx + qy * qy;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = i;
+    }
+  }
+  return [start, ...path.sublist(best + 1)];
+}

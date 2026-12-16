@@ -127,6 +127,18 @@ class CourseHole {
   CourseHole withLine(List<GeoPoint> line) =>
       CourseHole(number: number, line: line, par: par, handicap: handicap);
 
+  /// Kopie, deren Spiellinie bei [start] beginnt (anderer Abschlag), siehe
+  /// [pathFrom]. Ohne Spiellinie unverändert.
+  CourseHole startingAt(GeoPoint start) => hasLine
+      ? CourseHole(
+          number: number,
+          line: pathFrom(line, start),
+          par: par,
+          handicap: handicap,
+          manualLengthMeters: manualLengthMeters,
+        )
+      : this;
+
   /// Kopie mit neuem Par und neuer Länge (beim Ergänzen).
   CourseHole withPar(int par, {int? lengthMeters}) => CourseHole(
     number: number,
@@ -205,10 +217,31 @@ class CourseLayout {
   CourseTee? tee(String? name) =>
       name == null ? null : tees.where((t) => t.isNamed(name)).firstOrNull;
 
-  /// Länge von Loch [number] ab Abschlag [tee]: dessen eigene Länge, sonst
-  /// die des Lochs. null = unbekannt.
-  int? lengthFor(int number, CourseTee? tee) =>
-      tee?.lengths[number] ?? hole(number)?.lengthMeters;
+  /// Länge von Loch [number] ab Abschlag [tee], die erste bekannte von:
+  /// 1. von Hand eingetragen (am genauesten, z. B. von der Scorecard),
+  /// 2. berechnet aus der Lage des Abschlags und der Spiellinie,
+  /// 3. die des Lochs (von Hand oder aus OSM).
+  /// null = unbekannt.
+  int? lengthFor(int number, CourseTee? tee) {
+    if (tee?.lengths[number] case final manual?) return manual;
+    final hole = this.hole(number);
+    if (tee?.positions[number] case final at? when hole != null) {
+      final from = hole.startingAt(at);
+      if (from.hasLine) return pathLength(from.line).round();
+    }
+    return hole?.lengthMeters;
+  }
+
+  /// Loch [number] so, wie man es ab Abschlag [tee] spielt: Die Spiellinie
+  /// beginnt an dessen Lage, falls bekannt. null = Loch fehlt.
+  CourseHole? holeFrom(int number, CourseTee? tee) {
+    final hole = this.hole(number);
+    if (hole == null) return null;
+    return switch (tee?.positions[number]) {
+      final at? => hole.startingAt(at),
+      null => hole,
+    };
+  }
 
   /// Gesamtlänge ab Abschlag [tee], wenn alle Längen bekannt sind.
   int? lengthMetersFrom(CourseTee? tee) {

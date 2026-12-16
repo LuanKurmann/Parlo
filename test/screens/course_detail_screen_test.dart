@@ -270,12 +270,19 @@ void main() {
     await tester.scrollUntilVisible(add, 300);
     await tester.tap(add);
     await tester.pumpAndSettle();
-    expect(find.text('Diesen Namen gibt es schon.'), findsOneWidget);
+    // Das Feld ist leer: Die Meldung nennt den Namen, der gelten würde.
+    expect(
+      find.text('„6 Loch“ gibt es schon. Gib einen eigenen Namen ein.'),
+      findsOneWidget,
+    );
     final create = find.widgetWithText(FilledButton, 'Platz anlegen');
     expect(tester.widget<FilledButton>(create).onPressed, isNull);
     await tester.tap(find.bySemanticsLabel('Ein Loch weniger'));
     await tester.pump();
-    expect(find.text('Diesen Namen gibt es schon.'), findsNothing); // 5 Loch
+    expect(find.textContaining('gibt es schon'), findsNothing); // 5 Loch
+    await tester.enterText(find.byType(TextField), '6 Loch');
+    await tester.pump();
+    expect(find.text('„6 Loch“ gibt es schon.'), findsOneWidget);
     Navigator.of(tester.element(create)).pop();
     await tester.pumpAndSettle();
 

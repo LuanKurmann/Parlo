@@ -927,7 +927,13 @@ class _NewLayoutSheetState extends State<_NewLayoutSheet> {
             decoration: InputDecoration(
               labelText: 'Name',
               hintText: '$_count Loch',
-              errorText: taken ? 'Diesen Namen gibt es schon.' : null,
+              errorText: !taken
+                  ? null
+                  // Leeres Feld: Der Name kommt aus der Lochzahl und steht
+                  // nirgends sichtbar, darum hier nennen.
+                  : _name.text.trim().isEmpty
+                  ? '„$name“ gibt es schon. Gib einen eigenen Namen ein.'
+                  : '„$name“ gibt es schon.',
               filled: true,
               fillColor: AppColors.background,
               border: OutlineInputBorder(

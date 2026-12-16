@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/models/course.dart';
+import 'package:parlo/models/course_tee.dart';
 import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/round_start.dart';
 
@@ -101,4 +102,21 @@ void main() {
       expect(round.holes.first.lengthMeters, 0);
     },
   );
+
+  test('mit Abschlag: Name in der Runde, dessen Längen', () {
+    final tee = const CourseTee(name: '58').withLength(1, 321);
+    final round = startRound(
+      courseName: 'Golfpark Moossee',
+      courseKey: 'way/1,way/2',
+      course: course,
+      layout: small,
+      tee: tee,
+      date: DateTime(2026, 12, 12),
+    );
+    expect(round.tee, '58');
+    expect(round.holes[0].lengthMeters, 321);
+    expect(round.holes[1].lengthMeters, 111); // keine eigene Länge
+    // Bleibt beim Ändern eines Lochs.
+    expect(round.updateHole(0, round.holes[0].addStroke()).tee, '58');
+  });
 }

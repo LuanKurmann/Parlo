@@ -92,6 +92,7 @@ class RoundRepository {
             currentHole: Value(currentHole),
             courseKey: Value(round.courseKey),
             layoutName: Value(round.layoutName),
+            tee: Value(round.tee),
           ),
         );
 
@@ -223,6 +224,7 @@ class RoundRepository {
           courseName: r.courseName,
           courseKey: r.courseKey,
           layoutName: r.layoutName,
+          tee: r.tee,
           date: r.date,
           holes: holesByRound[r.id] ?? const [],
         ),

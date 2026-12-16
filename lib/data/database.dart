@@ -28,6 +28,9 @@ class Rounds extends Table {
   /// null bei älteren Runden auf dem Demo-Platz.
   TextColumn get courseKey => text().nullable()();
   TextColumn get layoutName => text().nullable()();
+
+  /// Abschlag, z. B. „58“ (seit Version 13).
+  TextColumn get tee => text().nullable()();
 }
 
 /// Ein Loch einer Runde.
@@ -213,8 +216,9 @@ class AppDatabase extends _$AppDatabase {
   /// …
   /// Version 12: Löcher können aufgehoben oder ohne Grün-Schlag
   /// eingelocht sein.
+  /// Version 13: Runden merken sich den Abschlag.
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -237,6 +241,10 @@ class AppDatabase extends _$AppDatabase {
         // bekommen null, deshalb müssen die Spalten nullable sein.
         await m.addColumn(rounds, rounds.courseKey);
         await m.addColumn(rounds, rounds.layoutName);
+      }
+      // Die Tabelle rounds gibt es seit Version 1, also immer anhängen.
+      if (from < 13) {
+        await m.addColumn(rounds, rounds.tee);
       }
       if (from < 6) {
         await m.createTable(shots);

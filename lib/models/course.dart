@@ -1,3 +1,4 @@
+import 'course_tee.dart';
 import 'geo_point.dart';
 
 /// Art eines Elements auf der Karte. Die Reihenfolge hier ist auch die
@@ -145,13 +146,15 @@ class CourseLayout {
     required this.boundary,
     this.holeCount,
     this.own = false,
+    this.tees = const [],
   });
 
   /// Selbst erfasster Platz mit [holeCount] Löchern, noch ohne Angaben.
   const CourseLayout.own({required this.name, required int this.holeCount})
     : holes = const [],
       boundary = const [],
-      own = true;
+      own = true,
+      tees = const [];
 
   factory CourseLayout.fromJson(Map<String, dynamic> json) => CourseLayout(
     name: json['name'] as String,
@@ -163,6 +166,10 @@ class CourseLayout {
     // Ältere gespeicherte Plätze haben diese Felder nicht: null bzw. false.
     holeCount: json['count'] as int?,
     own: json['own'] as bool? ?? false,
+    tees: [
+      for (final t in (json['tees'] as List?) ?? const [])
+        CourseTee.fromJson(t as Map<String, dynamic>),
+    ],
   );
 
   Map<String, dynamic> toJson() => {
@@ -171,6 +178,7 @@ class CourseLayout {
     'holes': [for (final h in holes) h.toJson()],
     if (holeCount != null) 'count': holeCount,
     if (own) 'own': true,
+    if (tees.isNotEmpty) 'tees': [for (final t in tees) t.toJson()],
   };
 
   final String name;
@@ -187,6 +195,54 @@ class CourseLayout {
 
   /// Umriss des Platzes.
   final List<GeoPoint> boundary;
+
+  /// Selbst angelegte Abschläge (z. B. „58“, „54“ oder „Gelb“), in der
+  /// Reihenfolge, in der man sie angelegt hat. OSM kennt keine Namen
+  /// dafür, deshalb bleiben sie beim Neu-Laden erhalten.
+  final List<CourseTee> tees;
+
+  /// Der Abschlag mit Namen [name] (Gross/klein egal), oder null.
+  CourseTee? tee(String? name) =>
+      name == null ? null : tees.where((t) => t.isNamed(name)).firstOrNull;
+
+  /// Länge von Loch [number] ab Abschlag [tee]: dessen eigene Länge, sonst
+  /// die des Lochs. null = unbekannt.
+  int? lengthFor(int number, CourseTee? tee) =>
+      tee?.lengths[number] ?? hole(number)?.lengthMeters;
+
+  /// Gesamtlänge ab Abschlag [tee], wenn alle Längen bekannt sind.
+  int? lengthMetersFrom(CourseTee? tee) {
+    if (!isComplete) return null;
+    var sum = 0;
+    for (final h in holes) {
+      final length = lengthFor(h.number, tee);
+      if (length == null) return null;
+      sum += length;
+    }
+    return sum;
+  }
+
+  /// Kopie mit diesen Abschlägen.
+  CourseLayout withTees(List<CourseTee> tees) => CourseLayout(
+    name: name,
+    boundary: boundary,
+    holeCount: holeCount,
+    own: own,
+    holes: holes,
+    tees: tees,
+  );
+
+  /// Kopie, in der [tee] ersetzt ist (gleicher Name wie [oldName]) oder,
+  /// ohne [oldName], hinten angefügt wird.
+  CourseLayout withTee(CourseTee tee, {String? oldName}) => withTees([
+    for (final t in tees)
+      if (oldName != null && t.isNamed(oldName)) tee else t,
+    if (oldName == null) tee,
+  ]);
+
+  /// Kopie ohne den Abschlag [name].
+  CourseLayout withoutTee(String name) =>
+      withTees([...tees.where((t) => !t.isNamed(name))]);
 
   /// Wie viele Löcher der Platz haben sollte: bei eigenen Plätzen die
   /// gewählte Zahl, sonst abgeleitet von der höchsten Lochnummer: bis 9
@@ -236,7 +292,8 @@ class CourseLayout {
 
   /// Siehe [CourseDetails.keepingEditsFrom].
   CourseLayout _keepingEditsFrom(CourseLayout old) {
-    var merged = this;
+    // Abschläge gibt es nur selbst angelegt: die alten behalten.
+    var merged = withTees(old.tees);
     for (final before in old.holes) {
       final fresh = hole(before.number);
       if (fresh == null) {
@@ -260,6 +317,7 @@ class CourseLayout {
     boundary: boundary,
     holeCount: holeCount,
     own: own,
+    tees: tees,
     holes: [...holes.where((h) => h.number != hole.number), hole]
       ..sort((a, b) => a.number.compareTo(b.number)),
   );

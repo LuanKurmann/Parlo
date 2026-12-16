@@ -9,6 +9,7 @@ class Round {
     required this.holes,
     this.courseKey,
     this.layoutName,
+    this.tee,
   });
 
   /// Anzeigename, z. B. "Golfpark Moossee · 18 Loch".
@@ -20,6 +21,10 @@ class Round {
 
   /// Welcher Platz der Anlage, z. B. "18 Loch". null wie oben.
   final String? layoutName;
+
+  /// Von welchem Abschlag gespielt wurde, z. B. „58“ oder „Gelb“.
+  /// null = nicht gewählt (oder ältere Runde).
+  final String? tee;
 
   final DateTime date;
   final List<HoleScore> holes;
@@ -58,6 +63,7 @@ class Round {
       courseName: courseName,
       courseKey: courseKey,
       layoutName: layoutName,
+      tee: tee,
       date: date,
       holes: [...holes]..[index] = hole,
     );

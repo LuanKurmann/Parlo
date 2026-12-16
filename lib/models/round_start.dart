@@ -1,4 +1,5 @@
 import 'course.dart';
+import 'course_tee.dart';
 import 'hole_score.dart';
 import 'round.dart';
 
@@ -26,12 +27,14 @@ enum HoleSelection {
 /// [courseName] ist der Name der Anlage; hat sie mehrere Plätze, wird der
 /// Platz angehängt ("Golfpark Moossee · 9 Loch").
 /// Löcher ohne bekannte Länge bekommen 0 (die Scorecard zeigt dann keine).
+/// Mit Abschlag [tee] gelten dessen Längen, wo er eigene hat.
 Round startRound({
   required String courseName,
   required String courseKey,
   required CourseDetails course,
   required CourseLayout layout,
   HoleSelection selection = HoleSelection.all,
+  CourseTee? tee,
   required DateTime date,
 }) {
   assert(layout.isComplete, 'Nur vollständige Plätze sind spielbar');
@@ -50,13 +53,14 @@ Round startRound({
         : courseName,
     courseKey: courseKey,
     layoutName: layout.name,
+    tee: tee?.name,
     date: date,
     holes: [
       for (var n = first; n < first + count; n++)
         HoleScore.start(
           number: n,
           par: layout.hole(n)!.par!,
-          lengthMeters: layout.hole(n)!.lengthMeters ?? 0,
+          lengthMeters: layout.lengthFor(n, tee) ?? 0,
         ),
     ],
   );

@@ -5,18 +5,25 @@ class Profile {
   /// Kann leer sein: Der Name ist freiwillig.
   final String name;
 
-  /// null = noch kein Handicap. Sonst 0.0 bis 54.0, eine Nachkommastelle.
+  /// null = noch kein Handicap. Sonst −10.0 bis 54.0, eine Nachkommastelle.
+  /// Negativ = Plus-Handicap (besser als 0), angezeigt als "+2.4".
   final double? handicap;
 
-  static const minHandicap = 0.0;
+  /// Plus-Handicap +10.0; die besten Spieler der Welt liegen um +8.
+  static const minHandicap = -10.0;
   static const maxHandicap = 54.0;
 
-  /// Handicap für die Anzeige: "27.4" oder "Kein Handicap".
+  /// Handicap für die Anzeige: "Handicap 27.4" oder "Kein Handicap".
   String get handicapText => handicap == null
       ? 'Kein Handicap'
-      : 'Handicap ${handicap!.toStringAsFixed(1)}';
+      : 'Handicap ${formatHandicap(handicap!)}';
 
-  /// Handicap um [tenths] Zehntel ändern, begrenzt auf 0 bis 54.
+  /// "27.4", "0.0" oder für ein Plus-Handicap "+2.4" (WHS-Schreibweise:
+  /// Das Plus heisst, dass man Schläge *zugibt* statt erhält).
+  static String formatHandicap(double value) =>
+      value < 0 ? '+${(-value).toStringAsFixed(1)}' : value.toStringAsFixed(1);
+
+  /// Handicap um [tenths] Zehntel ändern, begrenzt auf +10 bis 54.
   ///
   /// Gerechnet wird in ganzen Zehnteln: 0.1 ist im Computer keine exakte
   /// Zahl, und 27.3 + 0.1 ergäbe sonst z. B. 27.400000000000002.

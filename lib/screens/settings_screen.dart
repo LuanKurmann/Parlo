@@ -161,9 +161,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             onStep: (tenths) => _stepHandicap(-tenths),
                           ),
                           SizedBox(
-                            width: 64,
+                            // Platz für "+10.0".
+                            width: 76,
                             child: Text(
-                              handicap.toStringAsFixed(1),
+                              Profile.formatHandicap(handicap),
+                              maxLines: 1,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 20,

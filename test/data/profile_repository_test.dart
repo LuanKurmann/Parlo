@@ -77,8 +77,10 @@ void main() {
       expect(h, 27.4); // nicht 27.400000000000002
     });
 
-    test('Handicap bleibt zwischen 0 und 54', () {
-      expect(Profile.stepHandicap(0.0, -1), 0.0);
+    // Plus-Handicap (besser als 0) wird als negative Zahl gespeichert.
+    test('Handicap bleibt zwischen +10 und 54', () {
+      expect(Profile.stepHandicap(0.0, -1), -0.1);
+      expect(Profile.stepHandicap(-10.0, -1), -10.0);
       expect(Profile.stepHandicap(54.0, 1), 54.0);
     });
 
@@ -86,6 +88,13 @@ void main() {
       expect(const Profile(handicap: 27.4).handicapText, 'Handicap 27.4');
       expect(const Profile(handicap: 18).handicapText, 'Handicap 18.0');
       expect(const Profile().handicapText, 'Kein Handicap');
+    });
+
+    test('Plus-Handicap mit Pluszeichen wie im WHS', () {
+      expect(Profile.formatHandicap(-2.4), '+2.4');
+      expect(Profile.formatHandicap(0), '0.0');
+      expect(Profile.formatHandicap(12.5), '12.5');
+      expect(const Profile(handicap: -0.1).handicapText, 'Handicap +0.1');
     });
   });
 }

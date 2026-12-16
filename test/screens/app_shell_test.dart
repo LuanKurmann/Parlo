@@ -454,6 +454,25 @@ void main() {
     expect(find.text('Hoi Anna.'), findsOneWidget);
   });
 
+  testWidgets('Plus-Handicap einstellen und anzeigen', (tester) async {
+    await profiles.save(const Profile(handicap: 0.1));
+    await pumpApp(tester);
+    await tester.tap(find.text('Profil'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Einstellungen'));
+    await tester.pumpAndSettle();
+
+    // Unter 0 geht es mit Plus weiter: 0.1, 0.0, +0.1.
+    await tester.tap(find.bySemanticsLabel('Handicap weniger'));
+    await tester.tap(find.bySemanticsLabel('Handicap weniger'));
+    await tester.pump();
+    expect(find.text('+0.1'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Zurück'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Handicap +0.1 · '), findsOneWidget);
+    expect((await profiles.load())!.handicap, -0.1);
+  });
+
   testWidgets('Einstellung 9 Löcher wählt auf Moossee 1–9 vor', (tester) async {
     await settings.save(const Settings(nineHoles: true));
     await pumpApp(tester);

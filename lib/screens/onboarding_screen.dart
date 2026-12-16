@@ -262,7 +262,7 @@ class _ProfilePage extends StatelessWidget {
                     ),
                     Expanded(
                       child: Text(
-                        handicap.toStringAsFixed(1),
+                        Profile.formatHandicap(handicap),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 40,

@@ -3,12 +3,36 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../models/course.dart';
 import '../services/aerial_tiles.dart';
 import '../theme/app_colors.dart';
 import 'hole_projection.dart';
+import 'map_painting.dart';
 
 // Bausteine fürs Luftbild, gebraucht von der Lochkarte und vom
 // Platz-Editor.
+
+/// Die gezeichneten Flächen (Fairway, Wasser, Wald …) als Grundlage unter
+/// dem Luftbild. Wo eine Kachel fehlt, etwa ohne Empfang auf dem Platz,
+/// sieht man so die Karte statt einer leeren Fläche.
+class FeaturesPainter extends CustomPainter {
+  FeaturesPainter(this.features, this.projection);
+
+  final List<MapFeature> features;
+  final HoleProjection projection;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintFeatures(
+    canvas,
+    features,
+    projection.toScreen,
+    projection.pixelsPerMeter,
+  );
+
+  @override
+  bool shouldRepaint(FeaturesPainter old) =>
+      old.features != features || old.projection != projection;
+}
 
 /// Luftbild aus Kacheln. Die Karte ist gedreht (Spielrichtung oben), die
 /// Kacheln sind nach Norden ausgerichtet: Jede Kachel wird deshalb mit

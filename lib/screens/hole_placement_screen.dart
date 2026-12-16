@@ -127,11 +127,31 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
     });
   }
 
+  /// Kürzer ist kein Loch (auch kein Pitch-&-Putt), länger auch nicht
+  /// (gleich wie beim Eintippen der Länge).
+  static const _minMeters = 20, _maxMeters = 1000;
+
+  /// Beide Punkte gesetzt und die Länge passt.
+  bool get _valid {
+    final tee = _tee, green = _green;
+    if (tee == null || green == null) return false;
+    final meters = tee.distanceTo(green);
+    return meters >= _minMeters && meters <= _maxMeters;
+  }
+
   String get _instruction {
     final tee = _tee, green = _green;
     if (tee == null) return 'Tippe auf den Abschlag.';
     if (green == null) return 'Jetzt auf das Grün tippen.';
-    final length = formatDistance(tee.distanceTo(green), widget.unit);
+    final meters = tee.distanceTo(green);
+    if (meters < _minMeters) {
+      return 'Abschlag und Grün liegen zu nahe beieinander.';
+    }
+    final length = formatDistance(meters, widget.unit);
+    if (meters > _maxMeters) {
+      return 'Länge $length: zu lang für ein Loch. Tippe, um einen Punkt '
+          'zu verschieben.';
+    }
     return 'Länge $length. Tippe, um einen Punkt zu verschieben.';
   }
 
@@ -196,6 +216,17 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
+                                // Gezeichnete Karte unter dem Luftbild, für
+                                // fehlende Kacheln (kein Empfang).
+                                if (aerial)
+                                  RepaintBoundary(
+                                    child: CustomPaint(
+                                      painter: FeaturesPainter(
+                                        widget.course.features,
+                                        projection,
+                                      ),
+                                    ),
+                                  ),
                                 if (aerial)
                                   RepaintBoundary(
                                     child: CustomPaint(
@@ -259,9 +290,9 @@ class _HolePlacementScreenState extends State<HolePlacementScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton(
-                      onPressed: tee == null || green == null
-                          ? null
-                          : () => Navigator.of(context).pop([tee, green]),
+                      onPressed: _valid
+                          ? () => Navigator.of(context).pop([tee!, green!])
+                          : null,
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 50),
                       ),

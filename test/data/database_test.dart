@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/club_repository.dart';
@@ -44,5 +47,23 @@ void main() {
     // Danach wie neu: kein Profil, Standard-Einstellungen.
     expect(await ProfileRepository(db).load(), isNull);
     expect((await SettingsRepository(db).load()).aerial, isFalse);
+  });
+
+  // SQLite gibt gelöschte Zeilen nur frei, die Bytes bleiben in der Datei.
+  // Über ein Backup könnte der Name so das Gerät doch noch verlassen.
+  test('Alle Daten löschen lässt keine Reste in der Datei', () async {
+    final dir = await Directory.systemTemp.createTemp('parlo_delete');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/parlo.sqlite');
+    final db = AppDatabase(NativeDatabase(file));
+    // Der Name kommt zweimal vor (alte Version beim Überschreiben).
+    await ProfileRepository(db).save(const Profile(name: 'Geheimname'));
+    await ProfileRepository(db).save(const Profile(name: 'Geheimname2'));
+    await db.deleteEverything();
+    await db.close();
+
+    final bytes = await file.readAsBytes();
+    final text = latin1.decode(bytes);
+    expect(text, isNot(contains('Geheimname')));
   });
 }

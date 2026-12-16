@@ -201,6 +201,49 @@ void main() {
     expect(layout.hole(3)!.par, 5);
   });
 
+  // Tippfehler wie 99999 würden Platzlänge und Statistik verfälschen.
+  testWidgets('Länge: nur 1–1000 m, in Yards umgerechnet', (tester) async {
+    final saved = await pump(
+      tester,
+      () async => course(),
+      unit: DistanceUnit.yards,
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Angaben fehlen').first);
+    await tester.pump();
+    await tester.tap(find.text('Angaben fehlen').first);
+    await tester.pumpAndSettle();
+
+    final save = find.widgetWithText(FilledButton, 'Speichern');
+    bool canSave() => tester.widget<FilledButton>(save).onPressed != null;
+
+    await tester.enterText(find.byType(TextField), '99999');
+    await tester.pump();
+    // Höchstens 4 Ziffern, und 9999 yd ist immer noch zu lang.
+    expect(find.text('9999'), findsOneWidget);
+    expect(find.text('Zwischen 1 und 1094 yd'), findsOneWidget);
+    expect(canSave(), isFalse);
+
+    await tester.enterText(find.byType(TextField), '0');
+    await tester.pump();
+    expect(canSave(), isFalse);
+
+    await tester.enterText(find.byType(TextField), '1094');
+    await tester.pump();
+    expect(find.text('Zwischen 1 und 1094 yd'), findsNothing);
+    expect(canSave(), isTrue);
+
+    // Leer ist erlaubt: Die Länge ist freiwillig.
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    expect(canSave(), isTrue);
+
+    await tester.enterText(find.byType(TextField), '164');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(saved.last.layouts.single.hole(2)!.lengthMeters, 150);
+  });
+
   testWidgets('eigenen 6-Loch-Platz anlegen und wieder löschen', (
     tester,
   ) async {
@@ -278,10 +321,10 @@ void main() {
     final map = tester.getRect(
       find.bySemanticsLabel('Karte zum Setzen von Loch 1'),
     );
-    await tester.tapAt(map.center + Offset(0, map.height / 4)); // Abschlag
+    await tester.tapAt(map.center + Offset(0, map.height / 10)); // Abschlag
     await tester.pump();
     expect(find.text('Jetzt auf das Grün tippen.'), findsOneWidget);
-    await tester.tapAt(map.center - Offset(0, map.height / 4)); // Grün
+    await tester.tapAt(map.center - Offset(0, map.height / 10)); // Grün
     await tester.pump();
     expect(find.textContaining('Länge'), findsOneWidget);
     await tester.tap(done);
@@ -293,5 +336,46 @@ void main() {
     expect(hole.line.last.lat, greaterThan(hole.line.first.lat)); // oben = N
     expect(saved.last.layouts.last.isComplete, isTrue);
     expect(find.text('Par 3 · ${hole.lengthMeters} m'), findsOneWidget);
+  });
+
+  // Zweimal auf denselben Punkt getippt: ein Loch mit 0 m ergäbe auf der
+  // Runde "0 m bis Grün" und verfälschte Längen.
+  testWidgets('Platz-Editor: Abschlag und Grün nicht am selben Punkt', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      () async => course().withAddedLayout(
+        const CourseLayout.own(name: '1 Loch', holeCount: 1),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1 Loch'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Angaben fehlen'), 300);
+    await tester.tap(find.text('Angaben fehlen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abschlag und Grün auf der Karte setzen'));
+    await tester.pumpAndSettle();
+
+    final done = find.widgetWithText(FilledButton, 'Übernehmen');
+    final map = tester.getRect(
+      find.bySemanticsLabel('Karte zum Setzen von Loch 1'),
+    );
+    await tester.tapAt(map.center);
+    await tester.pump();
+    await tester.tapAt(map.center);
+    await tester.pump();
+    expect(
+      find.text('Abschlag und Grün liegen zu nahe beieinander.'),
+      findsOneWidget,
+    );
+    expect(tester.widget<FilledButton>(done).onPressed, isNull);
+
+    // Grün weiter weg: wieder in Ordnung.
+    await tester.tapAt(map.center - Offset(0, map.height / 10));
+    await tester.pump();
+    expect(find.textContaining('Länge'), findsOneWidget);
+    expect(tester.widget<FilledButton>(done).onPressed, isNotNull);
   });
 }

@@ -40,14 +40,19 @@ class CourseSummary {
 
   /// Passt der Platz zum Suchbegriff? Gesucht wird in Name und Ort,
   /// ohne Gross-/Kleinschreibung und ohne Umlaute/Akzente:
-  /// "zurich" findet "Zürich", "neuchatel" findet "Neuchâtel".
+  /// "zurich" und "zuerich" finden "Zürich", "neuchatel" findet "Neuchâtel".
   bool matches(String query) {
     final words = normalizeForSearch(query)
         .split(' ')
         .where((w) => w.isNotEmpty);
     final text = normalizeForSearch('$name $place');
+    final folded = _foldUmlautSpelling(text);
     // Jedes eingegebene Wort muss vorkommen, die Reihenfolge ist egal.
-    return words.every(text.contains);
+    // Zweiter Versuch mit "ue" → "u" usw. auf beiden Seiten. Nur als
+    // Zusatz: Immer gefaltet würde "enkirch" "Neuenkirch" nicht finden.
+    return words.every(
+      (w) => text.contains(w) || folded.contains(_foldUmlautSpelling(w)),
+    );
   }
 }
 
@@ -60,6 +65,10 @@ const _accents = {
 /// Kleinbuchstaben ohne Akzente, damit die Suche tolerant ist.
 String normalizeForSearch(String text) =>
     text.toLowerCase().split('').map((c) => _accents[c] ?? c).join();
+
+/// "ae"/"oe"/"ue" (Ersatz für ä, ö, ü) wie die Umlaute behandeln.
+String _foldUmlautSpelling(String text) =>
+    text.replaceAll('ae', 'a').replaceAll('oe', 'o').replaceAll('ue', 'u');
 
 /// Plätze nach Entfernung zu [from] sortiert, nächster zuerst.
 List<CourseSummary> sortByDistance(

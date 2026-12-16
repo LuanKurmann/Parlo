@@ -7,6 +7,7 @@ import 'package:parlo/models/geo_point.dart';
 import 'package:parlo/models/settings.dart';
 import 'package:parlo/models/shot.dart';
 import 'package:parlo/services/aerial_tiles.dart';
+import 'package:parlo/widgets/aerial_layer.dart';
 import 'package:parlo/theme/app_theme.dart';
 import 'package:parlo/widgets/hole_map.dart';
 
@@ -268,6 +269,7 @@ void main() {
         findsOneWidget,
       );
       expect(source.requests, isEmpty);
+      expect(_featuresLayer, findsNothing); // zeichnet die Karte selbst
 
       await tester.tap(find.bySemanticsLabel('Luftbild zeigen'));
       expect(changes, [true]);
@@ -285,6 +287,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.bySemanticsLabel('Karte von Loch 1'), findsOneWidget);
+      // Unter dem Luftbild liegt die gezeichnete Karte: Wo eine Kachel
+      // fehlt (kein Empfang), sieht man sie statt einer leeren Fläche.
+      expect(_featuresLayer, findsOneWidget);
 
       // Kacheln in hoher Auflösung, alle in der Nähe des Lochs.
       expect(source.requests, isNotEmpty);
@@ -299,6 +304,11 @@ void main() {
     });
   });
 }
+
+/// Die Ebene mit den gezeichneten Flächen unter dem Luftbild.
+final _featuresLayer = find.byWidgetPredicate(
+  (w) => w is CustomPaint && w.painter is FeaturesPainter,
+);
 
 /// Merkt sich die angefragten Kacheln, liefert aber keine (wie offline).
 class _RecordingSource implements TileSource {

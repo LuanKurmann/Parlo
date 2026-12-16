@@ -188,11 +188,19 @@ class AppDatabase extends _$AppDatabase {
   /// Kinder (z. B. Löcher einer Runde) zuerst, wegen der Verweise
   /// zwischen den Tabellen: `allTables` steht in der Reihenfolge der
   /// Liste oben, also rückwärts löschen.
-  Future<void> deleteEverything() => transaction(() async {
-    for (final table in allTables.toList().reversed) {
-      await delete(table).go();
-    }
-  });
+  ///
+  /// Danach `VACUUM`: SQLite gibt gelöschte Zeilen nur frei, die Bytes
+  /// (z. B. der Name) blieben sonst in der Datei und könnten über ein
+  /// Backup das Gerät verlassen. VACUUM baut die Datei ohne sie neu auf.
+  /// Es darf nicht innerhalb einer Transaktion laufen.
+  Future<void> deleteEverything() async {
+    await transaction(() async {
+      for (final table in allTables.toList().reversed) {
+        await delete(table).go();
+      }
+    });
+    await customStatement('VACUUM');
+  }
 
   /// Version des Tabellen-Aufbaus. Ändern sich Tabellen später, wird sie
   /// erhöht und eine "Migration" beschrieben, die alte Daten umbaut.

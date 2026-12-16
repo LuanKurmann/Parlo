@@ -39,6 +39,12 @@ class CourseRepository {
     return CourseDetails.fromJson(jsonDecode(row.data) as Map<String, dynamic>);
   }
 
+  /// Gespeichert, sonst mitgeliefert, nie übers Netz. Für Runden: Karte
+  /// und Distanzen dürfen nicht auf eine Overpass-Abfrage warten.
+  /// null = Platz weder gespeichert noch mitgeliefert.
+  Future<CourseDetails?> loadLocal(List<String> osmIds) async =>
+      await loadSaved(osmIds) ?? await _bundled?.call(osmIds);
+
   /// Gespeichert, sonst aus OSM laden und speichern.
   /// Wirft [OverpassException], wenn das Laden nicht klappt.
   Future<CourseDetails> details({
@@ -66,7 +72,7 @@ class CourseRepository {
     required List<String> osmIds,
   }) async {
     final fresh = await _fetch(name: name, osmIds: osmIds);
-    final saved = await loadSaved(osmIds) ?? await _bundled?.call(osmIds);
+    final saved = await loadLocal(osmIds);
     final course = saved == null ? fresh : fresh.keepingEditsFrom(saved);
     await save(osmIds, course);
     return course;

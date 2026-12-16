@@ -271,7 +271,7 @@ class _AppShellState extends State<AppShell> {
     final last = _rounds.where((r) => r.courseKey != null).firstOrNull;
     if (last == null) return null;
     final osmIds = last.courseKey!.split(',');
-    final course = await widget.courseRepository.loadSaved(osmIds);
+    final course = await widget.courseRepository.loadLocal(osmIds);
     if (course == null || course.layouts.isEmpty) return null;
     final summary =
         _courses
@@ -383,7 +383,7 @@ class _AppShellState extends State<AppShell> {
   Future<(CourseDetails, CourseLayout)?> _courseFor(Round round) async {
     final key = round.courseKey;
     if (key == null) return null;
-    final course = await widget.courseRepository.loadSaved(key.split(','));
+    final course = await widget.courseRepository.loadLocal(key.split(','));
     final layout = course?.layouts
         .where((l) => l.name == round.layoutName)
         .firstOrNull;

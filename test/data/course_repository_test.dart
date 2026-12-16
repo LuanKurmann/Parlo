@@ -226,5 +226,33 @@ void main() {
       await repo.details(name: 'Anderer Platz', osmIds: const ['way/1']);
       expect(requests, 1);
     });
+
+    // Für Runden (Karte, Distanz zum Grün): nie übers Netz.
+    test('loadLocal: mitgeliefert, ohne Internet', () async {
+      final repo = withBundle();
+      final course = await repo.loadLocal(ids);
+      expect(course!.layouts.single.hole(1)!.par, 4);
+      expect(requests, 0);
+    });
+
+    test('loadLocal: Gespeichertes geht vor', () async {
+      final repo = withBundle();
+      await repo.save(
+        ids,
+        const CourseDetails(
+          name: 'Golfpark Moossee',
+          layouts: [],
+          features: [],
+        ),
+      );
+      expect((await repo.loadLocal(ids))!.layouts, isEmpty);
+      expect(asked, isEmpty);
+    });
+
+    test('loadLocal: unbekannt gibt null, ohne Internet', () async {
+      final repo = withBundle();
+      expect(await repo.loadLocal(const ['way/1']), isNull);
+      expect(requests, 0);
+    });
   });
 }

@@ -679,13 +679,27 @@ class _HoleSheetState extends State<_HoleSheet> {
     super.dispose();
   }
 
-  void _save({bool place = false}) {
+  /// Längstes erlaubtes Loch. Die längsten Löcher der Welt haben knapp
+  /// 1000 m; mehr ist ein Tippfehler.
+  static const _maxMeters = 1000;
+
+  /// Eingegebene Länge in Metern, null = leer.
+  int? get _meters {
     final entered = int.tryParse(_length.text);
-    final meters = entered == null
-        ? null
-        : widget.unit == DistanceUnit.yards
+    if (entered == null) return null;
+    return widget.unit == DistanceUnit.yards
         ? (entered * 0.9144).round()
         : entered;
+  }
+
+  /// Leer (freiwillig) oder 1–1000 m.
+  bool get _lengthValid {
+    final m = _meters;
+    return m == null || (m >= 1 && m <= _maxMeters);
+  }
+
+  void _save({bool place = false}) {
+    final meters = _meters;
     final _HoleEdit edit = (par: _par, lengthMeters: meters, place: place);
     Navigator.of(context).pop(edit);
   }
@@ -723,7 +737,7 @@ class _HoleSheetState extends State<_HoleSheet> {
           if (widget.canPlace) ...[
             const SizedBox(height: 16),
             OutlinedButton.icon(
-              onPressed: () => _save(place: true),
+              onPressed: _lengthValid ? () => _save(place: true) : null,
               icon: const Icon(Icons.place_outlined, size: 18),
               label: Text(
                 hasLine
@@ -741,16 +755,30 @@ class _HoleSheetState extends State<_HoleSheet> {
             TextField(
               controller: _length,
               keyboardType: TextInputType.number,
-              // Nur Ziffern zulassen.
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              // Nur Ziffern, höchstens 4 (mehr ist nie gültig).
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(4),
+              ],
+              // Neu zeichnen, damit Hinweis und Knopf mitkommen.
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: 'z. B. 350',
                 suffixText: unitLabel,
+                errorText: _lengthValid
+                    ? null
+                    : widget.unit == DistanceUnit.yards
+                    // Grösste Eingabe, die gerundet noch 1000 m ergibt.
+                    ? 'Zwischen 1 und ${((_maxMeters + 0.5) / 0.9144).floor()} yd'
+                    : 'Zwischen 1 und $_maxMeters m',
               ),
             ),
           ],
           const SizedBox(height: 20),
-          FilledButton(onPressed: _save, child: const Text('Speichern')),
+          FilledButton(
+            onPressed: _lengthValid ? _save : null,
+            child: const Text('Speichern'),
+          ),
         ],
       ),
     );

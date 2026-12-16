@@ -10,7 +10,9 @@ import 'package:parlo/data/club_repository.dart';
 import 'package:parlo/data/course_catalog.dart';
 import 'package:parlo/data/course_repository.dart';
 import 'package:parlo/data/database.dart';
+import 'package:parlo/data/osm/course_parser.dart';
 import 'package:parlo/data/osm/overpass_client.dart';
+import 'package:parlo/models/course.dart';
 import 'package:parlo/data/profile_repository.dart';
 import 'package:parlo/data/round_repository.dart';
 import 'package:parlo/data/settings_repository.dart';
@@ -52,7 +54,12 @@ void main() {
     await profiles.save(const Profile());
   });
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  /// [bundled]: Plätze, die mit der App ausgeliefert werden (wie
+  /// `BundledCourses`). Dann ist Overpass offline: jede Anfrage scheitert.
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    Future<CourseDetails?> Function(List<String> osmIds)? bundled,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -68,10 +75,13 @@ void main() {
             overpass: OverpassClient(
               // Statt Internet: die gespeicherten Moossee-Daten.
               client: MockClient(
-                (_) async => http.Response.bytes(utf8.encode(_moossee), 200),
+                (_) async => bundled != null
+                    ? throw const SocketException('offline')
+                    : http.Response.bytes(utf8.encode(_moossee), 200),
               ),
               wait: (_) async {},
             ),
+            bundled: bundled,
           ),
           today: DateTime(2026, 12, 12),
           onAnimationsChanged: animationReports.add,
@@ -661,6 +671,41 @@ void main() {
     await tester.tap(find.text('Scorecard'));
     await tester.pump();
     expect(find.text('Putts'), findsOneWidget);
+  });
+
+  // Seit die Plätze mitgeliefert werden, liegt Moossee nicht mehr in der
+  // Datenbank. Die Runde muss die Karte trotzdem finden, ohne Internet.
+  testWidgets('mitgelieferter Platz: Runde mit Karte und GPS, offline', (
+    tester,
+  ) async {
+    final moossee = parseCourse(
+      jsonDecode(_moossee) as Map<String, dynamic>,
+      name: 'Golfpark Moossee',
+      osmIds: const ['way/164019638', 'way/335066640'],
+    );
+    await pumpApp(tester, bundled: (_) async => moossee);
+    await startRound(tester);
+
+    expect(find.text('Karte'), findsOneWidget);
+    expect(find.text('Suche GPS …'), findsOneWidget);
+    await tester.tap(find.text('Karte'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Karte von Loch 1'), findsOneWidget);
+
+    // Fertig spielen. "Runde starten" bietet danach denselben Platz an.
+    await tester.tap(find.text('Scorecard'));
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(find.text('Nächstes Loch'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Runde beenden'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fertig'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wieder auf Golfpark Moossee?'), findsOneWidget);
   });
 
   testWidgets('Schlag per Ziel erfassen und speichern', (tester) async {

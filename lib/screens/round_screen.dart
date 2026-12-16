@@ -113,7 +113,12 @@ class RoundScreen extends StatefulWidget {
 (PfiffMood, String) _reaction(HoleScore hole) => switch (hole.toPar) {
   // Unterwegs ist der Zählerstand noch kein Ergebnis.
   _ when hole.inPlay => (PfiffMood.happy, 'Ich zähle mit. Weiter gehts!'),
-  <= -2 => (PfiffMood.cheer, 'Eagle! Ich flipp aus!'),
+  _ when hole.strokes == 1 && !hole.pickedUp => (
+    PfiffMood.cheer,
+    'Hole-in-one! Unglaublich!',
+  ),
+  <= -3 => (PfiffMood.cheer, 'Albatros! Das sieht man selten.'),
+  -2 => (PfiffMood.cheer, 'Eagle! Ich flipp aus!'),
   -1 => (PfiffMood.cheer, 'Birdie! Stark gespielt!'),
   0 => (PfiffMood.happy, 'Par. Sauber gemacht.'),
   1 => (PfiffMood.happy, 'Bogey. Passt, weiter gehts.'),

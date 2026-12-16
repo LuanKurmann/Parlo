@@ -120,6 +120,28 @@ void main() {
       expect(source.requests, hasLength(1));
     });
 
+    // Kein Empfang auf dem Platz: Kommt das Netz zurück, soll das Luftbild
+    // ohne Neustart der App wieder erscheinen.
+    test('fehlende Kachel wird nach 30 Sekunden nochmals versucht', () async {
+      final source = FakeSource(null);
+      var now = DateTime(2026, 12, 16, 10);
+      final tiles = AerialTiles(source, now: () => now);
+      addTearDown(tiles.dispose);
+      const key = TileKey(18, 1, 2);
+      tiles.image(key);
+      await pumpEventQueue();
+
+      now = now.add(const Duration(seconds: 29));
+      tiles.image(key);
+      await pumpEventQueue();
+      expect(source.requests, hasLength(1));
+
+      now = now.add(const Duration(seconds: 1));
+      tiles.image(key);
+      await pumpEventQueue();
+      expect(source.requests, hasLength(2));
+    });
+
     test('hält höchstens capacity Bilder, die ältesten fliegen raus', () async {
       final tiles = AerialTiles(FakeSource(await greenPng()), capacity: 2);
       addTearDown(tiles.dispose);

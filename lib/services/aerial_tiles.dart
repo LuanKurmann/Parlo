@@ -124,9 +124,17 @@ class SwisstopoTileSource implements TileSource {
 /// Speicher. Meldet sich (ChangeNotifier), sobald eine neue Kachel da ist,
 /// damit die Karte neu zeichnet.
 class AerialTiles extends ChangeNotifier {
-  AerialTiles(this._source, {this.capacity = 200});
+  AerialTiles(this._source, {this.capacity = 200, DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final TileSource _source;
+
+  /// Uhr, in Tests ersetzbar.
+  final DateTime Function() _now;
+
+  /// So lange nach einem Fehlschlag (z. B. kein Empfang auf dem Platz)
+  /// wird eine Kachel nicht nochmals angefragt.
+  static const retryAfter = Duration(seconds: 30);
 
   /// So viele Bilder bleiben höchstens im Speicher (je ca. 256 KB).
   final int capacity;
@@ -136,7 +144,9 @@ class AerialTiles extends ChangeNotifier {
   // (least recently used).
   final _images = <TileKey, ui.Image>{};
   final _loading = <TileKey>{};
-  final _failed = <TileKey>{};
+
+  /// Gescheiterte Kacheln und wann.
+  final _failed = <TileKey, DateTime>{};
   bool _disposed = false;
 
   /// Das Bild der Kachel, falls schon geladen. Sonst null, und das Laden
@@ -147,7 +157,9 @@ class AerialTiles extends ChangeNotifier {
       _images[key] = image; // ans Ende: zuletzt gebraucht
       return image;
     }
-    if (!_loading.contains(key) && !_failed.contains(key)) {
+    final failedAt = _failed[key];
+    final retry = failedAt == null || _now().difference(failedAt) >= retryAfter;
+    if (!_loading.contains(key) && retry) {
       unawaited(_load(key));
     }
     return null;
@@ -175,9 +187,10 @@ class AerialTiles extends ChangeNotifier {
       return;
     }
     if (image == null) {
-      _failed.add(key);
+      _failed[key] = _now();
       return;
     }
+    _failed.remove(key);
     _images[key] = image;
     while (_images.length > capacity) {
       final oldest = _images.keys.first;

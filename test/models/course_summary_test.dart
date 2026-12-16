@@ -29,6 +29,21 @@ void main() {
     expect(searchCourses(all, 'munchenbuchsee'), [moossee]);
   });
 
+  test('ue/oe/ae statt Umlaut wie auf Tastaturen ohne ü', () {
+    expect(searchCourses(all, 'zuerich'), [dolder]);
+    expect(searchCourses(all, 'Muenchenbuchsee'), [moossee]);
+    // Ein echtes "ue" im Namen bleibt findbar, auch in Teilen.
+    const neuenkirch = CourseSummary(
+      name: 'Golf Sempachersee',
+      place: 'Neuenkirch',
+      latitude: 47.1,
+      longitude: 8.2,
+      osmIds: ['way/1'],
+    );
+    expect(searchCourses([neuenkirch], 'enkirch'), [neuenkirch]);
+    expect(searchCourses([neuenkirch], 'neuen'), [neuenkirch]);
+  });
+
   test('mehrere Wörter in beliebiger Reihenfolge', () {
     expect(searchCourses(all, 'zürich dolder'), [dolder]);
     expect(searchCourses(all, 'golf'), all);

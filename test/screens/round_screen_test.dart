@@ -217,6 +217,17 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Schlag mehr'));
     await tester.pump();
     expect(find.text('Abhaken. Das nächste Loch wird besser.'), findsOneWidget);
+
+    // Par 4: 2 Schläge sind ein Eagle, 1 Schlag ist ein Hole-in-one
+    // (kein "Eagle!", obwohl es 3 unter Par ist).
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.bySemanticsLabel('Schlag weniger'));
+    }
+    await tester.pump();
+    expect(find.text('Eagle! Ich flipp aus!'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Schlag weniger'));
+    await tester.pump();
+    expect(find.text('Hole-in-one! Unglaublich!'), findsOneWidget);
   });
 
   group('Distanz zum Grün', () {

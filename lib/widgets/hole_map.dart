@@ -215,8 +215,18 @@ class _HoleMapState extends State<HoleMap> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          // Ebene 0: Luftbild. Zeichnet neu, sobald eine
-                          // Kachel geladen ist (repaint: tiles).
+                          // Ebene 0: Luftbild über der gezeichneten Karte.
+                          // Zeichnet neu, sobald eine Kachel geladen ist
+                          // (repaint: tiles).
+                          if (aerial)
+                            RepaintBoundary(
+                              child: CustomPaint(
+                                painter: FeaturesPainter(
+                                  widget.course.features,
+                                  projection,
+                                ),
+                              ),
+                            ),
                           if (aerial)
                             RepaintBoundary(
                               child: CustomPaint(

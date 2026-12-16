@@ -505,6 +505,83 @@ void main() {
     expect(paused!.round.holes, hasLength(9));
   });
 
+  testWidgets('Abschlag: anlegen, Runde damit, beim nächsten Mal vorgewählt', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Golfpark Moossee'));
+    await tester.pumpAndSettle();
+
+    Future<void> addTee(String name) async {
+      // Der Knopf „+ Abschlag“ (die Überschrift heisst „ABSCHLAG“).
+      final add = find.text('Abschlag');
+      await tester.scrollUntilVisible(
+        add,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        name,
+      );
+      // Ein Bild weiter: Erst dann ist „Speichern“ eingeschaltet.
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, 'Speichern'));
+      await tester.pumpAndSettle();
+    }
+
+    await addTee('58');
+    final start = find.text('Runde hier starten');
+    await tester.scrollUntilVisible(
+      start,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('1–9'));
+    await tester.pump();
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect((await repository.loadPausedRound())!.round.tee, '58');
+
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(find.text('Nächstes Loch'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Runde beenden'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fertig'));
+    await tester.pumpAndSettle();
+
+    // Wieder auf Moossee: 58 ist vorgewählt, der Abschlag gespeichert.
+    await tester.tap(find.text('Runde starten  →'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Abschlag 58'), findsOneWidget);
+
+    // Neuer Abschlag direkt beim Start, landet beim Platz.
+    await addTee('54');
+    expect(find.textContaining('Abschlag 54'), findsOneWidget);
+    final course = await CourseRepository(db)
+        .loadSaved(['way/164019638', 'way/335066640']);
+    expect([for (final t in course!.layouts.first.tees) t.name], ['58', '54']);
+
+    final again = find.text('Runde starten');
+    await tester.scrollUntilVisible(
+      again,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(again);
+    await tester.pumpAndSettle();
+    expect((await repository.loadPausedRound())!.round.tee, '54');
+  });
+
   testWidgets('Animationen ausschalten wird gemeldet und gemerkt', (
     tester,
   ) async {

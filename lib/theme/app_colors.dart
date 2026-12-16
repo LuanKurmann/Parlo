@@ -34,6 +34,15 @@ abstract final class AppColors {
   static const overPar = Color(0xFFC2452B); // Doppelbogey und schlechter
   static const bogeyText = Color(0xFF7A5200); // Bogey auf der Scorekarte
 
+  // Abschlagfarben (Punkt neben dem Namen, z. B. „Gelb“)
+  static const teeWhite = Color(0xFFFFFFFF);
+  static const teeYellow = Color(0xFFF2C230);
+  static const teeBlue = Color(0xFF2563EB);
+  static const teeRed = Color(0xFFDC2626);
+  static const teeBlack = Color(0xFF1F2421);
+  static const teeOrange = Color(0xFFF08A24);
+  static const teeGreen = Color(0xFF16A34A);
+
   // Fortschritt (Punkte über den Löchern)
   static const limeTint = Color(0xFFEEF8D6); // XP-Karte
   static const limeText = Color(0xFF33500A); // Text auf limeTint

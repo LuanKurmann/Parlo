@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/course.dart';
+import '../models/course_tee.dart';
 import '../models/round_start.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -11,6 +12,7 @@ import '../widgets/hole_selection_choice.dart';
 import '../widgets/pfiff.dart';
 import '../widgets/segmented_choice.dart';
 import '../widgets/speech_bubble.dart';
+import '../widgets/tee_choice.dart';
 
 /// "Neue Runde": Wieder auf dem letzten Platz spielen oder einen anderen
 /// wählen.
@@ -22,7 +24,9 @@ class StartRoundScreen extends StatefulWidget {
     required this.course,
     required this.initialLayout,
     this.initialSelection = HoleSelection.all,
+    this.initialTee,
     required this.onStart,
+    required this.onSaveCourse,
     required this.onChooseOther,
   });
 
@@ -36,7 +40,18 @@ class StartRoundScreen extends StatefulWidget {
   /// Vorgewählte Löcher auf 18-Loch-Plätzen (Einstellung "Löcher").
   final HoleSelection initialSelection;
 
-  final void Function(CourseLayout layout, HoleSelection selection) onStart;
+  /// Abschlag der letzten Runde auf dieser Anlage.
+  final String? initialTee;
+
+  final void Function(
+    CourseLayout layout,
+    HoleSelection selection,
+    CourseTee? tee,
+  )
+  onStart;
+
+  /// Ein neuer oder geänderter Abschlag: Anlage speichern.
+  final ValueChanged<CourseDetails> onSaveCourse;
   final VoidCallback onChooseOther;
 
   @override
@@ -51,11 +66,28 @@ class _StartRoundScreenState extends State<StartRoundScreen> {
     final i => i,
   };
   late HoleSelection _selection = widget.initialSelection;
+  late String? _tee = widget.initialTee;
+
+  /// Eigene Kopie der Anlage: Ein neuer Abschlag soll sofort erscheinen.
+  late CourseDetails _course = widget.course;
+
+  Future<void> _addTee(CourseLayout layout) async {
+    final result = await addTee(context, layout);
+    if (result == null || !mounted) return;
+    final (updated, name) = result;
+    final course = _course.withLayout(_layoutIndex, updated);
+    setState(() {
+      _course = course;
+      _tee = name;
+    });
+    widget.onSaveCourse(course);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final layouts = widget.course.layouts;
+    final layouts = _course.layouts;
     final layout = layouts[_layoutIndex];
+    final tee = layout.tee(_tee);
 
     return Scaffold(
       body: SafeArea(
@@ -89,7 +121,7 @@ class _StartRoundScreenState extends State<StartRoundScreen> {
                   SizedBox(
                     height: 150,
                     child: CourseOverview(
-                      course: widget.course,
+                      course: _course,
                       focus: layout.boundary,
                     ),
                   ),
@@ -111,6 +143,7 @@ class _StartRoundScreenState extends State<StartRoundScreen> {
                             if (widget.place.isNotEmpty) widget.place,
                             '${layout.expectedHoles} Löcher',
                             if (layout.par case final par?) 'Par $par',
+                            if (tee != null) 'Abschlag ${tee.name}',
                           ].join(' · '),
                           style: const TextStyle(
                             fontSize: 14,
@@ -142,10 +175,17 @@ class _StartRoundScreenState extends State<StartRoundScreen> {
                 onChanged: (s) => setState(() => _selection = s),
               ),
             ],
+            const SizedBox(height: 16),
+            TeeChoice(
+              tees: layout.tees,
+              selected: tee?.name,
+              onChanged: (name) => setState(() => _tee = name),
+              onAdd: () => _addTee(layout),
+            ),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: layout.isComplete
-                  ? () => widget.onStart(layout, _selection)
+                  ? () => widget.onStart(layout, _selection, tee)
                   : null,
               child: const Text('Runde starten'),
             ),

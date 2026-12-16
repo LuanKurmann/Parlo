@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/osm/overpass_client.dart';
 import 'package:parlo/models/course.dart';
 import 'package:parlo/models/course_summary.dart';
+import 'package:parlo/models/course_tee.dart';
 import 'package:parlo/models/geo_point.dart';
+import 'package:parlo/models/round_start.dart';
 import 'package:parlo/models/settings.dart';
 import 'package:parlo/screens/course_detail_screen.dart';
 import 'package:parlo/theme/app_theme.dart';
@@ -57,8 +59,16 @@ void main() {
     Future<CourseDetails> Function() load, {
     DistanceUnit unit = DistanceUnit.meters,
     Future<CourseDetails> Function()? reload,
+    String? initialTee,
+    void Function(CourseDetails, CourseLayout, HoleSelection, CourseTee?)?
+    onStartRound,
   }) async {
     final saved = <CourseDetails>[];
+    // Hoch genug, dass Abschläge und alle Löcher Platz haben (ListView
+    // baut nur, was sichtbar ist).
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -68,6 +78,8 @@ void main() {
           onSave: saved.add,
           distanceUnit: unit,
           reload: reload,
+          initialTee: initialTee,
+          onStartRound: onStartRound,
         ),
       ),
     );
@@ -384,5 +396,201 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Länge'), findsOneWidget);
     expect(tester.widget<FilledButton>(done).onPressed, isNotNull);
+  });
+
+  group('Abschläge', () {
+    /// Vollständiger Platz (alle Löcher mit Par), Loch 1 ca. 334 m.
+    CourseDetails complete({List<CourseTee> tees = const []}) {
+      final c = course();
+      final layout = c.layouts.single
+          .withHole(
+            const CourseHole(
+              number: 2,
+              par: 3,
+              line: [GeoPoint(47, 7.5), GeoPoint(47.001, 7.5)],
+            ),
+          )
+          .withHole(
+            const CourseHole(
+              number: 3,
+              par: 5,
+              line: [GeoPoint(47, 7.5), GeoPoint(47.003, 7.5)],
+            ),
+          )
+          .withTees(tees);
+      return c.withLayout(0, layout);
+    }
+
+    Future<void> enterName(WidgetTester tester, String name) async {
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        name,
+      );
+      await tester.pump();
+    }
+
+    Finder dialogButton(String label) => find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(TextButton, label),
+    );
+
+    testWidgets('anlegen: frei benannt, gleich gewählt und gespeichert', (
+      tester,
+    ) async {
+      final saved = await pump(tester, () async => complete());
+      await tester.pumpAndSettle();
+      expect(find.text('LÖCHER'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Abschlag hinzufügen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Neuer Abschlag'), findsOneWidget);
+      // Leer geht nicht.
+      expect(
+        tester.widget<TextButton>(dialogButton('Speichern')).onPressed,
+        isNull,
+      );
+      await enterName(tester, ' 58 ');
+      await tester.tap(dialogButton('Speichern'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('58'), findsOneWidget);
+      expect(find.text('LÖCHER · AB 58'), findsOneWidget);
+      expect(saved.last.layouts.single.tees.single.name, '58');
+
+      // Ein zweiter mit gleichem Namen (anders geschrieben) geht nicht.
+      await tester.tap(find.bySemanticsLabel('Abschlag hinzufügen'));
+      await tester.pumpAndSettle();
+      await enterName(tester, '58');
+      expect(find.text('„58“ gibt es schon.'), findsOneWidget);
+      expect(
+        tester.widget<TextButton>(dialogButton('Speichern')).onPressed,
+        isNull,
+      );
+      // Mit Farbe.
+      await enterName(tester, 'Gelb');
+      await tester.tap(find.bySemanticsLabel('Gelb'));
+      await tester.pump();
+      await tester.tap(dialogButton('Speichern'));
+      await tester.pumpAndSettle();
+      final tees = saved.last.layouts.single.tees;
+      expect([for (final t in tees) t.name], ['58', 'Gelb']);
+      expect(tees.last.color, TeeColor.yellow);
+      expect(find.text('LÖCHER · AB GELB'), findsOneWidget);
+
+      // Nochmals tippen hebt die Wahl auf.
+      await tester.tap(find.text('Gelb'));
+      await tester.pump();
+      expect(find.text('LÖCHER'), findsOneWidget);
+    });
+
+    testWidgets('Länge pro Abschlag: Liste, Gesamtlänge, Loch bleibt', (
+      tester,
+    ) async {
+      final saved = await pump(
+        tester,
+        () async => complete(tees: [const CourseTee(name: '58')]),
+        initialTee: '58',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('LÖCHER · AB 58'), findsOneWidget);
+      expect(find.text('Par 4 · 334 m'), findsWidgets);
+
+      await tester.tap(find.text('1').first); // Loch 1
+      await tester.pumpAndSettle();
+      expect(find.text('LÄNGE AB 58 (FREIWILLIG)'), findsOneWidget);
+      // Vorschlag im leeren Feld: die Länge des Lochs.
+      expect(find.widgetWithText(TextField, '334'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '321');
+      await tester.pump();
+      await tester.tap(inSheet('Speichern'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Par 4 · 321 m'), findsOneWidget);
+      final layout = saved.last.layouts.single;
+      expect(layout.tee('58')!.lengths, {1: 321});
+      // Das Loch selbst behält seine Länge.
+      expect(layout.hole(1)!.lengthMeters, 334);
+
+      // Ohne Abschlag wieder die Länge des Lochs.
+      await tester.tap(find.text('58'));
+      await tester.pump();
+      expect(find.text('Par 4 · 321 m'), findsNothing);
+    });
+
+    testWidgets('bearbeiten: umbenennen, löschen mit Rückfrage', (
+      tester,
+    ) async {
+      final saved = await pump(
+        tester,
+        () async => complete(
+          tees: [
+            const CourseTee(name: '58', lengths: {1: 321}),
+            const CourseTee(name: '54'),
+          ],
+        ),
+        initialTee: '58',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('„58“ bearbeiten'));
+      await tester.pumpAndSettle();
+      expect(find.text('Abschlag bearbeiten'), findsOneWidget);
+      // Der eigene Name ist erlaubt, ein anderer vergebener nicht.
+      await enterName(tester, '54');
+      expect(find.text('„54“ gibt es schon.'), findsOneWidget);
+      await enterName(tester, '60');
+      await tester.tap(dialogButton('Speichern'));
+      await tester.pumpAndSettle();
+      expect(find.text('LÖCHER · AB 60'), findsOneWidget);
+      var tees = saved.last.layouts.single.tees;
+      expect([for (final t in tees) t.name], ['60', '54']);
+      expect(tees.first.lengths, {1: 321});
+
+      // Löschen: Längen gehen verloren, deshalb nachfragen.
+      await tester.tap(find.text('„60“ bearbeiten'));
+      await tester.pumpAndSettle();
+      await tester.tap(dialogButton('Löschen'));
+      await tester.pumpAndSettle();
+      expect(find.text('„60“ löschen?'), findsOneWidget);
+      await tester.tap(dialogButton('Löschen'));
+      await tester.pumpAndSettle();
+      tees = saved.last.layouts.single.tees;
+      expect([for (final t in tees) t.name], ['54']);
+      expect(find.text('LÖCHER'), findsOneWidget);
+    });
+
+    testWidgets('Runde startet mit dem gewählten Abschlag', (tester) async {
+      CourseTee? started;
+      var calls = 0;
+      await pump(
+        tester,
+        () async => complete(tees: [const CourseTee(name: '58')]),
+        initialTee: '58',
+        onStartRound: (_, _, _, tee) {
+          calls++;
+          started = tee;
+        },
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Runde hier starten'));
+      expect((calls, started?.name), (1, '58'));
+
+      // Ohne Wahl: kein Abschlag.
+      await tester.tap(find.text('58'));
+      await tester.pump();
+      await tester.tap(find.text('Runde hier starten'));
+      expect((calls, started), (2, null));
+    });
+
+    testWidgets('unbekannter Abschlag der letzten Runde: keiner gewählt', (
+      tester,
+    ) async {
+      await pump(tester, () async => complete(), initialTee: 'Rot');
+      await tester.pumpAndSettle();
+      expect(find.text('LÖCHER'), findsOneWidget);
+    });
   });
 }

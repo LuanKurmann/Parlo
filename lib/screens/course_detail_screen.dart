@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../data/osm/overpass_client.dart';
 import '../models/course.dart';
 import '../models/course_summary.dart';
+import '../models/course_tee.dart';
 import '../models/geo_point.dart';
 import '../models/round_start.dart';
 import '../models/settings.dart';
@@ -20,6 +21,7 @@ import '../widgets/hole_selection_choice.dart';
 import '../widgets/pfiff.dart';
 import '../widgets/segmented_choice.dart';
 import '../widgets/speech_bubble.dart';
+import '../widgets/tee_choice.dart';
 
 /// Bildschirm "Platz": Übersicht, Kennzahlen und alle Löcher.
 ///
@@ -36,6 +38,7 @@ class CourseDetailScreen extends StatefulWidget {
     this.onStartRound,
     this.distanceUnit = DistanceUnit.meters,
     this.initialSelection = HoleSelection.all,
+    this.initialTee,
     this.aerialTiles,
     this.aerial = false,
     this.onAerialChanged,
@@ -57,12 +60,17 @@ class CourseDetailScreen extends StatefulWidget {
     CourseDetails course,
     CourseLayout layout,
     HoleSelection selection,
+    CourseTee? tee,
   )?
   onStartRound;
   final DistanceUnit distanceUnit;
 
   /// Vorgewählte Löcher auf 18-Loch-Plätzen (Einstellung "Löcher").
   final HoleSelection initialSelection;
+
+  /// Vorgewählter Abschlag (der der letzten Runde hier), falls der Platz
+  /// ihn hat.
+  final String? initialTee;
 
   /// Luftbild für den Platz-Editor (Abschlag und Grün setzen).
   final AerialTiles? aerialTiles;
@@ -83,6 +91,10 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   int _layoutIndex = 0;
 
   late HoleSelection _selection = widget.initialSelection;
+
+  /// Gewählter Abschlag (Name). Gilt für die Längen in der Liste, das
+  /// Bearbeiten eines Lochs und den Rundenstart.
+  late String? _tee = widget.initialTee;
 
   /// Luftbild an/aus im Editor; merkt sich die Wahl, solange die Seite
   /// offen ist.
@@ -202,6 +214,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
   }
 
   Future<void> _editHole(CourseLayout layout, int number) async {
+    final tee = layout.tee(_tee);
     final result = await showModalBottomSheet<_HoleEdit>(
       context: context,
       isScrollControlled: true, // Sheet darf über die Tastatur wachsen
@@ -209,6 +222,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       builder: (_) => _HoleSheet(
         number: number,
         hole: layout.hole(number),
+        tee: tee,
         unit: widget.distanceUnit,
         // Abschlag und Grün setzen: nur bei eigenen Plätzen. OSM-Löcher
         // bessert man besser in OSM selbst aus.
@@ -216,10 +230,20 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       ),
     );
     if (result == null || !mounted) return;
-    var hole = (layout.hole(number) ?? CourseHole(number: number)).withPar(
-      result.par,
-      lengthMeters: result.lengthMeters,
-    );
+    final before = layout.hole(number) ?? CourseHole(number: number);
+    if (tee != null) {
+      // Länge gehört zum Abschlag, das Par zum Loch.
+      _saveLayout(
+        layout
+            .withHole(before.withPar(result.par))
+            .withTee(
+              tee.withLength(number, result.lengthMeters),
+              oldName: tee.name,
+            ),
+      );
+      return;
+    }
+    var hole = before.withPar(result.par, lengthMeters: result.lengthMeters);
     _saveHole(layout, hole);
     if (!result.place) return;
 
@@ -248,10 +272,30 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     _saveHole(_course!.layouts[_layoutIndex], hole);
   }
 
-  void _saveHole(CourseLayout layout, CourseHole hole) {
-    final course = _course!.withLayout(_layoutIndex, layout.withHole(hole));
-    setState(() => _course = course);
+  void _saveHole(CourseLayout layout, CourseHole hole) =>
+      _saveLayout(layout.withHole(hole));
+
+  void _saveLayout(CourseLayout layout, {String? Function()? tee}) {
+    final course = _course!.withLayout(_layoutIndex, layout);
+    setState(() {
+      _course = course;
+      if (tee != null) _tee = tee();
+    });
     widget.onSave(course);
+  }
+
+  Future<void> _addTee(CourseLayout layout) async {
+    final result = await addTee(context, layout);
+    if (result == null || !mounted) return;
+    final (updated, name) = result;
+    _saveLayout(updated, tee: () => name);
+  }
+
+  Future<void> _editTee(CourseLayout layout, CourseTee tee) async {
+    final result = await editTee(context, layout, tee);
+    if (result == null || !mounted) return;
+    final (updated, name) = result;
+    _saveLayout(updated, tee: () => name);
   }
 
   /// Was die Editor-Karte zuerst zeigt: das Loch selbst, sonst das
@@ -333,6 +377,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
     final layout = course.layouts[_layoutIndex];
     final unit = widget.distanceUnit;
     final toComplete = layout.holesToComplete;
+    // Hat der andere Platz der Anlage keinen Abschlag mit diesem Namen,
+    // gilt keiner.
+    final tee = layout.tee(_tee);
 
     return [
       SizedBox(
@@ -363,7 +410,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           _Stat(value: layout.par?.toString() ?? '–', label: 'Par'),
           const SizedBox(width: 8),
           _Stat(
-            value: switch (layout.lengthMeters) {
+            value: switch (layout.lengthMetersFrom(tee)) {
               final m? => formatDistance(m, unit),
               null => '–',
             },
@@ -382,7 +429,18 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
         ),
       ],
       const SizedBox(height: 22),
-      const Text('LÖCHER', style: AppTheme.overline),
+      TeeChoice(
+        tees: layout.tees,
+        selected: tee?.name,
+        onChanged: (name) => setState(() => _tee = name),
+        onAdd: () => _addTee(layout),
+        onEdit: (t) => _editTee(layout, t),
+      ),
+      const SizedBox(height: 22),
+      Text(
+        tee == null ? 'LÖCHER' : 'LÖCHER · AB ${tee.name.toUpperCase()}',
+        style: AppTheme.overline,
+      ),
       const SizedBox(height: 10),
       AppCard(
         padding: EdgeInsets.zero,
@@ -396,6 +454,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 _HoleRow(
                   number: n,
                   hole: layout.hole(n),
+                  length: layout.lengthFor(n, tee),
                   unit: unit,
                   last: n == layout.expectedHoles,
                   onTap: () => _editHole(layout, n),
@@ -416,7 +475,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
         FilledButton(
           // null = ausgegraut: Erst wenn alle Löcher ein Par haben.
           onPressed: layout.isComplete
-              ? () => onStart(course, layout, _selection)
+              ? () => onStart(course, layout, _selection, tee)
               : null,
           child: const Text('Runde hier starten'),
         ),
@@ -563,6 +622,7 @@ class _HoleRow extends StatelessWidget {
   const _HoleRow({
     required this.number,
     required this.hole,
+    required this.length,
     required this.unit,
     required this.last,
     required this.onTap,
@@ -570,6 +630,9 @@ class _HoleRow extends StatelessWidget {
 
   final int number;
   final CourseHole? hole;
+
+  /// Länge ab dem gewählten Abschlag (oder die des Lochs).
+  final int? length;
   final DistanceUnit unit;
   final bool last;
   final VoidCallback onTap;
@@ -577,7 +640,8 @@ class _HoleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final par = hole?.par;
-    final length = hole?.lengthMeters;
+    // Lokale Kopie: Nur sie wird nach `!= null` als int erkannt.
+    final length = this.length;
     final incomplete = par == null;
 
     return InkWell(
@@ -646,12 +710,16 @@ class _HoleSheet extends StatefulWidget {
     required this.number,
     required this.hole,
     required this.unit,
+    this.tee,
     this.canPlace = false,
   });
 
   final int number;
   final CourseHole? hole;
   final DistanceUnit unit;
+
+  /// Gewählter Abschlag: Die Länge gilt dann für ihn, nicht fürs Loch.
+  final CourseTee? tee;
 
   /// Knopf "Auf der Karte setzen" zeigen (eigene Plätze).
   final bool canPlace;
@@ -666,7 +734,9 @@ class _HoleSheetState extends State<_HoleSheet> {
   /// Ein Controller verwaltet den Text eines Textfelds. Er muss in
   /// `dispose` wieder freigegeben werden.
   late final _length = TextEditingController(
-    text: switch (widget.hole?.manualLengthMeters) {
+    text: switch (widget.tee != null
+        ? widget.tee!.lengths[widget.number]
+        : widget.hole?.manualLengthMeters) {
       final m? =>
         widget.unit == DistanceUnit.yards ? '${(m / 0.9144).round()}' : '$m',
       null => '',
@@ -708,6 +778,13 @@ class _HoleSheetState extends State<_HoleSheet> {
   Widget build(BuildContext context) {
     final hasLine = widget.hole?.hasLine ?? false;
     final unitLabel = widget.unit == DistanceUnit.yards ? 'yd' : 'm';
+    final tee = widget.tee;
+    // Ohne eigene Länge gilt die des Lochs; sie steht als Vorschlag im
+    // leeren Feld.
+    final holeLength = switch (widget.hole?.lengthMeters) {
+      final m? => convertDistance(m, widget.unit),
+      null => null,
+    };
 
     return Padding(
       // Platz für die Tastatur lassen.
@@ -747,10 +824,16 @@ class _HoleSheetState extends State<_HoleSheet> {
               ),
             ),
           ],
-          // Länge nur abfragen, wenn es keine Spiellinie gibt.
-          if (!hasLine) ...[
+          // Länge nur abfragen, wenn es keine Spiellinie gibt. Ab einem
+          // Abschlag immer: Die Linie kennt nur einen.
+          if (!hasLine || tee != null) ...[
             const SizedBox(height: 16),
-            Text('LÄNGE (FREIWILLIG)', style: AppTheme.overline),
+            Text(
+              tee == null
+                  ? 'LÄNGE (FREIWILLIG)'
+                  : 'LÄNGE AB ${tee.name.toUpperCase()} (FREIWILLIG)',
+              style: AppTheme.overline,
+            ),
             const SizedBox(height: 8),
             TextField(
               controller: _length,
@@ -763,7 +846,9 @@ class _HoleSheetState extends State<_HoleSheet> {
               // Neu zeichnen, damit Hinweis und Knopf mitkommen.
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'z. B. 350',
+                hintText: tee != null && holeLength != null
+                    ? '$holeLength'
+                    : 'z. B. 350',
                 suffixText: unitLabel,
                 errorText: _lengthValid
                     ? null

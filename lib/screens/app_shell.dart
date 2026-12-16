@@ -12,6 +12,7 @@ import '../models/club.dart';
 import '../models/club_distances.dart';
 import '../models/course.dart';
 import '../models/course_summary.dart';
+import '../models/course_tee.dart';
 import '../models/geo_point.dart';
 import '../models/green.dart';
 import '../models/profile.dart';
@@ -243,8 +244,11 @@ class _AppShellState extends State<AppShell> {
           course: course,
           initialLayout: layoutName,
           initialSelection: _holeSelection,
-          onStart: (layout, selection) =>
-              _startOnCourse(summary, course, layout, selection),
+          initialTee: _lastTeeOn(CourseRepository.keyFor(summary.osmIds)),
+          onStart: (layout, selection, tee) =>
+              _startOnCourse(summary, course, layout, selection, tee: tee),
+          onSaveCourse: (course) =>
+              unawaited(widget.courseRepository.save(summary.osmIds, course)),
           onChooseOther: () {
             navigator.pop();
             _selectTab(_coursesTab);
@@ -287,6 +291,11 @@ class _AppShellState extends State<AppShell> {
     return (summary, course, last.layoutName);
   }
 
+  /// Abschlag der letzten Runde auf der Anlage [courseKey], oder null.
+  /// `_rounds` ist nach Datum sortiert, die neueste zuerst.
+  String? _lastTeeOn(String courseKey) =>
+      _rounds.where((r) => r.courseKey == courseKey).firstOrNull?.tee;
+
   /// Startet eine Runde auf einem Platz. Schliesst vorher alle offenen
   /// Bildschirme (z. B. Platz-Detail), damit "Pause" und "Fertig" danach
   /// wieder auf Home landen.
@@ -294,11 +303,13 @@ class _AppShellState extends State<AppShell> {
     CourseSummary summary,
     CourseDetails course,
     CourseLayout layout,
-    HoleSelection selection,
-  ) async {
+    HoleSelection selection, {
+    CourseTee? tee,
+  }) async {
     if (!await _replacePausedRound()) return;
     if (!mounted) return;
     final round = startRound(
+      tee: tee,
       courseName: summary.name,
       courseKey: CourseRepository.keyFor(summary.osmIds),
       course: course,
@@ -441,8 +452,9 @@ class _AppShellState extends State<AppShell> {
           load: () => repo.details(name: summary.name, osmIds: summary.osmIds),
           reload: () => repo.reload(name: summary.name, osmIds: summary.osmIds),
           onSave: (course) => unawaited(repo.save(summary.osmIds, course)),
-          onStartRound: (course, layout, selection) =>
-              _startOnCourse(summary, course, layout, selection),
+          initialTee: _lastTeeOn(CourseRepository.keyFor(summary.osmIds)),
+          onStartRound: (course, layout, selection, tee) =>
+              _startOnCourse(summary, course, layout, selection, tee: tee),
         ),
       ),
     );

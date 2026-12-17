@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/data/demo_course.dart';
 import 'package:parlo/models/club_distances.dart';
 import 'package:parlo/models/geo_point.dart';
+import 'package:parlo/models/penalty.dart';
 import 'package:parlo/models/round.dart';
 import 'package:parlo/models/shot.dart';
 
@@ -45,6 +46,34 @@ void main() {
     expect(byClub[Club.pitchingWedge]!.shots, 0);
     // Sortiert von lang nach kurz.
     expect(d.map((x) => x.club), [Club.driver, Club.iron7, Club.pitchingWedge]);
+  });
+
+  test('Schläge in die Strafe zählen nicht', () {
+    // Ins Aus, "Alte Stelle": Ziel = Start, also 0 m. Ins Wasser, gedroppt
+    // irgendwo: die Distanz sagt nichts über den Schläger.
+    final rounds = [
+      roundWith([
+        shot(Club.driver, 230),
+        shot(Club.driver, 240),
+        shot(Club.driver, 250),
+        const Shot(
+          from: start,
+          to: start,
+          club: Club.driver,
+          drop: PenaltyType.outOfBounds,
+          back: true,
+        ),
+        Shot(
+          from: start,
+          to: const GeoPoint(47.0005, 7.5),
+          club: Club.driver,
+          drop: PenaltyType.water,
+        ),
+      ]),
+    ];
+    final driver = clubDistances(rounds, const []).single;
+    expect(driver.shots, 3);
+    expect(driver.meters, 240);
   });
 
   test('Median bei gerader Anzahl', () {

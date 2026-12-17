@@ -34,7 +34,9 @@ List<ClubDistance> clubDistances(List<Round> rounds, List<Club> bag) {
     for (final hole in round.holes) {
       for (final shot in hole.shots) {
         final club = shot.club;
-        if (club == null || !club.exists) continue;
+        // Schlag in die Strafe: Das Ziel ist die Drop-Stelle (oder, bei
+        // "Alte Stelle", der Start), nicht wo der Ball hinflog.
+        if (club == null || !club.exists || shot.isDrop) continue;
         (byClub[club] ??= []).add(shot.meters);
       }
     }

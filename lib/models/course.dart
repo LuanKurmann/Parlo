@@ -147,6 +147,37 @@ class CourseHole {
     handicap: handicap,
     manualLengthMeters: lengthMeters ?? manualLengthMeters,
   );
+
+  /// Gleich, wenn der Inhalt gleich ist. Die Runde baut das Loch bei
+  /// jedem Neuzeichnen neu ([startingAt]); ohne diesen Vergleich hielte
+  /// die Karte es jedes Mal für ein anderes Loch und setzte den Zoom
+  /// zurück.
+  @override
+  bool operator ==(Object other) =>
+      other is CourseHole &&
+      other.number == number &&
+      other.par == par &&
+      other.handicap == handicap &&
+      other.manualLengthMeters == manualLengthMeters &&
+      _sameLine(other.line, line);
+
+  @override
+  int get hashCode => Object.hash(
+    number,
+    par,
+    handicap,
+    manualLengthMeters,
+    Object.hashAll(line),
+  );
+
+  static bool _sameLine(List<GeoPoint> a, List<GeoPoint> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }
 
 /// Ein Platz innerhalb einer Anlage, z. B. "18 Loch" und "9 Loch" beim

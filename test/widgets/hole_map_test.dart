@@ -29,6 +29,7 @@ void main() {
     GeoPoint? position,
     DistanceUnit unit = DistanceUnit.meters,
     List<Shot> shots = const [],
+    CourseHole mapHole = hole,
   }) {
     // Das Ziel gehört dem Aufrufer. StatefulBuilder spielt hier den
     // Aufrufer: ein kleiner State mit setState, ohne eigene Klasse.
@@ -44,7 +45,7 @@ void main() {
               child: StatefulBuilder(
                 builder: (context, setState) => HoleMap(
                   course: course,
-                  hole: hole,
+                  hole: mapHole,
                   position: position,
                   unit: unit,
                   shots: shots,
@@ -165,6 +166,23 @@ void main() {
     return a - b;
   }
 
+  /// Zwei Finger auseinanderziehen.
+  Future<void> zoomIn(WidgetTester tester) async {
+    final c = tester.getCenter(map());
+    final a = await tester.startGesture(c - const Offset(20, 0));
+    final b = await tester.startGesture(c + const Offset(20, 0), pointer: 2);
+    // In kleinen Schritten, beide Finger gleichzeitig wie echte Finger.
+    // Flutter erkennt die Geste erst nach etwas Bewegung (Slop); erst ab
+    // da zählt der Faktor, deshalb weit auseinander.
+    for (var x = 22.0; x <= 140; x += 4) {
+      await a.moveTo(c - Offset(x, 0));
+      await b.moveTo(c + Offset(x, 0));
+    }
+    await a.up();
+    await b.up();
+    await tester.pump();
+  }
+
   testWidgets('nach einem Schlag zeigt die Karte nur den Rest, grösser', (
     tester,
   ) async {
@@ -187,21 +205,7 @@ void main() {
     final before = await metersPer60Pixels(tester);
     expect(find.text('Übersicht'), findsNothing);
 
-    // Zwei Finger auseinanderziehen.
-    final c = tester.getCenter(map());
-    final a = await tester.startGesture(c - const Offset(20, 0));
-    final b = await tester.startGesture(c + const Offset(20, 0), pointer: 2);
-    // In kleinen Schritten, beide Finger gleichzeitig wie echte Finger.
-    // Flutter erkennt die Geste erst nach etwas Bewegung (Slop); erst ab
-    // da zählt der Faktor, deshalb weit auseinander.
-    for (var x = 22.0; x <= 140; x += 4) {
-      await a.moveTo(c - Offset(x, 0));
-      await b.moveTo(c + Offset(x, 0));
-    }
-    await a.up();
-    await b.up();
-    await tester.pump();
-
+    await zoomIn(tester);
     expect(find.text('Übersicht'), findsOneWidget);
     final zoomed = await metersPer60Pixels(tester);
     expect(zoomed, lessThan(before ~/ 2)); // gut 2-fach
@@ -210,6 +214,43 @@ void main() {
     await tester.pump();
     expect(find.text('Übersicht'), findsNothing);
     expect(await metersPer60Pixels(tester), before);
+  });
+
+  testWidgets('Zoom bleibt, wenn GPS sich meldet (gleiches Loch neu gebaut)', (
+    tester,
+  ) async {
+    await pumpMap(tester);
+    await zoomIn(tester);
+    expect(find.text('Übersicht'), findsOneWidget);
+
+    // Die Runde baut das Loch bei jedem Neuzeichnen neu (ab dem Abschlag):
+    // ein anderes Objekt mit demselben Inhalt.
+    await pumpMap(
+      tester,
+      mapHole: hole.startingAt(tee),
+      position: const GeoPoint(47.0002, 7.5),
+    );
+    expect(find.text('Übersicht'), findsOneWidget);
+  });
+
+  testWidgets('anderes Loch: Zoom zurückgesetzt', (tester) async {
+    await pumpMap(tester);
+    await zoomIn(tester);
+    await pumpMap(
+      tester,
+      mapHole: const CourseHole(
+        number: 2,
+        line: [tee, GeoPoint(47.0013, 7.5)],
+        par: 3,
+      ),
+    );
+    expect(find.text('Übersicht'), findsNothing);
+  });
+
+  test('Loch: gleich bei gleichem Inhalt', () {
+    expect(hole.startingAt(tee), hole);
+    expect(hole.startingAt(tee).hashCode, hole.hashCode);
+    expect(hole.withPar(4), isNot(hole));
   });
 
   test('Rest des Lochs ab dem Ball', () {

@@ -107,6 +107,10 @@ class _AppShellState extends State<AppShell> {
   /// true, bis die Runden aus der Datenbank geladen sind.
   bool _loading = true;
 
+  /// Laden ist gescheitert: Statt ewig zu laden, zeigt die App das und
+  /// lässt es nochmals versuchen.
+  bool _loadFailed = false;
+
   /// Gespielte Runden, neueste zuerst. Eine Kopie der Datenbank im Speicher,
   /// damit die Bildschirme nicht bei jedem Zeichnen neu laden müssen.
   List<Round> _rounds = [];
@@ -159,13 +163,34 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _load() async {
-    final rounds = await _repo.loadFinishedRounds();
-    final paused = await _repo.loadPausedRound();
-    final profile = await widget.profileRepository.load();
-    final settings = await widget.settingsRepository.load();
-    final courses = await (widget.catalog ?? CourseCatalog()).load();
-    final bag = await widget.clubRepository.loadBag();
-    final customClubs = await widget.clubRepository.loadCustom();
+    final List<Round> rounds;
+    final PausedRound? paused;
+    final Profile? profile;
+    final Settings settings;
+    final List<CourseSummary> courses;
+    final List<Club> bag;
+    final List<Club> customClubs;
+    // Ein `final` ohne Wert darf genau einmal zugewiesen werden; Dart
+    // prüft, dass es nach dem try sicher gesetzt ist.
+    try {
+      rounds = await _repo.loadFinishedRounds();
+      paused = await _repo.loadPausedRound();
+      profile = await widget.profileRepository.load();
+      settings = await widget.settingsRepository.load();
+      courses = await (widget.catalog ?? CourseCatalog()).load();
+      bag = await widget.clubRepository.loadBag();
+      customClubs = await widget.clubRepository.loadCustom();
+    } catch (error) {
+      // Z. B. eine Migration, die scheitert. Ohne das bliebe die
+      // Ladeanzeige für immer stehen.
+      debugPrint('Parlo: Laden gescheitert: $error');
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _profile = profile;
@@ -209,7 +234,32 @@ class _AppShellState extends State<AppShell> {
 
   void _saveProfile(Profile profile) {
     setState(() => _profile = profile);
-    unawaited(widget.profileRepository.save(profile));
+    _persist(widget.profileRepository.save(profile));
+  }
+
+  /// Speichert im Hintergrund: Die Oberfläche wartet nicht darauf.
+  /// Klappt es nicht (z. B. Speicher voll), sagt die App das, statt die
+  /// Änderung still zu verlieren.
+  void _persist(Future<Object?> saving) {
+    // `then` mit `onError`: fängt den Fehler ab und gibt ein
+    // Future<void> zurück, egal was [saving] liefert.
+    unawaited(
+      saving.then(
+        (_) {},
+        onError: (Object error) {
+          debugPrint('Parlo: Speichern gescheitert: $error');
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Speichern hat nicht geklappt. Ist der Speicher des '
+                'Handys voll?',
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _selectTab(int index) {
@@ -248,7 +298,7 @@ class _AppShellState extends State<AppShell> {
           onStart: (layout, selection, tee) =>
               _startOnCourse(summary, course, layout, selection, tee: tee),
           onSaveCourse: (course) =>
-              unawaited(widget.courseRepository.save(summary.osmIds, course)),
+              _persist(widget.courseRepository.save(summary.osmIds, course)),
           onChooseOther: () {
             navigator.pop();
             _selectTab(_coursesTab);
@@ -265,7 +315,7 @@ class _AppShellState extends State<AppShell> {
     final discard = await _confirmDiscard();
     if (!discard || !mounted) return false;
     setState(() => _pausedRound = null);
-    unawaited(_repo.clearPausedRound());
+    _persist(_repo.clearPausedRound());
     return true;
   }
 
@@ -353,7 +403,7 @@ class _AppShellState extends State<AppShell> {
           tee: map?.$2.tee(round.tee),
           onTeeLearned: map == null
               ? null
-              : (hole, at) => _learnTee(round, hole, at),
+              : (hole, at) => _persist(_learnTee(round, hole, at)),
           startWithMap: _settings.startWithMap,
           aerialTiles: _aerialTiles,
           startWithAerial: _settings.aerial,
@@ -376,7 +426,7 @@ class _AppShellState extends State<AppShell> {
               _rounds = [round, ..._rounds];
               _pausedRound = null;
             });
-            unawaited(_repo.saveFinishedRound(round));
+            _persist(_repo.saveFinishedRound(round));
             navigator.pushReplacement(
               MaterialPageRoute<void>(
                 builder: (_) => SummaryScreen(
@@ -484,7 +534,7 @@ class _AppShellState extends State<AppShell> {
               _saveSettings(_settings.copyWith(aerial: aerial)),
           load: () => repo.details(name: summary.name, osmIds: summary.osmIds),
           reload: () => repo.reload(name: summary.name, osmIds: summary.osmIds),
-          onSave: (course) => unawaited(repo.save(summary.osmIds, course)),
+          onSave: (course) => _persist(repo.save(summary.osmIds, course)),
           initialTee: _lastTeeOn(CourseRepository.keyFor(summary.osmIds)),
           onStartRound: (course, layout, selection, tee) =>
               _startOnCourse(summary, course, layout, selection, tee: tee),
@@ -502,7 +552,7 @@ class _AppShellState extends State<AppShell> {
           distanceUnit: _settings.distanceUnit,
           onBagChanged: (bag) {
             setState(() => _bag = bag);
-            unawaited(widget.clubRepository.saveBag(bag));
+            _persist(widget.clubRepository.saveBag(bag));
           },
           onAddCustom: (name, meters) async {
             final club = await widget.clubRepository.addCustom(name, meters);
@@ -528,7 +578,7 @@ class _AppShellState extends State<AppShell> {
   void _saveSettings(Settings settings) {
     setState(() => _settings = settings);
     widget.onAnimationsChanged?.call(settings.animations);
-    unawaited(widget.settingsRepository.save(settings));
+    _persist(widget.settingsRepository.save(settings));
   }
 
   /// Einführung nochmals zeigen, mit dem heutigen Profil vorausgefüllt.
@@ -584,11 +634,10 @@ class _AppShellState extends State<AppShell> {
       _pausedRound = round;
       _pausedHole = holeIndex;
     });
-    // Speichern läuft im Hintergrund weiter. `unawaited` sagt bewusst:
-    // Wir warten nicht darauf, die Oberfläche reagiert sofort.
-    // Drift führt die Speichervorgänge der Reihe nach aus, deshalb gewinnt
-    // immer der neueste Stand.
-    unawaited(_repo.savePausedRound(round, holeIndex));
+    // Speichern läuft im Hintergrund weiter, die Oberfläche reagiert
+    // sofort. Drift führt die Speichervorgänge der Reihe nach aus, deshalb
+    // gewinnt immer der neueste Stand.
+    _persist(_repo.savePausedRound(round, holeIndex));
   }
 
   /// Dialog "Pausierte Runde verwerfen?". Gibt true zurück bei "Verwerfen".
@@ -621,6 +670,17 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_loadFailed) {
+      return _LoadFailed(
+        onRetry: () {
+          setState(() {
+            _loadFailed = false;
+            _loading = true;
+          });
+          _load();
+        },
+      );
     }
     if (_profile == null) {
       return OnboardingScreen(onDone: _finishOnboarding);
@@ -774,6 +834,47 @@ class _TabButton extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: color,
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Statt ewiger Ladeanzeige: Laden hat nicht geklappt, nochmals versuchen.
+class _LoadFailed extends StatelessWidget {
+  const _LoadFailed({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Hoppla.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Parlo konnte deine Daten gerade nicht laden. '
+                'Versuch es nochmals oder starte die App neu.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: onRetry,
+                child: const Text('Nochmals versuchen'),
               ),
             ],
           ),

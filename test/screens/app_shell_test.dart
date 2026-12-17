@@ -426,6 +426,34 @@ void main() {
     expect(find.text('Par 4 · 351 yd'), findsOneWidget); // 321 / 0.9144
   });
 
+  testWidgets('Laden scheitert: Hinweis statt ewiger Ladeanzeige', (
+    tester,
+  ) async {
+    final failing = _FailingSettings(db, failLoads: 1);
+    settings = failing;
+    await pumpApp(tester);
+    expect(find.text('Hoppla.'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    // Beim zweiten Versuch klappt es.
+    await tester.tap(find.text('Nochmals versuchen'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hoppla.'), findsNothing);
+    expect(find.text('Runde starten  →'), findsOneWidget);
+  });
+
+  testWidgets('Speichern scheitert: die App sagt es', (tester) async {
+    settings = _FailingSettings(db, failSaves: true);
+    await pumpApp(tester);
+    await tester.tap(find.text('Profil'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Einstellungen'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yards'));
+    await tester.pump();
+    expect(find.textContaining('Speichern hat nicht geklappt'), findsOneWidget);
+  });
+
   testWidgets('Name und Handicap in den Einstellungen ändern', (tester) async {
     await pumpApp(tester);
     expect(find.text('Hoi.'), findsOneWidget);
@@ -1111,3 +1139,28 @@ class _TestCatalog extends CourseCatalog {
 }
 
 final _moossee = File('test/fixtures/moossee_overpass.json').readAsStringSync();
+
+/// Einstellungen, deren Laden die ersten [failLoads] Male scheitert und
+/// deren Speichern bei [failSaves] immer scheitert (wie bei vollem
+/// Speicher).
+class _FailingSettings extends SettingsRepository {
+  _FailingSettings(super.db, {this.failLoads = 0, this.failSaves = false});
+
+  int failLoads;
+  final bool failSaves;
+
+  @override
+  Future<Settings> load() async {
+    if (failLoads > 0) {
+      failLoads--;
+      throw StateError('Datenbank kaputt');
+    }
+    return super.load();
+  }
+
+  @override
+  Future<void> save(Settings settings) async {
+    if (failSaves) throw StateError('Speicher voll');
+    return super.save(settings);
+  }
+}

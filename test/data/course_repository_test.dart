@@ -249,6 +249,14 @@ void main() {
       expect(asked, isEmpty);
     });
 
+    test('kaputt gespeichert: mitgeliefert statt Absturz', () async {
+      final repo = withBundle();
+      await repo.save(ids, bundledCourse);
+      await db.customStatement("UPDATE courses SET data = '{\"name\": 7' ");
+      expect(await repo.loadSaved(ids), isNull);
+      expect((await repo.loadLocal(ids))!.layouts.single.name, '18 Loch');
+    });
+
     test('loadLocal: unbekannt gibt null, ohne Internet', () async {
       final repo = withBundle();
       expect(await repo.loadLocal(const ['way/1']), isNull);

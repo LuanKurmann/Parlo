@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:drift/drift.dart';
 
 import '../models/course.dart';
@@ -30,13 +31,24 @@ class CourseRepository {
   /// Schlüssel einer Anlage in der Datenbank.
   static String keyFor(List<String> osmIds) => osmIds.join(',');
 
-  /// Gespeicherter Platz, oder null, wenn er noch nie geladen wurde.
+  /// Gespeicherter Platz, oder null, wenn er noch nie geladen wurde oder
+  /// sich nicht mehr lesen lässt.
   Future<CourseDetails?> loadSaved(List<String> osmIds) async {
     final row = await (_db.select(
       _db.courses,
     )..where((c) => c.osmKey.equals(keyFor(osmIds)))).getSingleOrNull();
     if (row == null) return null;
-    return CourseDetails.fromJson(jsonDecode(row.data) as Map<String, dynamic>);
+    try {
+      return CourseDetails.fromJson(
+        jsonDecode(row.data) as Map<String, dynamic>,
+      );
+    } catch (error) {
+      // Kaputt gespeichert (oder von einer neueren App-Version mit
+      // unbekannten Werten): lieber die mitgelieferten Daten oder eine
+      // Runde ohne Karte als ein Absturz.
+      debugPrint('Parlo: Platz ${keyFor(osmIds)} nicht lesbar: $error');
+      return null;
+    }
   }
 
   /// Gespeichert, sonst mitgeliefert, nie übers Netz. Für Runden: Karte

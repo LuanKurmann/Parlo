@@ -84,6 +84,14 @@ class CourseRepository {
     required List<String> osmIds,
   }) async {
     final fresh = await _fetch(name: name, osmIds: osmIds);
+    // OSM liefert gar keine Löcher mehr (z. B. Umriss gelöscht oder
+    // kaputt): nicht den guten Stand überschreiben.
+    if (fresh.layouts.isEmpty) {
+      throw const OverpassException(
+        'In OpenStreetMap sind für diesen Platz gerade keine Löcher '
+        'eingetragen. Deine Daten bleiben, wie sie waren.',
+      );
+    }
     final saved = await loadLocal(osmIds);
     final course = saved == null ? fresh : fresh.keepingEditsFrom(saved);
     await save(osmIds, course);

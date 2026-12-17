@@ -287,6 +287,30 @@ class CourseLayout {
   }
 
   /// Kopie mit diesen Abschlägen.
+  /// Kopie mit anderem Namen.
+  CourseLayout renamed(String name) => CourseLayout(
+    name: name,
+    boundary: boundary,
+    holeCount: holeCount,
+    own: own,
+    holes: holes,
+    tees: tees,
+  );
+
+  /// Wie viele Löcher mit Spiellinie beginnen in [other] (fast) am selben
+  /// Ort? Damit erkennt "Neu laden" einen Platz, den OSM jetzt anders
+  /// benennt.
+  int sharedHoles(CourseLayout other) {
+    var count = 0;
+    for (final h in holes) {
+      final o = other.hole(h.number);
+      if (h.hasLine && o != null && o.hasLine) {
+        if (h.tee.distanceTo(o.tee) < 60) count++;
+      }
+    }
+    return count;
+  }
+
   CourseLayout withTees(List<CourseTee> tees) => CourseLayout(
     name: name,
     boundary: boundary,
@@ -421,24 +445,89 @@ class CourseDetails {
   );
 
   /// Frisch aus OSM geladen ("Neu laden"): Behält, was man selbst ergänzt
-  /// hat ([old] ist der gespeicherte Stand). Pro Platz (gleicher Name):
+  /// hat ([old] ist der gespeicherte Stand). Pro Platz:
   /// - OSM hat ein Par: OSM gilt. Sonst bleibt das eigene Par.
   /// - Eine eigene Länge bleibt (die gibt es nur von Hand).
   /// - Ein Loch, das OSM weiterhin fehlt, bleibt so, wie man es ergänzt hat.
+  /// - Abschläge bleiben.
   /// - Eigene Plätze ([CourseLayout.own]) bleiben ganz erhalten.
-  CourseDetails keepingEditsFrom(CourseDetails old) => CourseDetails(
-    name: name,
-    features: features,
-    layouts: [
-      for (final layout in layouts)
-        switch (old.layouts.where((l) => l.name == layout.name).firstOrNull) {
-          null => layout,
-          final before => layout._keepingEditsFrom(before),
-        },
-      for (final before in old.layouts)
-        if (before.own && !layouts.any((l) => l.name == before.name)) before,
-    ],
-  );
+  ///
+  /// Welcher alte Platz zu welchem neuen gehört: zuerst nach der Lage der
+  /// Löcher, sonst nach dem Namen. Der Name allein genügt nicht, denn OSM-
+  /// Plätze heissen nach ihrer Lochzahl ("18 Loch", "9 Loch") oder wie die
+  /// Anlage, und das ändert sich, sobald in OSM ein Platz dazukommt. Ein
+  /// wiedergefundener Platz behält seinen alten Namen, damit gespielte
+  /// Runden ihn finden. Ein Platz, den OSM nicht mehr liefert, bleibt, wie
+  /// er war.
+  CourseDetails keepingEditsFrom(CourseDetails old) {
+    final before = [
+      for (final l in old.layouts)
+        if (!l.own) l,
+    ];
+    final own = [
+      for (final l in old.layouts)
+        if (l.own) l,
+    ];
+    // Index in [layouts] -> der alte Platz dazu.
+    final pairs = <int, CourseLayout>{};
+
+    bool free(int i) => !pairs.containsKey(i);
+    final unmatched = <CourseLayout>[];
+    for (final b in before) {
+      var best = -1, bestShared = 0;
+      for (var i = 0; i < layouts.length; i++) {
+        final shared = free(i) ? b.sharedHoles(layouts[i]) : 0;
+        if (shared > bestShared) (best, bestShared) = (i, shared);
+      }
+      if (best >= 0) {
+        pairs[best] = b;
+      } else {
+        unmatched.add(b);
+      }
+    }
+    final gone = <CourseLayout>[];
+    for (final b in unmatched) {
+      final i = layouts.indexWhere((l) => l.name == b.name);
+      if (i >= 0 && free(i)) {
+        pairs[i] = b;
+      } else {
+        gone.add(b);
+      }
+    }
+
+    final freshNames = {for (final l in layouts) l.name};
+    final ownNames = {for (final l in own) l.name};
+    return CourseDetails(
+      name: name,
+      features: features,
+      layouts: [
+        for (final (i, layout) in layouts.indexed)
+          switch (pairs[i]) {
+            null => layout,
+            final b => layout._keepingEditsFrom(b),
+          }.renamed(_nameFor(layout.name, pairs[i], freshNames, ownNames)),
+        ...gone,
+        ...own,
+      ],
+    );
+  }
+
+  /// Name eines frisch geladenen Platzes: der alte, wenn er frei ist; nie
+  /// der eines eigenen Platzes.
+  static String _nameFor(
+    String fresh,
+    CourseLayout? before,
+    Set<String> freshNames,
+    Set<String> ownNames,
+  ) {
+    var result = fresh;
+    if (before != null &&
+        before.name != fresh &&
+        !freshNames.contains(before.name)) {
+      result = before.name;
+    }
+    return ownNames.contains(result) ? '$result (OSM)' : result;
+  }
 
   /// Kopie mit einem zusätzlichen Platz am Ende.
   CourseDetails withAddedLayout(CourseLayout layout) => CourseDetails(

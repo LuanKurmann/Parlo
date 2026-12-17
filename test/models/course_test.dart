@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parlo/models/course.dart';
+import 'package:parlo/models/course_tee.dart';
 import 'package:parlo/models/geo_point.dart';
 
 void main() {
@@ -65,6 +66,105 @@ void main() {
       expect(merged.layouts.first.holes.single.hasLine, isTrue);
       // Der 9-Loch-Platz war vorher nicht da: unverändert, ohne Par.
       expect(merged.layouts.last.holes.single.par, isNull);
+    });
+  });
+
+  group('Neu laden: Plätze finden sich auch mit neuem Namen', () {
+    // Zwei Plätze, deutlich auseinander (ca. 1 km).
+    const lineA = [GeoPoint(47, 7.5), GeoPoint(47.003, 7.5)];
+    const lineB = [GeoPoint(47.01, 7.5), GeoPoint(47.013, 7.5)];
+    List<CourseHole> holes(List<GeoPoint> line) => [
+      for (var n = 1; n <= 9; n++) CourseHole(number: n, line: line, par: 4),
+    ];
+    final yellow = const CourseTee(name: 'Gelb').withLength(1, 300);
+
+    test('OSM nennt den Platz neu "18 Loch": Abschläge bleiben', () {
+      // Bisher der einzige Platz, benannt wie die Anlage.
+      final old = CourseDetails(
+        name: 'Golfpark X',
+        layouts: [
+          CourseLayout(
+            name: 'Golfpark X',
+            holes: holes(lineA),
+            boundary: const [],
+          ).withTees([yellow]),
+        ],
+        features: const [],
+      );
+      // Jetzt mit einem neuen Kurzplatz daneben: Namen nach Lochzahl.
+      final fresh = CourseDetails(
+        name: 'Golfpark X',
+        layouts: [
+          CourseLayout(
+            name: '18 Loch',
+            holes: holes(lineA),
+            boundary: const [],
+          ),
+          CourseLayout(name: '9 Loch', holes: holes(lineB), boundary: const []),
+        ],
+        features: const [],
+      );
+
+      final merged = fresh.keepingEditsFrom(old);
+      // Der alte Name bleibt: Runden finden ihren Platz so wieder.
+      expect(merged.layouts.map((l) => l.name), ['Golfpark X', '9 Loch']);
+      expect(merged.layouts.first.tee('Gelb')!.lengths[1], 300);
+      expect(merged.layouts.last.tees, isEmpty);
+    });
+
+    test('Platz fehlt in OSM: er bleibt, wie er war', () {
+      final old = CourseDetails(
+        name: 'Golfpark X',
+        layouts: [
+          CourseLayout(
+            name: '18 Loch',
+            holes: holes(lineA),
+            boundary: const [],
+          ),
+          CourseLayout(
+            name: '9 Loch',
+            holes: holes(lineB),
+            boundary: const [],
+          ).withTees([yellow]),
+        ],
+        features: const [],
+      );
+      final fresh = CourseDetails(
+        name: 'Golfpark X',
+        layouts: [
+          CourseLayout(
+            name: 'Golfpark X',
+            holes: holes(lineA),
+            boundary: const [],
+          ),
+        ],
+        features: const [],
+      );
+
+      final merged = fresh.keepingEditsFrom(old);
+      expect(merged.layouts.map((l) => l.name), ['18 Loch', '9 Loch']);
+      expect(merged.layouts.last.tee('Gelb'), isNotNull);
+    });
+
+    test('eigener Platz und neuer OSM-Platz mit gleichem Namen', () {
+      final old = const CourseDetails(
+        name: 'Golfpark X',
+        layouts: [],
+        features: [],
+      ).withAddedLayout(const CourseLayout.own(name: '9 Loch', holeCount: 9));
+      final fresh = CourseDetails(
+        name: 'Golfpark X',
+        layouts: [
+          CourseLayout(name: '9 Loch', holes: holes(lineB), boundary: const []),
+        ],
+        features: const [],
+      );
+
+      final merged = fresh.keepingEditsFrom(old);
+      expect(merged.layouts.map((l) => (l.name, l.own)), [
+        ('9 Loch (OSM)', false),
+        ('9 Loch', true),
+      ]);
     });
   });
 

@@ -128,6 +128,22 @@ void main() {
     expect((await repo.loadSaved(ids))!.layouts.first.holes, hasLength(18));
   });
 
+  test('Neu laden ohne Löcher in OSM: gespeicherter Stand bleibt', () async {
+    await repo.details(name: 'Golfpark Moossee', osmIds: ids);
+    final empty = CourseRepository(
+      db,
+      overpass: OverpassClient(
+        client: MockClient((_) async => http.Response('{"elements": []}', 200)),
+        wait: (_) async {},
+      ),
+    );
+    await expectLater(
+      empty.reload(name: 'Golfpark Moossee', osmIds: ids),
+      throwsA(isA<OverpassException>()),
+    );
+    expect((await repo.loadSaved(ids))!.layouts.first.holes, hasLength(18));
+  });
+
   test('Server überlastet: Fehler, nichts gespeichert', () async {
     final failing = CourseRepository(
       db,

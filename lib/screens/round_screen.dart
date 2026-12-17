@@ -834,10 +834,15 @@ class _RoundScreenState extends State<RoundScreen> {
                                     _CounterRow(
                                       label: 'Putts',
                                       value: hole.putts,
-                                      onMinus: () =>
-                                          _updateHole((h) => h.removePutt()),
-                                      onPlus: () =>
-                                          _updateHole((h) => h.addPutt()),
+                                      // Wie auf der Karte: Liegt der Ball
+                                      // dort auf dem Grün, zählen Putts
+                                      // als Schläge mit.
+                                      onMinus: () => _updateHole(
+                                        (h) => h.changeGreenPutts(-1),
+                                      ),
+                                      onPlus: () => _updateHole(
+                                        (h) => h.changeGreenPutts(1),
+                                      ),
                                     ),
                                     const SizedBox(height: 14),
                                     _CounterRow(

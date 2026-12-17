@@ -728,6 +728,21 @@ void main() {
       await tester.tapAt(const Offset(20, 20)); // Blatt schliessen
       await tester.pumpAndSettle();
 
+      // In der Scorecard rechnen die Putts gleich: einer weniger = Birdie.
+      // (Die Testschrift ist breiter: Scorecard auf 800×1000.)
+      tester.view.physicalSize = const Size(800, 1000);
+      await tester.tap(find.text('Scorecard'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Putts weniger'));
+      await tester.pump();
+      expect(find.text('Birdie'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Putts mehr'));
+      await tester.pump();
+      expect(find.text('Par'), findsOneWidget);
+      await tester.tap(find.text('Karte'));
+      tester.view.physicalSize = const Size(393, 852);
+      await tester.pumpAndSettle();
+
       await tester.tap(find.bySemanticsLabel('Letzten Schlag rückgängig'));
       await tester.pump();
       expect(find.text('1'), findsOneWidget);

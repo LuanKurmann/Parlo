@@ -58,7 +58,7 @@ Lokale Datenbank: SQLite mit `drift` (`lib/data/database.dart`, aktuell `schemaV
 - Bei Tabellenänderungen `schemaVersion` erhöhen, eine Migration schreiben und einen Migrationstest mit dem alten SQL-Schema (`PRAGMA user_version = N`) ergänzen.
 - `createTable` legt eine Tabelle immer nach dem *heutigen* Bauplan an. Ein späteres `addColumn` auf dieselbe Tabelle nur ausführen, wenn sie vorher schon existierte (sonst „duplicate column“).
 - Eine laufende Runde wird bei jeder Änderung (und gleich beim Start) als pausierte Runde gespeichert, damit sie einen Absturz übersteht.
-- Strafe auf der Karte: Der Schlag in die Strafe (ins Aus, ins Wasser …) wird als `Shot` mit `drop` (Strafart) erfasst und zählt als Schlag, dazu kommt die Strafe (Golfregel: Aus = Schlag + 1, weiter als dritter Schlag vom Abschlag). `to` ist die Drop-Stelle, bei „Alte Stelle“ (`back`) gleich `from`. Rückgängig entfernt Schlag und Strafe.
+- Strafe auf der Karte: Der Schlag in die Strafe (ins Aus, ins Wasser …) wird als `Shot` mit `drop` (Strafart) erfasst und zählt als Schlag, dazu kommt die Strafe (Golfregel: Aus = Schlag + 1, weiter als dritter Schlag vom Abschlag). `to` ist die Drop-Stelle, bei „Alte Stelle“ (`back`) gleich `from`. Aus oder verloren mit „Hier droppen“ ist Platzregel E-5: Die Strafe wird zu `PenaltyType.outOfBoundsDrop` (+2). Regelverstoss hat keinen Drop. Rückgängig entfernt Schlag und Strafe.
 - Schläger: Standard-Schläger sind Konstanten in `Club` mit festem Schlüssel (z. B. `iron7`), eigene haben den Schlüssel `custom:<id>`. In der Datenbank steht nur der Schlüssel.
 
 ## Platzdaten und Karte

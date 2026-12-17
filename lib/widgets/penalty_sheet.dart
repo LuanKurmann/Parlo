@@ -22,6 +22,7 @@ IconData penaltyIcon(PenaltyType type) => switch (type) {
   PenaltyType.unplayable => Icons.block_rounded,
   PenaltyType.ruleBreach => Icons.gavel_rounded,
   PenaltyType.other => Icons.add_rounded,
+  PenaltyType.outOfBoundsDrop => Icons.fence_rounded,
 };
 
 /// Öffnet das Blatt "Strafschlag". Gibt die gewählte Art zurück, null =

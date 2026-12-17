@@ -286,7 +286,7 @@ class _RoundScreenState extends State<RoundScreen> {
     // Nicht hinzugefügt (Maximum erreicht): auch kein Drop.
     if (identical(before, _hole)) return;
     final onGreen = _hole.lastShot?.onGreen ?? false;
-    if (_showMap && _mapHole != null && !onGreen) {
+    if (type.movesBall && _showMap && _mapHole != null && !onGreen) {
       setState(() {
         _dropFor = type;
         _target = null;
@@ -406,16 +406,24 @@ class _RoundScreenState extends State<RoundScreen> {
     bool back = false,
   }) {
     final teeAt = _teeNow();
+    // Aus oder verloren und hier gedroppt: Platzregel E-5, die Strafe von
+    // eben (+1) wird zu +2.
+    final counted = !back && type.dropCostsTwo
+        ? PenaltyType.outOfBoundsDrop
+        : type;
     final shot = Shot(
       from: teeAt ?? ballPosition(mapHole, _hole.shots),
       to: to,
-      drop: type,
+      drop: counted,
       back: back,
     );
     // Abschlag in die Strafe: Das Fairway wurde sicher nicht getroffen.
     final fromTee = _hole.shots.isEmpty;
     _updateHole((h) {
-      final withShot = h.addShot(shot);
+      final penalized = counted == type
+          ? h
+          : h.removePenalty(h.penalties.lastIndexOf(type)).addPenalty(counted);
+      final withShot = penalized.addShot(shot);
       return fromTee ? withShot.clearFairway() : withShot;
     });
     _reportTee(teeAt);
@@ -429,6 +437,8 @@ class _RoundScreenState extends State<RoundScreen> {
       back
           ? 'Schlag und Strafe gezählt. Nochmals von hier, noch $left. '
                 'Du schaffst das!'
+          : counted != type
+          ? 'Schlag und zwei Strafschläge gezählt. Noch $left bis zum Grün.'
           : 'Schlag und Strafe gezählt. Noch $left bis zum Grün.',
     ));
   }
@@ -1715,6 +1725,16 @@ class _DropPanel extends StatelessWidget {
                         height: 1.3,
                       ),
                     ),
+                    if (type.dropCostsTwo)
+                      const Text(
+                        'Hier droppen: +2 (Platzregel E-5). Alte Stelle: +1.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _ink,
+                          height: 1.3,
+                        ),
+                      ),
                     // Sonst erfasst man den Schlag ins Aus doppelt.
                     const Text(
                       'Der Schlag zählt mit, nicht extra erfassen.',

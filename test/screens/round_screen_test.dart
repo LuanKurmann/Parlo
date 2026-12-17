@@ -629,10 +629,8 @@ void main() {
         (PenaltyType.water, false, const GeoPoint(46.9995, 7.5)),
       );
 
-      // Regelverstoss ohne Drop: nur +2, kein Schlag.
+      // Regelverstoss: Der Ball bleibt, wo er ist. Nur +2, kein Drop.
       await penalty('Regelverstoss');
-      await tester.tap(find.text('Ohne Drop'));
-      await tester.pump();
       expect(find.text('Drop nach Regelverstoss'), findsNothing);
       expect(find.text('Ball hier (GPS)'), findsOneWidget);
       expect(find.text('5'), findsOneWidget); // 2 + 1 + 2
@@ -640,6 +638,61 @@ void main() {
       expect(saved!.holes[0].shots, hasLength(2));
 
       // Pfiffs Blase ausblenden lassen (sonst läuft am Ende ein Timer).
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('Aus und hier droppen: Platzregel E-5, zwei Strafschläge', (
+      tester,
+    ) async {
+      phone(tester, const Size(393, 852));
+      final gps = StreamController<GeoPoint>(sync: true);
+      addTearDown(gps.close);
+      Round? saved;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: RoundScreen(
+            round: DemoCourse.newRound(),
+            onFinish: (_) {},
+            onPause: (_, _) {},
+            onChanged: (round, _) => saved = round,
+            greens: const {1: green},
+            positions: gps.stream,
+            course: course,
+            layout: course.layouts.first,
+            startWithMap: true,
+          ),
+        ),
+      );
+      gps.add(tee);
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel(RegExp('Strafschlag erfassen')));
+      await settle(tester);
+      await tester.tap(find.text('Aus'));
+      await settle(tester);
+      // Der Unterschied steht im Drop-Feld.
+      expect(
+        find.text('Hier droppen: +2 (Platzregel E-5). Alte Stelle: +1.'),
+        findsOneWidget,
+      );
+
+      // Drop auf dem Fairway, 200 m weiter.
+      gps.add(const GeoPoint(46.9991, 7.5));
+      await tester.pump();
+      await tester.tap(find.text('Hier droppen'));
+      await tester.pump();
+      // 1 Schlag ins Aus + 2 Strafschläge, der nächste ist der 4.
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('Strafe 2'), findsOneWidget);
+      final hole = saved!.holes[0];
+      expect(hole.penalties, [PenaltyType.outOfBoundsDrop]);
+      expect(hole.shots.single.drop, PenaltyType.outOfBoundsDrop);
+
+      // Rückgängig: alles weg.
+      await tester.tap(find.bySemanticsLabel('Letzten Schlag rückgängig'));
+      await tester.pump();
+      expect(find.text('4'), findsOneWidget);
+      expect(saved!.holes[0].penalties, isEmpty);
       await tester.pump(const Duration(seconds: 5));
     });
 
